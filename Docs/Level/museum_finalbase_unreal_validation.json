@@ -1,0 +1,34 @@
+{
+  "status": "PASS",
+  "clear_capsule_access_points": 109,
+  "capsule_radius_cm": 42,
+  "capsule_halfheight_cm": 88,
+  "counts": {
+    "Searchable": 14,
+    "Hideable": 8,
+    "ExitSocket": 2,
+    "SearchSpawnCandidate": 28,
+    "HideSpawnCandidate": 12,
+    "ExitSpawnCandidate": 4,
+    "VaultWindow": 4
+  },
+  "visibility_wall_rays_blocked": 4,
+  "window_sills_block_normal_walk": 4,
+  "default_lit_nonemissive_materials": 14,
+  "offline_geometry": {
+    "status": "PASS",
+    "method": "50cm grid; 42cm capsule +10cm margin; AABB footprints",
+    "connected_nodes": 5027,
+    "free_nodes": 5027,
+    "clear_check_points": 109,
+    "exits_reachable_without_jewel_hall": true,
+    "windows": {
+      "Vault_WestLoop": 1100,
+      "Vault_WestGallery": 900,
+      "Vault_NorthStaff": 1200,
+      "Vault_EastStore": 1000
+    }
+  },
+  "runtime_status": "Editor preset only. No runtime RNG, loot, role-gated vault, hide, escape, follow pawn or per-player visibility implemented.",
+  "balance": "Needs two-player chase tests"
+}

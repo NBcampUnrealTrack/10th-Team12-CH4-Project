@@ -1,0 +1,2946 @@
+{
+  "name": "Museum Final Base",
+  "size_cm": [
+    5000,
+    4200
+  ],
+  "wall_height_cm": 160,
+  "walls": [
+    {
+      "id": "EnvelopeWest_0",
+      "x": -2500,
+      "y": -435.0,
+      "w": 40,
+      "d": 3330.0
+    },
+    {
+      "id": "EnvelopeWest_1",
+      "x": -2500,
+      "y": 1785.0,
+      "w": 40,
+      "d": 630.0
+    },
+    {
+      "id": "EnvelopeEast_0",
+      "x": 2500,
+      "y": -1785.0,
+      "w": 40,
+      "d": 630.0
+    },
+    {
+      "id": "EnvelopeEast_1",
+      "x": 2500,
+      "y": 435.0,
+      "w": 40,
+      "d": 3330.0
+    },
+    {
+      "id": "EnvelopeNorth_0",
+      "x": -1110.0,
+      "y": 2100,
+      "w": 2780.0,
+      "d": 40
+    },
+    {
+      "id": "EnvelopeNorth_1",
+      "x": 1510.0,
+      "y": 2100,
+      "w": 1980.0,
+      "d": 40
+    },
+    {
+      "id": "EnvelopeSouth_0",
+      "x": -1610.0,
+      "y": -2100,
+      "w": 1780.0,
+      "d": 40
+    },
+    {
+      "id": "EnvelopeSouth_1",
+      "x": 1010.0,
+      "y": -2100,
+      "w": 2980.0,
+      "d": 40
+    },
+    {
+      "id": "PublicWestSpine_0",
+      "x": -1050,
+      "y": -1785.0,
+      "w": 40,
+      "d": 630.0
+    },
+    {
+      "id": "PublicWestSpine_1",
+      "x": -1050,
+      "y": -1035.0,
+      "w": 40,
+      "d": 390.0
+    },
+    {
+      "id": "PublicWestSpine_2",
+      "x": -1050,
+      "y": -605.0,
+      "w": 40,
+      "d": 110.0
+    },
+    {
+      "id": "PublicWestSpine_3",
+      "x": -1050,
+      "y": -185.0,
+      "w": 40,
+      "d": 330.0
+    },
+    {
+      "id": "PublicWestSpine_4",
+      "x": -1050,
+      "y": 775.0,
+      "w": 40,
+      "d": 1110.0
+    },
+    {
+      "id": "PublicWestSpine_5",
+      "x": -1050,
+      "y": 1835.0,
+      "w": 40,
+      "d": 530.0
+    },
+    {
+      "id": "ServiceEastSpine_0",
+      "x": 850,
+      "y": -1980.0,
+      "w": 40,
+      "d": 240.0
+    },
+    {
+      "id": "ServiceEastSpine_1",
+      "x": 850,
+      "y": -825.0,
+      "w": 40,
+      "d": 1630.0
+    },
+    {
+      "id": "ServiceEastSpine_2",
+      "x": 850,
+      "y": 670.0,
+      "w": 40,
+      "d": 920.0
+    },
+    {
+      "id": "ServiceEastSpine_3",
+      "x": 850,
+      "y": 1735.0,
+      "w": 40,
+      "d": 730.0
+    },
+    {
+      "id": "JewelWest_0",
+      "x": -450,
+      "y": -255.0,
+      "w": 40,
+      "d": 290.0
+    },
+    {
+      "id": "JewelWest_1",
+      "x": -450,
+      "y": 380.0,
+      "w": 40,
+      "d": 540.0
+    },
+    {
+      "id": "JewelEast_0",
+      "x": 450,
+      "y": -155.0,
+      "w": 40,
+      "d": 490.0
+    },
+    {
+      "id": "JewelEast_1",
+      "x": 450,
+      "y": 480.0,
+      "w": 40,
+      "d": 340.0
+    },
+    {
+      "id": "JewelNorth_0",
+      "x": -185.0,
+      "y": 650,
+      "w": 530.0,
+      "d": 40
+    },
+    {
+      "id": "JewelNorth_1",
+      "x": 385.0,
+      "y": 650,
+      "w": 130.0,
+      "d": 40
+    },
+    {
+      "id": "JewelSouth_0",
+      "x": -335.0,
+      "y": -400,
+      "w": 230.0,
+      "d": 40
+    },
+    {
+      "id": "JewelSouth_1",
+      "x": 235.0,
+      "y": -400,
+      "w": 430.0,
+      "d": 40
+    },
+    {
+      "id": "LoopNorth_0",
+      "x": -955.0,
+      "y": 1100,
+      "w": 190.0,
+      "d": 40
+    },
+    {
+      "id": "LoopNorth_1",
+      "x": -75.0,
+      "y": 1100,
+      "w": 1130.0,
+      "d": 40
+    },
+    {
+      "id": "LoopNorth_2",
+      "x": 780.0,
+      "y": 1100,
+      "w": 140.0,
+      "d": 40
+    },
+    {
+      "id": "LoopSouth_0",
+      "x": -930.0,
+      "y": -850,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "LoopSouth_1",
+      "x": -50.0,
+      "y": -850,
+      "w": 1080.0,
+      "d": 40
+    },
+    {
+      "id": "LoopSouth_2",
+      "x": 780.0,
+      "y": -850,
+      "w": 140.0,
+      "d": 40
+    },
+    {
+      "id": "LoopWestTurnN_0",
+      "x": -955.0,
+      "y": 350,
+      "w": 190.0,
+      "d": 40
+    },
+    {
+      "id": "LoopWestTurnN_1",
+      "x": -545.0,
+      "y": 350,
+      "w": 190.0,
+      "d": 40
+    },
+    {
+      "id": "LoopWestTurnS_0",
+      "x": -955.0,
+      "y": -650,
+      "w": 190.0,
+      "d": 40
+    },
+    {
+      "id": "LoopWestTurnS_1",
+      "x": -545.0,
+      "y": -650,
+      "w": 190.0,
+      "d": 40
+    },
+    {
+      "id": "LoopEastTurnS_0",
+      "x": 465.0,
+      "y": -250,
+      "w": 30.0,
+      "d": 40
+    },
+    {
+      "id": "LoopEastTurnS_1",
+      "x": 755.0,
+      "y": -250,
+      "w": 190.0,
+      "d": 40
+    },
+    {
+      "id": "LoopEastTurnN_0",
+      "x": 555.0,
+      "y": 500,
+      "w": 210.0,
+      "d": 40
+    },
+    {
+      "id": "LoopEastTurnN_1",
+      "x": 845.0,
+      "y": 500,
+      "w": 10.0,
+      "d": 40
+    },
+    {
+      "id": "WestSouthThreshold_0",
+      "x": -2335.0,
+      "y": -900,
+      "w": 330.0,
+      "d": 40
+    },
+    {
+      "id": "WestSouthThreshold_1",
+      "x": -1695.0,
+      "y": -900,
+      "w": 470.0,
+      "d": 40
+    },
+    {
+      "id": "WestSouthThreshold_2",
+      "x": -1145.0,
+      "y": -900,
+      "w": 190.0,
+      "d": 40
+    },
+    {
+      "id": "WestNorthThreshold_0",
+      "x": -2260.0,
+      "y": 950,
+      "w": 480.0,
+      "d": 40
+    },
+    {
+      "id": "WestNorthThreshold_1",
+      "x": -1590.0,
+      "y": 950,
+      "w": 380.0,
+      "d": 40
+    },
+    {
+      "id": "WestNorthThreshold_2",
+      "x": -1125.0,
+      "y": 950,
+      "w": 150.0,
+      "d": 40
+    },
+    {
+      "id": "WestGalleryDivide_0",
+      "x": -1700,
+      "y": -680.0,
+      "w": 40,
+      "d": 440.0
+    },
+    {
+      "id": "WestGalleryDivide_1",
+      "x": -1700,
+      "y": 105.0,
+      "w": 40,
+      "d": 690.0
+    },
+    {
+      "id": "WestGalleryDivide_2",
+      "x": -1700,
+      "y": 680.0,
+      "w": 40,
+      "d": 60.0
+    },
+    {
+      "id": "WestGalleryDivide_3",
+      "x": -1700,
+      "y": 920.0,
+      "w": 40,
+      "d": 60.0
+    },
+    {
+      "id": "WestGalleryNear_0",
+      "x": -1580.0,
+      "y": -50,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "WestGalleryNear_1",
+      "x": -1145.0,
+      "y": -50,
+      "w": 190.0,
+      "d": 40
+    },
+    {
+      "id": "WestGalleryFar_0",
+      "x": -2355.0,
+      "y": 250,
+      "w": 290.0,
+      "d": 40
+    },
+    {
+      "id": "WestGalleryFar_1",
+      "x": -1845.0,
+      "y": 250,
+      "w": 290.0,
+      "d": 40
+    },
+    {
+      "id": "WestArchiveSplit_0",
+      "x": -1800,
+      "y": 1045.0,
+      "w": 40,
+      "d": 190.0
+    },
+    {
+      "id": "WestArchiveSplit_1",
+      "x": -1800,
+      "y": 1730.0,
+      "w": 40,
+      "d": 740.0
+    },
+    {
+      "id": "WestArchiveBack_0",
+      "x": -2380.0,
+      "y": 1650,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "WestArchiveBack_1",
+      "x": -1920.0,
+      "y": 1650,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "WestRestorationBack_0",
+      "x": -1655.0,
+      "y": 1600,
+      "w": 290.0,
+      "d": 40
+    },
+    {
+      "id": "WestRestorationBack_1",
+      "x": -1170.0,
+      "y": 1600,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "SecuritySplit_0",
+      "x": -1850,
+      "y": -1830.0,
+      "w": 40,
+      "d": 540.0
+    },
+    {
+      "id": "SecuritySplit_1",
+      "x": -1850,
+      "y": -1120.0,
+      "w": 40,
+      "d": 440.0
+    },
+    {
+      "id": "SecurityRear_0",
+      "x": -2380.0,
+      "y": -1650,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "SecurityRear_1",
+      "x": -1945.0,
+      "y": -1650,
+      "w": 190.0,
+      "d": 40
+    },
+    {
+      "id": "SecurityOfficeRear_0",
+      "x": -1680.0,
+      "y": -1600,
+      "w": 340.0,
+      "d": 40
+    },
+    {
+      "id": "SecurityOfficeRear_1",
+      "x": -1170.0,
+      "y": -1600,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "NorthStaffSplit_0",
+      "x": -200,
+      "y": 1150.0,
+      "w": 40,
+      "d": 100
+    },
+    {
+      "id": "NorthStaffSplit_1",
+      "x": -200,
+      "y": 1520.0,
+      "w": 40,
+      "d": 240.0
+    },
+    {
+      "id": "NorthStaffSplit_2",
+      "x": -200,
+      "y": 1980.0,
+      "w": 40,
+      "d": 240.0
+    },
+    {
+      "id": "NorthWorkshopRear_0",
+      "x": -930.0,
+      "y": 1550,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "NorthWorkshopRear_1",
+      "x": -535.0,
+      "y": 1550,
+      "w": 110.0,
+      "d": 40
+    },
+    {
+      "id": "NorthWorkshopRear_2",
+      "x": -250.0,
+      "y": 1550,
+      "w": 100.0,
+      "d": 40
+    },
+    {
+      "id": "NorthOfficeRear_0",
+      "x": -145.0,
+      "y": 1550,
+      "w": 110.0,
+      "d": 40
+    },
+    {
+      "id": "NorthOfficeRear_1",
+      "x": 240.0,
+      "y": 1550,
+      "w": 300.0,
+      "d": 40
+    },
+    {
+      "id": "NorthOfficeRear_2",
+      "x": 730.0,
+      "y": 1550,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "SouthFoyerSplit_0",
+      "x": -150,
+      "y": -1955.0,
+      "w": 40,
+      "d": 290.0
+    },
+    {
+      "id": "SouthFoyerSplit_1",
+      "x": -150,
+      "y": -1220.0,
+      "w": 40,
+      "d": 740.0
+    },
+    {
+      "id": "ReceptionRear_0",
+      "x": -855.0,
+      "y": -1550,
+      "w": 390.0,
+      "d": 40
+    },
+    {
+      "id": "ReceptionRear_1",
+      "x": -295.0,
+      "y": -1550,
+      "w": 290.0,
+      "d": 40
+    },
+    {
+      "id": "CoatroomRear_0",
+      "x": 45.0,
+      "y": -1300,
+      "w": 390.0,
+      "d": 40
+    },
+    {
+      "id": "CoatroomRear_1",
+      "x": 655.0,
+      "y": -1300,
+      "w": 390.0,
+      "d": 40
+    },
+    {
+      "id": "EastSouthThreshold_0",
+      "x": 965.0,
+      "y": -650,
+      "w": 230.0,
+      "d": 40
+    },
+    {
+      "id": "EastSouthThreshold_1",
+      "x": 1705.0,
+      "y": -650,
+      "w": 770.0,
+      "d": 40
+    },
+    {
+      "id": "EastSouthThreshold_2",
+      "x": 2405.0,
+      "y": -650,
+      "w": 190.0,
+      "d": 40
+    },
+    {
+      "id": "EastNorthThreshold_0",
+      "x": 945.0,
+      "y": 1000,
+      "w": 190.0,
+      "d": 40
+    },
+    {
+      "id": "EastNorthThreshold_1",
+      "x": 1645.0,
+      "y": 1000,
+      "w": 770.0,
+      "d": 40
+    },
+    {
+      "id": "EastNorthThreshold_2",
+      "x": 2385.0,
+      "y": 1000,
+      "w": 230.0,
+      "d": 40
+    },
+    {
+      "id": "EastStoreSplit_0",
+      "x": 1650,
+      "y": -480.0,
+      "w": 40,
+      "d": 340.0
+    },
+    {
+      "id": "EastStoreSplit_1",
+      "x": 1650,
+      "y": 180.0,
+      "w": 40,
+      "d": 540.0
+    },
+    {
+      "id": "EastStoreSplit_2",
+      "x": 1650,
+      "y": 705.0,
+      "w": 40,
+      "d": 110.0
+    },
+    {
+      "id": "EastStoreSplit_3",
+      "x": 1650,
+      "y": 970.0,
+      "w": 40,
+      "d": 60.0
+    },
+    {
+      "id": "EastStoreNear_0",
+      "x": 995.0,
+      "y": 350,
+      "w": 290.0,
+      "d": 40
+    },
+    {
+      "id": "EastStoreNear_1",
+      "x": 1505.0,
+      "y": 350,
+      "w": 290.0,
+      "d": 40
+    },
+    {
+      "id": "EastStoreFar_0",
+      "x": 1845.0,
+      "y": 100,
+      "w": 390.0,
+      "d": 40
+    },
+    {
+      "id": "EastStoreFar_1",
+      "x": 2380.0,
+      "y": 100,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "EastLabSplit_0",
+      "x": 1650,
+      "y": 1245.0,
+      "w": 40,
+      "d": 490.0
+    },
+    {
+      "id": "EastLabSplit_1",
+      "x": 1650,
+      "y": 1905.0,
+      "w": 40,
+      "d": 390.0
+    },
+    {
+      "id": "EastLabNear_0",
+      "x": 995.0,
+      "y": 1500,
+      "w": 290.0,
+      "d": 40
+    },
+    {
+      "id": "EastLabNear_1",
+      "x": 1505.0,
+      "y": 1500,
+      "w": 290.0,
+      "d": 40
+    },
+    {
+      "id": "EastLabFar_0",
+      "x": 1845.0,
+      "y": 1700,
+      "w": 390.0,
+      "d": 40
+    },
+    {
+      "id": "EastLabFar_1",
+      "x": 2380.0,
+      "y": 1700,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "EastExitSplit_0",
+      "x": 1700,
+      "y": -1910.0,
+      "w": 40,
+      "d": 380.0
+    },
+    {
+      "id": "EastExitSplit_1",
+      "x": 1700,
+      "y": -1065.0,
+      "w": 40,
+      "d": 830.0
+    },
+    {
+      "id": "EastExitVestibule_0",
+      "x": 1870.0,
+      "y": -1150,
+      "w": 340.0,
+      "d": 40
+    },
+    {
+      "id": "EastExitVestibule_1",
+      "x": 2380.0,
+      "y": -1150,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "EastUtilityRear_0",
+      "x": 970.0,
+      "y": -1500,
+      "w": 240.0,
+      "d": 40
+    },
+    {
+      "id": "EastUtilityRear_1",
+      "x": 1505.0,
+      "y": -1500,
+      "w": 390.0,
+      "d": 40
+    }
+  ],
+  "door_checks": [
+    {
+      "id": "EnvelopeWest_Door_0",
+      "xy": [
+        -2500,
+        1350
+      ],
+      "width": 240
+    },
+    {
+      "id": "EnvelopeEast_Door_0",
+      "xy": [
+        2500,
+        -1350
+      ],
+      "width": 240
+    },
+    {
+      "id": "EnvelopeNorth_Door_0",
+      "xy": [
+        400,
+        2100
+      ],
+      "width": 240
+    },
+    {
+      "id": "EnvelopeSouth_Door_0",
+      "xy": [
+        -600,
+        -2100
+      ],
+      "width": 240
+    },
+    {
+      "id": "PublicWestSpine_Door_0",
+      "xy": [
+        -1050,
+        -1350
+      ],
+      "width": 240
+    },
+    {
+      "id": "PublicWestSpine_Door_1",
+      "xy": [
+        -1050,
+        -750
+      ],
+      "width": 180
+    },
+    {
+      "id": "PublicWestSpine_Door_2",
+      "xy": [
+        -1050,
+        100
+      ],
+      "width": 240
+    },
+    {
+      "id": "PublicWestSpine_Door_3",
+      "xy": [
+        -1050,
+        1450
+      ],
+      "width": 240
+    },
+    {
+      "id": "ServiceEastSpine_Door_0",
+      "xy": [
+        850,
+        -1750
+      ],
+      "width": 220
+    },
+    {
+      "id": "ServiceEastSpine_Door_1",
+      "xy": [
+        850,
+        100
+      ],
+      "width": 220
+    },
+    {
+      "id": "ServiceEastSpine_Door_2",
+      "xy": [
+        850,
+        1250
+      ],
+      "width": 240
+    },
+    {
+      "id": "JewelWest_Door_0",
+      "xy": [
+        -450,
+        0
+      ],
+      "width": 220
+    },
+    {
+      "id": "JewelEast_Door_0",
+      "xy": [
+        450,
+        200
+      ],
+      "width": 220
+    },
+    {
+      "id": "JewelNorth_Door_0",
+      "xy": [
+        200,
+        650
+      ],
+      "width": 240
+    },
+    {
+      "id": "JewelSouth_Door_0",
+      "xy": [
+        -100,
+        -400
+      ],
+      "width": 240
+    },
+    {
+      "id": "LoopNorth_Door_0",
+      "xy": [
+        -750,
+        1100
+      ],
+      "width": 220
+    },
+    {
+      "id": "LoopNorth_Door_1",
+      "xy": [
+        600,
+        1100
+      ],
+      "width": 220
+    },
+    {
+      "id": "LoopSouth_Door_0",
+      "xy": [
+        -700,
+        -850
+      ],
+      "width": 220
+    },
+    {
+      "id": "LoopSouth_Door_1",
+      "xy": [
+        600,
+        -850
+      ],
+      "width": 220
+    },
+    {
+      "id": "LoopWestTurnN_Door_0",
+      "xy": [
+        -750,
+        350
+      ],
+      "width": 220
+    },
+    {
+      "id": "LoopWestTurnS_Door_0",
+      "xy": [
+        -750,
+        -650
+      ],
+      "width": 220
+    },
+    {
+      "id": "LoopEastTurnS_Door_0",
+      "xy": [
+        570,
+        -250
+      ],
+      "width": 180
+    },
+    {
+      "id": "LoopEastTurnN_Door_0",
+      "xy": [
+        750,
+        500
+      ],
+      "width": 180
+    },
+    {
+      "id": "WestSouthThreshold_Door_0",
+      "xy": [
+        -2050,
+        -900
+      ],
+      "width": 240
+    },
+    {
+      "id": "WestSouthThreshold_Door_1",
+      "xy": [
+        -1350,
+        -900
+      ],
+      "width": 220
+    },
+    {
+      "id": "WestNorthThreshold_Door_0",
+      "xy": [
+        -1900,
+        950
+      ],
+      "width": 240
+    },
+    {
+      "id": "WestNorthThreshold_Door_1",
+      "xy": [
+        -1300,
+        950
+      ],
+      "width": 200
+    },
+    {
+      "id": "WestGalleryDivide_Door_0",
+      "xy": [
+        -1700,
+        -350
+      ],
+      "width": 220
+    },
+    {
+      "id": "WestGalleryDivide_Door_1",
+      "xy": [
+        -1700,
+        800
+      ],
+      "width": 180
+    },
+    {
+      "id": "WestGalleryNear_Door_0",
+      "xy": [
+        -1350,
+        -50
+      ],
+      "width": 220
+    },
+    {
+      "id": "WestGalleryFar_Door_0",
+      "xy": [
+        -2100,
+        250
+      ],
+      "width": 220
+    },
+    {
+      "id": "WestArchiveSplit_Door_0",
+      "xy": [
+        -1800,
+        1250
+      ],
+      "width": 220
+    },
+    {
+      "id": "WestArchiveBack_Door_0",
+      "xy": [
+        -2150,
+        1650
+      ],
+      "width": 220
+    },
+    {
+      "id": "WestRestorationBack_Door_0",
+      "xy": [
+        -1400,
+        1600
+      ],
+      "width": 220
+    },
+    {
+      "id": "SecuritySplit_Door_0",
+      "xy": [
+        -1850,
+        -1450
+      ],
+      "width": 220
+    },
+    {
+      "id": "SecurityRear_Door_0",
+      "xy": [
+        -2150,
+        -1650
+      ],
+      "width": 220
+    },
+    {
+      "id": "SecurityOfficeRear_Door_0",
+      "xy": [
+        -1400,
+        -1600
+      ],
+      "width": 220
+    },
+    {
+      "id": "NorthStaffSplit_Door_0",
+      "xy": [
+        -200,
+        1750
+      ],
+      "width": 220
+    },
+    {
+      "id": "NorthWorkshopRear_Door_0",
+      "xy": [
+        -700,
+        1550
+      ],
+      "width": 220
+    },
+    {
+      "id": "NorthWorkshopRear_Door_1",
+      "xy": [
+        -390,
+        1550
+      ],
+      "width": 180
+    },
+    {
+      "id": "NorthOfficeRear_Door_0",
+      "xy": [
+        0,
+        1550
+      ],
+      "width": 180
+    },
+    {
+      "id": "NorthOfficeRear_Door_1",
+      "xy": [
+        500,
+        1550
+      ],
+      "width": 220
+    },
+    {
+      "id": "SouthFoyerSplit_Door_0",
+      "xy": [
+        -150,
+        -1700
+      ],
+      "width": 220
+    },
+    {
+      "id": "ReceptionRear_Door_0",
+      "xy": [
+        -550,
+        -1550
+      ],
+      "width": 220
+    },
+    {
+      "id": "CoatroomRear_Door_0",
+      "xy": [
+        350,
+        -1300
+      ],
+      "width": 220
+    },
+    {
+      "id": "EastSouthThreshold_Door_0",
+      "xy": [
+        1200,
+        -650
+      ],
+      "width": 240
+    },
+    {
+      "id": "EastSouthThreshold_Door_1",
+      "xy": [
+        2200,
+        -650
+      ],
+      "width": 220
+    },
+    {
+      "id": "EastNorthThreshold_Door_0",
+      "xy": [
+        1150,
+        1000
+      ],
+      "width": 220
+    },
+    {
+      "id": "EastNorthThreshold_Door_1",
+      "xy": [
+        2150,
+        1000
+      ],
+      "width": 240
+    },
+    {
+      "id": "EastStoreSplit_Door_0",
+      "xy": [
+        1650,
+        -200
+      ],
+      "width": 220
+    },
+    {
+      "id": "EastStoreSplit_Door_1",
+      "xy": [
+        1650,
+        850
+      ],
+      "width": 180
+    },
+    {
+      "id": "EastStoreNear_Door_0",
+      "xy": [
+        1250,
+        350
+      ],
+      "width": 220
+    },
+    {
+      "id": "EastStoreFar_Door_0",
+      "xy": [
+        2150,
+        100
+      ],
+      "width": 220
+    },
+    {
+      "id": "EastLabSplit_Door_0",
+      "xy": [
+        1650,
+        1600
+      ],
+      "width": 220
+    },
+    {
+      "id": "EastLabNear_Door_0",
+      "xy": [
+        1250,
+        1500
+      ],
+      "width": 220
+    },
+    {
+      "id": "EastLabFar_Door_0",
+      "xy": [
+        2150,
+        1700
+      ],
+      "width": 220
+    },
+    {
+      "id": "EastExitSplit_Door_0",
+      "xy": [
+        1700,
+        -1600
+      ],
+      "width": 240
+    },
+    {
+      "id": "EastExitVestibule_Door_0",
+      "xy": [
+        2150,
+        -1150
+      ],
+      "width": 220
+    },
+    {
+      "id": "EastUtilityRear_Door_0",
+      "xy": [
+        1200,
+        -1500
+      ],
+      "width": 220
+    }
+  ],
+  "windows": [
+    {
+      "id": "Vault_WestLoop",
+      "axis": "X",
+      "x": -1050,
+      "y": -450,
+      "opening": 200,
+      "landing_a": [
+        -1230,
+        -450
+      ],
+      "landing_b": [
+        -870,
+        -450
+      ],
+      "police_walk_cm": 1100
+    },
+    {
+      "id": "Vault_WestGallery",
+      "axis": "X",
+      "x": -1700,
+      "y": 550,
+      "opening": 200,
+      "landing_a": [
+        -1880,
+        550
+      ],
+      "landing_b": [
+        -1520,
+        550
+      ],
+      "police_walk_cm": 900
+    },
+    {
+      "id": "Vault_NorthStaff",
+      "axis": "X",
+      "x": -200,
+      "y": 1300,
+      "opening": 200,
+      "landing_a": [
+        -380,
+        1300
+      ],
+      "landing_b": [
+        -20,
+        1300
+      ],
+      "police_walk_cm": 1200
+    },
+    {
+      "id": "Vault_EastStore",
+      "axis": "X",
+      "x": 1650,
+      "y": 550,
+      "opening": 200,
+      "landing_a": [
+        1470,
+        550
+      ],
+      "landing_b": [
+        1830,
+        550
+      ],
+      "police_walk_cm": 1000
+    }
+  ],
+  "exits": [
+    {
+      "id": "Exit_West",
+      "axis": "X",
+      "x": -2500,
+      "y": 1350,
+      "access": [
+        -2310,
+        1350
+      ],
+      "active": true,
+      "zone": "WestArchive"
+    },
+    {
+      "id": "Exit_East",
+      "axis": "X",
+      "x": 2500,
+      "y": -1350,
+      "access": [
+        2310,
+        -1350
+      ],
+      "active": true,
+      "zone": "EastExitLobby"
+    },
+    {
+      "id": "Exit_North",
+      "axis": "Y",
+      "x": 400,
+      "y": 2100,
+      "access": [
+        400,
+        1910
+      ],
+      "active": false,
+      "zone": "NorthOffice"
+    },
+    {
+      "id": "Exit_South",
+      "axis": "Y",
+      "x": -600,
+      "y": -2100,
+      "access": [
+        -600,
+        -1910
+      ],
+      "active": false,
+      "zone": "SouthReception"
+    }
+  ],
+  "zones": [
+    {
+      "id": "JewelHall",
+      "bounds": [
+        -450,
+        -400,
+        450,
+        650
+      ],
+      "style": "Stone",
+      "purpose": "Landmark; exposed narrative objective, not a loot pickup"
+    },
+    {
+      "id": "WestPublicGalleries",
+      "bounds": [
+        -2500,
+        -900,
+        -1050,
+        950
+      ],
+      "style": "Public",
+      "purpose": "Search choices and short-room chases"
+    },
+    {
+      "id": "WestArchive",
+      "bounds": [
+        -2500,
+        950,
+        -1800,
+        2100
+      ],
+      "style": "Archive",
+      "purpose": "West exit approach and archive alcoves"
+    },
+    {
+      "id": "WestRestoration",
+      "bounds": [
+        -1800,
+        950,
+        -1050,
+        2100
+      ],
+      "style": "Staff",
+      "purpose": "Secondary search rooms"
+    },
+    {
+      "id": "Security",
+      "bounds": [
+        -2500,
+        -2100,
+        -1050,
+        -900
+      ],
+      "style": "Staff",
+      "purpose": "Police arrival; short approach to three route choices"
+    },
+    {
+      "id": "NorthWorkshop",
+      "bounds": [
+        -1050,
+        1100,
+        -200,
+        2100
+      ],
+      "style": "Staff",
+      "purpose": "A risky staff detour with a thief shortcut"
+    },
+    {
+      "id": "NorthOffice",
+      "bounds": [
+        -200,
+        1100,
+        850,
+        2100
+      ],
+      "style": "Staff",
+      "purpose": "North exit candidate; partitioned approach"
+    },
+    {
+      "id": "Reception",
+      "bounds": [
+        -1050,
+        -2100,
+        -150,
+        -850
+      ],
+      "style": "Public",
+      "purpose": "Visitor foyer and South exit candidate"
+    },
+    {
+      "id": "Coatroom",
+      "bounds": [
+        -150,
+        -2100,
+        850,
+        -850
+      ],
+      "style": "Archive",
+      "purpose": "Search/cover alternative to the main hall"
+    },
+    {
+      "id": "EastStores",
+      "bounds": [
+        850,
+        -650,
+        2500,
+        1000
+      ],
+      "style": "Archive",
+      "purpose": "Shelf loop; broken sight lines and an optional vault"
+    },
+    {
+      "id": "EastLabs",
+      "bounds": [
+        850,
+        1000,
+        2500,
+        2100
+      ],
+      "style": "Staff",
+      "purpose": "Restoration rooms and remote search opportunities"
+    },
+    {
+      "id": "EastExitLobby",
+      "bounds": [
+        850,
+        -2100,
+        2500,
+        -650
+      ],
+      "style": "Staff",
+      "purpose": "East exit reached from two offset approaches"
+    }
+  ],
+  "search_candidates": [
+    {
+      "id": "SearchSlot_01_0",
+      "group": 1,
+      "zone": "WestGalleryFar",
+      "x": -2280,
+      "y": -150,
+      "access": [
+        -2280,
+        -305
+      ],
+      "role": "Thief",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_01_1",
+      "group": 1,
+      "zone": "WestGalleryFar",
+      "x": -2280,
+      "y": -480,
+      "access": [
+        -2280,
+        -635
+      ],
+      "role": "Thief",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_02_0",
+      "group": 2,
+      "zone": "WestGalleryNear",
+      "x": -1290,
+      "y": -250,
+      "access": [
+        -1290,
+        -405
+      ],
+      "role": "Police",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_02_1",
+      "group": 2,
+      "zone": "WestGalleryNear",
+      "x": -1510,
+      "y": -250,
+      "access": [
+        -1510,
+        -405
+      ],
+      "role": "Police",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_03_0",
+      "group": 3,
+      "zone": "WestGalleryFar",
+      "x": -2200,
+      "y": 680,
+      "access": [
+        -2200,
+        525
+      ],
+      "role": "Police",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_03_1",
+      "group": 3,
+      "zone": "WestGalleryFar",
+      "x": -2050,
+      "y": 680,
+      "access": [
+        -2050,
+        525
+      ],
+      "role": "Police",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_04_0",
+      "group": 4,
+      "zone": "WestGalleryNear",
+      "x": -1300,
+      "y": 600,
+      "access": [
+        -1300,
+        445
+      ],
+      "role": "Thief",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_04_1",
+      "group": 4,
+      "zone": "WestGalleryNear",
+      "x": -1470,
+      "y": 600,
+      "access": [
+        -1470,
+        445
+      ],
+      "role": "Thief",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_05_0",
+      "group": 5,
+      "zone": "WestArchive",
+      "x": -2300,
+      "y": 1900,
+      "access": [
+        -2300,
+        1745
+      ],
+      "role": "Thief",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_05_1",
+      "group": 5,
+      "zone": "WestArchive",
+      "x": -2000,
+      "y": 1900,
+      "access": [
+        -2000,
+        1745
+      ],
+      "role": "Thief",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_06_0",
+      "group": 6,
+      "zone": "WestRestoration",
+      "x": -1350,
+      "y": 1900,
+      "access": [
+        -1350,
+        1745
+      ],
+      "role": "Police",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_06_1",
+      "group": 6,
+      "zone": "WestRestoration",
+      "x": -1600,
+      "y": 1900,
+      "access": [
+        -1600,
+        1745
+      ],
+      "role": "Police",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_07_0",
+      "group": 7,
+      "zone": "Security",
+      "x": -2250,
+      "y": -1830,
+      "access": [
+        -2250,
+        -1985
+      ],
+      "role": "Police",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_07_1",
+      "group": 7,
+      "zone": "Security",
+      "x": -2050,
+      "y": -1830,
+      "access": [
+        -2050,
+        -1985
+      ],
+      "role": "Police",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_08_0",
+      "group": 8,
+      "zone": "SecurityOffice",
+      "x": -1300,
+      "y": -1200,
+      "access": [
+        -1300,
+        -1355
+      ],
+      "role": "Thief",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_08_1",
+      "group": 8,
+      "zone": "SecurityOffice",
+      "x": -1550,
+      "y": -1200,
+      "access": [
+        -1550,
+        -1355
+      ],
+      "role": "Thief",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_09_0",
+      "group": 9,
+      "zone": "NorthWorkshop",
+      "x": -850,
+      "y": 1900,
+      "access": [
+        -850,
+        1745
+      ],
+      "role": "Thief",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_09_1",
+      "group": 9,
+      "zone": "NorthWorkshop",
+      "x": -450,
+      "y": 1900,
+      "access": [
+        -450,
+        1745
+      ],
+      "role": "Thief",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_10_0",
+      "group": 10,
+      "zone": "NorthOffice",
+      "x": 80,
+      "y": 1900,
+      "access": [
+        80,
+        1745
+      ],
+      "role": "Police",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_10_1",
+      "group": 10,
+      "zone": "NorthOffice",
+      "x": 680,
+      "y": 1900,
+      "access": [
+        680,
+        1745
+      ],
+      "role": "Police",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_11_0",
+      "group": 11,
+      "zone": "Reception",
+      "x": -850,
+      "y": -1830,
+      "access": [
+        -850,
+        -1985
+      ],
+      "role": "Thief",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_11_1",
+      "group": 11,
+      "zone": "Reception",
+      "x": -300,
+      "y": -1830,
+      "access": [
+        -300,
+        -1985
+      ],
+      "role": "Thief",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_12_0",
+      "group": 12,
+      "zone": "EastStores",
+      "x": 1100,
+      "y": 750,
+      "access": [
+        1100,
+        595
+      ],
+      "role": "Thief",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_12_1",
+      "group": 12,
+      "zone": "EastStores",
+      "x": 1400,
+      "y": 750,
+      "access": [
+        1400,
+        595
+      ],
+      "role": "Thief",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_13_0",
+      "group": 13,
+      "zone": "EastLabs",
+      "x": 1900,
+      "y": 1950,
+      "access": [
+        1900,
+        1795
+      ],
+      "role": "Police",
+      "active": false
+    },
+    {
+      "id": "SearchSlot_13_1",
+      "group": 13,
+      "zone": "EastLabs",
+      "x": 2350,
+      "y": 1950,
+      "access": [
+        2350,
+        1795
+      ],
+      "role": "Police",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_14_0",
+      "group": 14,
+      "zone": "EastUtility",
+      "x": 1030,
+      "y": -1850,
+      "access": [
+        1030,
+        -2005
+      ],
+      "role": "Police",
+      "active": true
+    },
+    {
+      "id": "SearchSlot_14_1",
+      "group": 14,
+      "zone": "EastUtility",
+      "x": 1500,
+      "y": -1850,
+      "access": [
+        1500,
+        -2005
+      ],
+      "role": "Police",
+      "active": false
+    }
+  ],
+  "hide_candidates": [
+    {
+      "id": "HideSlot_WestLower",
+      "zone": "WestGalleries",
+      "x": -1500,
+      "y": -580,
+      "kind": "Cabinet",
+      "access": [
+        -1500,
+        -755
+      ],
+      "active": true
+    },
+    {
+      "id": "HideSlot_WestUpper",
+      "zone": "WestGalleries",
+      "x": -2400,
+      "y": 600,
+      "kind": "Bin",
+      "access": [
+        -2400,
+        425
+      ],
+      "active": true
+    },
+    {
+      "id": "HideSlot_Archive",
+      "zone": "WestArchive",
+      "x": -1900,
+      "y": 1450,
+      "kind": "Cabinet",
+      "access": [
+        -1900,
+        1275
+      ],
+      "active": true
+    },
+    {
+      "id": "HideSlot_Security",
+      "zone": "Security",
+      "x": -1150,
+      "y": -1800,
+      "kind": "Cabinet",
+      "access": [
+        -1150,
+        -1975
+      ],
+      "active": true
+    },
+    {
+      "id": "HideSlot_Workshop",
+      "zone": "NorthWorkshop",
+      "x": -900,
+      "y": 1420,
+      "kind": "Bin",
+      "access": [
+        -900,
+        1245
+      ],
+      "active": true
+    },
+    {
+      "id": "HideSlot_Coatroom",
+      "zone": "Coatroom",
+      "x": 650,
+      "y": -1000,
+      "kind": "Cabinet",
+      "access": [
+        650,
+        -1175
+      ],
+      "active": true
+    },
+    {
+      "id": "HideSlot_Stores",
+      "zone": "EastStores",
+      "x": 2350,
+      "y": -100,
+      "kind": "Cabinet",
+      "access": [
+        2350,
+        -275
+      ],
+      "active": true
+    },
+    {
+      "id": "HideSlot_ExitLobby",
+      "zone": "EastExitLobby",
+      "x": 1900,
+      "y": -900,
+      "kind": "Bin",
+      "access": [
+        1900,
+        -1075
+      ],
+      "active": true
+    },
+    {
+      "id": "HideSlot_LabAlt",
+      "zone": "EastLabs",
+      "x": 1450,
+      "y": 1900,
+      "kind": "Cabinet",
+      "access": [
+        1450,
+        1725
+      ],
+      "active": false
+    },
+    {
+      "id": "HideSlot_OfficeAlt",
+      "zone": "NorthOffice",
+      "x": 700,
+      "y": 1350,
+      "kind": "Cabinet",
+      "access": [
+        700,
+        1175
+      ],
+      "active": false
+    },
+    {
+      "id": "HideSlot_ReceptionAlt",
+      "zone": "Reception",
+      "x": -350,
+      "y": -1150,
+      "kind": "Bin",
+      "access": [
+        -350,
+        -1325
+      ],
+      "active": false
+    },
+    {
+      "id": "HideSlot_UtilityAlt",
+      "zone": "EastUtility",
+      "x": 1500,
+      "y": -1100,
+      "kind": "Cabinet",
+      "access": [
+        1500,
+        -1275
+      ],
+      "active": false
+    }
+  ],
+  "props": [
+    {
+      "id": "StoryJewel",
+      "x": 50,
+      "y": 150,
+      "w": 240,
+      "d": 240,
+      "h": 100,
+      "kind": "Hero",
+      "collision": true
+    },
+    {
+      "id": "GalleryWest_Sculpture",
+      "x": -2100,
+      "y": 60,
+      "w": 140,
+      "d": 140,
+      "h": 140,
+      "kind": "Sculpture",
+      "collision": true
+    },
+    {
+      "id": "GalleryWest_Case",
+      "x": -1370,
+      "y": 280,
+      "w": 180,
+      "d": 110,
+      "h": 90,
+      "kind": "Case",
+      "collision": true
+    },
+    {
+      "id": "GalleryWest_RareCase",
+      "x": -2050,
+      "y": 1150,
+      "w": 160,
+      "d": 100,
+      "h": 90,
+      "kind": "Case",
+      "collision": true
+    },
+    {
+      "id": "WestWorkshop_Table",
+      "x": -1400,
+      "y": 1280,
+      "w": 180,
+      "d": 90,
+      "h": 80,
+      "kind": "Workbench",
+      "collision": true
+    },
+    {
+      "id": "Security_Control",
+      "x": -2240,
+      "y": -1080,
+      "w": 200,
+      "d": 100,
+      "h": 95,
+      "kind": "Control",
+      "collision": true
+    },
+    {
+      "id": "NorthWorkshop_Table",
+      "x": -600,
+      "y": 1250,
+      "w": 160,
+      "d": 80,
+      "h": 80,
+      "kind": "Workbench",
+      "collision": true
+    },
+    {
+      "id": "Reception_Counter",
+      "x": -650,
+      "y": -1040,
+      "w": 260,
+      "d": 90,
+      "h": 90,
+      "kind": "Counter",
+      "collision": true
+    },
+    {
+      "id": "Coatroom_Bench",
+      "x": 300,
+      "y": -1650,
+      "w": 180,
+      "d": 65,
+      "h": 50,
+      "kind": "Bench",
+      "collision": true
+    },
+    {
+      "id": "EastStore_RackA",
+      "x": 2050,
+      "y": 550,
+      "w": 90,
+      "d": 300,
+      "h": 170,
+      "kind": "Shelf",
+      "collision": true
+    },
+    {
+      "id": "EastStore_RackB",
+      "x": 2320,
+      "y": 550,
+      "w": 90,
+      "d": 300,
+      "h": 170,
+      "kind": "Shelf",
+      "collision": true
+    },
+    {
+      "id": "EastStore_Workbench",
+      "x": 1200,
+      "y": -450,
+      "w": 180,
+      "d": 80,
+      "h": 80,
+      "kind": "Workbench",
+      "collision": true
+    },
+    {
+      "id": "EastLab_Table",
+      "x": 1250,
+      "y": 1250,
+      "w": 160,
+      "d": 90,
+      "h": 85,
+      "kind": "Workbench",
+      "collision": true
+    },
+    {
+      "id": "ExitLobby_Screen",
+      "x": 2280,
+      "y": -1750,
+      "w": 230,
+      "d": 65,
+      "h": 140,
+      "kind": "Screen",
+      "collision": true
+    }
+  ],
+  "spawns": {
+    "Thief": [
+      50,
+      -150
+    ],
+    "Police": [
+      -2150,
+      -1300
+    ]
+  },
+  "preview_seed": 56,
+  "checks": [
+    {
+      "id": "SearchSlot_01_0",
+      "xy": [
+        -2280,
+        -305
+      ]
+    },
+    {
+      "id": "SearchSlot_01_1",
+      "xy": [
+        -2280,
+        -635
+      ]
+    },
+    {
+      "id": "SearchSlot_02_0",
+      "xy": [
+        -1290,
+        -405
+      ]
+    },
+    {
+      "id": "SearchSlot_02_1",
+      "xy": [
+        -1510,
+        -405
+      ]
+    },
+    {
+      "id": "SearchSlot_03_0",
+      "xy": [
+        -2200,
+        525
+      ]
+    },
+    {
+      "id": "SearchSlot_03_1",
+      "xy": [
+        -2050,
+        525
+      ]
+    },
+    {
+      "id": "SearchSlot_04_0",
+      "xy": [
+        -1300,
+        445
+      ]
+    },
+    {
+      "id": "SearchSlot_04_1",
+      "xy": [
+        -1470,
+        445
+      ]
+    },
+    {
+      "id": "SearchSlot_05_0",
+      "xy": [
+        -2300,
+        1745
+      ]
+    },
+    {
+      "id": "SearchSlot_05_1",
+      "xy": [
+        -2000,
+        1745
+      ]
+    },
+    {
+      "id": "SearchSlot_06_0",
+      "xy": [
+        -1350,
+        1745
+      ]
+    },
+    {
+      "id": "SearchSlot_06_1",
+      "xy": [
+        -1600,
+        1745
+      ]
+    },
+    {
+      "id": "SearchSlot_07_0",
+      "xy": [
+        -2250,
+        -1985
+      ]
+    },
+    {
+      "id": "SearchSlot_07_1",
+      "xy": [
+        -2050,
+        -1985
+      ]
+    },
+    {
+      "id": "SearchSlot_08_0",
+      "xy": [
+        -1300,
+        -1355
+      ]
+    },
+    {
+      "id": "SearchSlot_08_1",
+      "xy": [
+        -1550,
+        -1355
+      ]
+    },
+    {
+      "id": "SearchSlot_09_0",
+      "xy": [
+        -850,
+        1745
+      ]
+    },
+    {
+      "id": "SearchSlot_09_1",
+      "xy": [
+        -450,
+        1745
+      ]
+    },
+    {
+      "id": "SearchSlot_10_0",
+      "xy": [
+        80,
+        1745
+      ]
+    },
+    {
+      "id": "SearchSlot_10_1",
+      "xy": [
+        680,
+        1745
+      ]
+    },
+    {
+      "id": "SearchSlot_11_0",
+      "xy": [
+        -850,
+        -1985
+      ]
+    },
+    {
+      "id": "SearchSlot_11_1",
+      "xy": [
+        -300,
+        -1985
+      ]
+    },
+    {
+      "id": "SearchSlot_12_0",
+      "xy": [
+        1100,
+        595
+      ]
+    },
+    {
+      "id": "SearchSlot_12_1",
+      "xy": [
+        1400,
+        595
+      ]
+    },
+    {
+      "id": "SearchSlot_13_0",
+      "xy": [
+        1900,
+        1795
+      ]
+    },
+    {
+      "id": "SearchSlot_13_1",
+      "xy": [
+        2350,
+        1795
+      ]
+    },
+    {
+      "id": "SearchSlot_14_0",
+      "xy": [
+        1030,
+        -2005
+      ]
+    },
+    {
+      "id": "SearchSlot_14_1",
+      "xy": [
+        1500,
+        -2005
+      ]
+    },
+    {
+      "id": "HideSlot_WestLower",
+      "xy": [
+        -1500,
+        -755
+      ]
+    },
+    {
+      "id": "HideSlot_WestUpper",
+      "xy": [
+        -2400,
+        425
+      ]
+    },
+    {
+      "id": "HideSlot_Archive",
+      "xy": [
+        -1900,
+        1275
+      ]
+    },
+    {
+      "id": "HideSlot_Security",
+      "xy": [
+        -1150,
+        -1975
+      ]
+    },
+    {
+      "id": "HideSlot_Workshop",
+      "xy": [
+        -900,
+        1245
+      ]
+    },
+    {
+      "id": "HideSlot_Coatroom",
+      "xy": [
+        650,
+        -1175
+      ]
+    },
+    {
+      "id": "HideSlot_Stores",
+      "xy": [
+        2350,
+        -275
+      ]
+    },
+    {
+      "id": "HideSlot_ExitLobby",
+      "xy": [
+        1900,
+        -1075
+      ]
+    },
+    {
+      "id": "HideSlot_LabAlt",
+      "xy": [
+        1450,
+        1725
+      ]
+    },
+    {
+      "id": "HideSlot_OfficeAlt",
+      "xy": [
+        700,
+        1175
+      ]
+    },
+    {
+      "id": "HideSlot_ReceptionAlt",
+      "xy": [
+        -350,
+        -1325
+      ]
+    },
+    {
+      "id": "HideSlot_UtilityAlt",
+      "xy": [
+        1500,
+        -1275
+      ]
+    },
+    {
+      "id": "Exit_West",
+      "xy": [
+        -2310,
+        1350
+      ]
+    },
+    {
+      "id": "Exit_East",
+      "xy": [
+        2310,
+        -1350
+      ]
+    },
+    {
+      "id": "Exit_North",
+      "xy": [
+        400,
+        1910
+      ]
+    },
+    {
+      "id": "Exit_South",
+      "xy": [
+        -600,
+        -1910
+      ]
+    },
+    {
+      "id": "PublicWestSpine_Door_0",
+      "xy": [
+        -1050,
+        -1350
+      ]
+    },
+    {
+      "id": "PublicWestSpine_Door_1",
+      "xy": [
+        -1050,
+        -750
+      ]
+    },
+    {
+      "id": "PublicWestSpine_Door_2",
+      "xy": [
+        -1050,
+        100
+      ]
+    },
+    {
+      "id": "PublicWestSpine_Door_3",
+      "xy": [
+        -1050,
+        1450
+      ]
+    },
+    {
+      "id": "ServiceEastSpine_Door_0",
+      "xy": [
+        850,
+        -1750
+      ]
+    },
+    {
+      "id": "ServiceEastSpine_Door_1",
+      "xy": [
+        850,
+        100
+      ]
+    },
+    {
+      "id": "ServiceEastSpine_Door_2",
+      "xy": [
+        850,
+        1250
+      ]
+    },
+    {
+      "id": "JewelWest_Door_0",
+      "xy": [
+        -450,
+        0
+      ]
+    },
+    {
+      "id": "JewelEast_Door_0",
+      "xy": [
+        450,
+        200
+      ]
+    },
+    {
+      "id": "JewelNorth_Door_0",
+      "xy": [
+        200,
+        650
+      ]
+    },
+    {
+      "id": "JewelSouth_Door_0",
+      "xy": [
+        -100,
+        -400
+      ]
+    },
+    {
+      "id": "LoopNorth_Door_0",
+      "xy": [
+        -750,
+        1100
+      ]
+    },
+    {
+      "id": "LoopNorth_Door_1",
+      "xy": [
+        600,
+        1100
+      ]
+    },
+    {
+      "id": "LoopSouth_Door_0",
+      "xy": [
+        -700,
+        -850
+      ]
+    },
+    {
+      "id": "LoopSouth_Door_1",
+      "xy": [
+        600,
+        -850
+      ]
+    },
+    {
+      "id": "LoopWestTurnN_Door_0",
+      "xy": [
+        -750,
+        350
+      ]
+    },
+    {
+      "id": "LoopWestTurnS_Door_0",
+      "xy": [
+        -750,
+        -650
+      ]
+    },
+    {
+      "id": "LoopEastTurnS_Door_0",
+      "xy": [
+        570,
+        -250
+      ]
+    },
+    {
+      "id": "LoopEastTurnN_Door_0",
+      "xy": [
+        750,
+        500
+      ]
+    },
+    {
+      "id": "WestSouthThreshold_Door_0",
+      "xy": [
+        -2050,
+        -900
+      ]
+    },
+    {
+      "id": "WestSouthThreshold_Door_1",
+      "xy": [
+        -1350,
+        -900
+      ]
+    },
+    {
+      "id": "WestNorthThreshold_Door_0",
+      "xy": [
+        -1900,
+        950
+      ]
+    },
+    {
+      "id": "WestNorthThreshold_Door_1",
+      "xy": [
+        -1300,
+        950
+      ]
+    },
+    {
+      "id": "WestGalleryDivide_Door_0",
+      "xy": [
+        -1700,
+        -350
+      ]
+    },
+    {
+      "id": "WestGalleryDivide_Door_1",
+      "xy": [
+        -1700,
+        800
+      ]
+    },
+    {
+      "id": "WestGalleryNear_Door_0",
+      "xy": [
+        -1350,
+        -50
+      ]
+    },
+    {
+      "id": "WestGalleryFar_Door_0",
+      "xy": [
+        -2100,
+        250
+      ]
+    },
+    {
+      "id": "WestArchiveSplit_Door_0",
+      "xy": [
+        -1800,
+        1250
+      ]
+    },
+    {
+      "id": "WestArchiveBack_Door_0",
+      "xy": [
+        -2150,
+        1650
+      ]
+    },
+    {
+      "id": "WestRestorationBack_Door_0",
+      "xy": [
+        -1400,
+        1600
+      ]
+    },
+    {
+      "id": "SecuritySplit_Door_0",
+      "xy": [
+        -1850,
+        -1450
+      ]
+    },
+    {
+      "id": "SecurityRear_Door_0",
+      "xy": [
+        -2150,
+        -1650
+      ]
+    },
+    {
+      "id": "SecurityOfficeRear_Door_0",
+      "xy": [
+        -1400,
+        -1600
+      ]
+    },
+    {
+      "id": "NorthStaffSplit_Door_0",
+      "xy": [
+        -200,
+        1750
+      ]
+    },
+    {
+      "id": "NorthWorkshopRear_Door_0",
+      "xy": [
+        -700,
+        1550
+      ]
+    },
+    {
+      "id": "NorthWorkshopRear_Door_1",
+      "xy": [
+        -390,
+        1550
+      ]
+    },
+    {
+      "id": "NorthOfficeRear_Door_0",
+      "xy": [
+        0,
+        1550
+      ]
+    },
+    {
+      "id": "NorthOfficeRear_Door_1",
+      "xy": [
+        500,
+        1550
+      ]
+    },
+    {
+      "id": "SouthFoyerSplit_Door_0",
+      "xy": [
+        -150,
+        -1700
+      ]
+    },
+    {
+      "id": "ReceptionRear_Door_0",
+      "xy": [
+        -550,
+        -1550
+      ]
+    },
+    {
+      "id": "CoatroomRear_Door_0",
+      "xy": [
+        350,
+        -1300
+      ]
+    },
+    {
+      "id": "EastSouthThreshold_Door_0",
+      "xy": [
+        1200,
+        -650
+      ]
+    },
+    {
+      "id": "EastSouthThreshold_Door_1",
+      "xy": [
+        2200,
+        -650
+      ]
+    },
+    {
+      "id": "EastNorthThreshold_Door_0",
+      "xy": [
+        1150,
+        1000
+      ]
+    },
+    {
+      "id": "EastNorthThreshold_Door_1",
+      "xy": [
+        2150,
+        1000
+      ]
+    },
+    {
+      "id": "EastStoreSplit_Door_0",
+      "xy": [
+        1650,
+        -200
+      ]
+    },
+    {
+      "id": "EastStoreSplit_Door_1",
+      "xy": [
+        1650,
+        850
+      ]
+    },
+    {
+      "id": "EastStoreNear_Door_0",
+      "xy": [
+        1250,
+        350
+      ]
+    },
+    {
+      "id": "EastStoreFar_Door_0",
+      "xy": [
+        2150,
+        100
+      ]
+    },
+    {
+      "id": "EastLabSplit_Door_0",
+      "xy": [
+        1650,
+        1600
+      ]
+    },
+    {
+      "id": "EastLabNear_Door_0",
+      "xy": [
+        1250,
+        1500
+      ]
+    },
+    {
+      "id": "EastLabFar_Door_0",
+      "xy": [
+        2150,
+        1700
+      ]
+    },
+    {
+      "id": "EastExitSplit_Door_0",
+      "xy": [
+        1700,
+        -1600
+      ]
+    },
+    {
+      "id": "EastExitVestibule_Door_0",
+      "xy": [
+        2150,
+        -1150
+      ]
+    },
+    {
+      "id": "EastUtilityRear_Door_0",
+      "xy": [
+        1200,
+        -1500
+      ]
+    },
+    {
+      "id": "Spawn_Thief",
+      "xy": [
+        50,
+        -150
+      ]
+    },
+    {
+      "id": "Spawn_Police",
+      "xy": [
+        -2150,
+        -1300
+      ]
+    },
+    {
+      "id": "Vault_WestLoop_A",
+      "xy": [
+        -1230,
+        -450
+      ]
+    },
+    {
+      "id": "Vault_WestLoop_B",
+      "xy": [
+        -870,
+        -450
+      ]
+    },
+    {
+      "id": "Vault_WestGallery_A",
+      "xy": [
+        -1880,
+        550
+      ]
+    },
+    {
+      "id": "Vault_WestGallery_B",
+      "xy": [
+        -1520,
+        550
+      ]
+    },
+    {
+      "id": "Vault_NorthStaff_A",
+      "xy": [
+        -380,
+        1300
+      ]
+    },
+    {
+      "id": "Vault_NorthStaff_B",
+      "xy": [
+        -20,
+        1300
+      ]
+    },
+    {
+      "id": "Vault_EastStore_A",
+      "xy": [
+        1470,
+        550
+      ]
+    },
+    {
+      "id": "Vault_EastStore_B",
+      "xy": [
+        1830,
+        550
+      ]
+    }
+  ],
+  "validation": {
+    "status": "PASS",
+    "method": "50cm grid; 42cm capsule +10cm margin; AABB footprints",
+    "connected_nodes": 5027,
+    "free_nodes": 5027,
+    "clear_check_points": 109,
+    "exits_reachable_without_jewel_hall": true,
+    "windows": {
+      "Vault_WestLoop": 1100,
+      "Vault_WestGallery": 900,
+      "Vault_NorthStaff": 1200,
+      "Vault_EastStore": 1000
+    }
+  },
+  "allowed_exit_pairs": [
+    [
+      "Exit_West",
+      "Exit_East"
+    ],
+    [
+      "Exit_West",
+      "Exit_South"
+    ],
+    [
+      "Exit_East",
+      "Exit_North"
+    ],
+    [
+      "Exit_North",
+      "Exit_South"
+    ]
+  ],
+  "runtime_status": "Editor preset only. No runtime RNG, loot, role-gated vault, hide, escape, follow pawn or per-player visibility implemented."
+}
