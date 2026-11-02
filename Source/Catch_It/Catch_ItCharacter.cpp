@@ -5,6 +5,7 @@
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
 
@@ -21,7 +22,7 @@ ACatch_ItCharacter::ACatch_ItCharacter()
 	bUseControllerRotationRoll = false;
 
 	// 나중에 마우스 방향으로 캐릭터 회전 구현할 때는 false로 변경해야함 (반드시 기억해야한다!)
-	GetCharacterMovement()->bOrientRotationToMovement = true;
+	GetCharacterMovement()->bOrientRotationToMovement = false;
 
 
 	//이동 방향으로 회전할 때의 회전 속도.
@@ -78,6 +79,11 @@ void ACatch_ItCharacter::BeginPlay()
 void ACatch_ItCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+		//다른 플레이어 캐릭터는 내 마우스 커서를 기준으로 회전하면(ㅈ되겠죠)안 되기 때문에 IsLocallyControlled()를 확인합시다~
+		if (IsLocallyControlled())
+		{
+			RotateToMouseCursor();
+		}
 }
 
 
@@ -150,4 +156,57 @@ void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 			MovementVector.X
 		);
 	}
+}
+
+void ACatch_ItCharacter::RotateToMouseCursor()
+{
+	// 마우스 커서 위치는 PlayerController가 가지고 있기 때문에 Character에서 PlayerController에 접근해야 한다.
+	APlayerController* PlayerController =
+		Cast<APlayerController>(GetController());
+
+	// PlayerController를 가져오지 못한 경우 회전 처리 중단
+	if (!PlayerController)
+	{
+		return;
+	}
+	FHitResult HitResult;
+
+	// 현재 마우스 커서 위치에서 월드 방향으로 Visibility Trace를 실행한다.
+	const bool bHit =
+		PlayerController->GetHitResultUnderCursor(
+			ECC_Visibility,
+			false,
+			HitResult
+		);
+
+	// 마우스 아래에서 충돌 지점을 찾지 못하면 회전하지 않는다.
+	if (!bHit)
+	{
+		return;
+	}
+
+	// 캐릭터 위치에서 마우스 위치까지의 방향을 구한다.
+	FVector MouseDirection =
+		HitResult.ImpactPoint - GetActorLocation();
+
+	MouseDirection.Z = 0.0f;
+
+	// 캐릭터와 마우스 위치가 거의 같은 경우 방향을 계산할 수 없으므로 회전을 생략한다. (그러니까 캐릭터하고 마우스 곂쳐있으면 당연히 회전이 안 되겠죠~?)
+	if (MouseDirection.IsNearlyZero())
+	{
+		return;
+	}
+
+	// 방향 벡터를 회전값으로 변환한다.
+	const FRotator TargetRotation =
+		MouseDirection.Rotation();
+
+	// Pitch / Roll은 사용하지 않고 Yaw 값만 사용하여 캐릭터를 좌우 회전시킨다.
+	SetActorRotation(
+		FRotator(
+			0.0f,
+			TargetRotation.Yaw,
+			0.0f
+		)
+	);
 }

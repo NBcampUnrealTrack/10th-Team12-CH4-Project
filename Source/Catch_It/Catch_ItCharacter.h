@@ -81,11 +81,10 @@ public:
 
 
 protected:
-
-	/**
-	 * IA_Move 입력을 받아 WASD 이동을 처리하시고요
-	 */
+	// IA_Move 입력을 받아 WASD 이동을 처리하시고요
 	void Move(const FInputActionValue& Value);
+	// 마우스 커서가 가리키는 월드 위치를 기준으로 캐릭터가 바라보는 방향을 계산하고 회전시킨다.
+	void RotateToMouseCursor();
 
 
 public:
