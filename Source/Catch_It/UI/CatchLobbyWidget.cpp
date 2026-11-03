@@ -1,21 +1,52 @@
-﻿#include "UI/CatchLobbyWidget.h"
+#include "UI/CatchLobbyWidget.h"
 #include "UI/CatchLobbyLayout.h"
 #include "UI/CatchLobbyPlayerRowWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
 #include "State/CIPlayerState.h"
+#include "State/CIGameStateBase.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 
 TSharedRef<SWidget> UCatchLobbyWidget::RebuildWidget()
 {
     if (!WidgetTree->RootWidget) CatchLobbyLayout::Build(WidgetTree);
+
+    // Add the overlay to the existing designer canvas without replacing its layout.
+    CountdownText = Cast<UTextBlock>(WidgetTree->FindWidget(TEXT("CountdownText")));
+    if (!CountdownText)
+    {
+        if (UCanvasPanel* Canvas = Cast<UCanvasPanel>(WidgetTree->FindWidget(TEXT("LobbyCanvas"))))
+        {
+            CountdownText = WidgetTree->ConstructWidget<UTextBlock>(
+                UTextBlock::StaticClass(), TEXT("CountdownText"));
+            UCanvasPanelSlot* CountdownSlot = Canvas->AddChildToCanvas(CountdownText);
+            CountdownSlot->SetAnchors(FAnchors(.5f, .5f));
+            CountdownSlot->SetAlignment(FVector2D(.5f, .5f));
+            CountdownSlot->SetPosition(FVector2D::ZeroVector);
+            CountdownSlot->SetAutoSize(true);
+            CountdownSlot->SetZOrder(100);
+        }
+    }
+    if (CountdownText)
+    {
+        FSlateFontInfo Font = CountdownText->GetFont();
+        Font.Size = 128;
+        Font.OutlineSettings.OutlineSize = 4;
+        Font.OutlineSettings.OutlineColor = FLinearColor::Black;
+        CountdownText->SetFont(Font);
+        CountdownText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
+        CountdownText->SetJustification(ETextJustify::Center);
+        CountdownText->SetVisibility(ESlateVisibility::Collapsed);
+    }
     return Super::RebuildWidget();
 }
 void UCatchLobbyWidget::NativeConstruct()
@@ -92,6 +123,7 @@ void UCatchLobbyWidget::SelectRole(ECIPlayerRole Role)
 }
 void UCatchLobbyWidget::RefreshLobby()
 {
+    RefreshCountdown();
     APlayerController* PlayerController = GetOwningPlayer();
     ACIPlayerState* Self = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
     AGameStateBase* GameState = GetWorld()->GetGameState();
@@ -190,4 +222,22 @@ void UCatchLobbyWidget::RefreshLobby()
             bThief ? CatchLobbyLayout::Gold : FLinearColor(.27f, .19f, .09f, 1), 18.f);
     }
 
+}
+
+void UCatchLobbyWidget::RefreshCountdown()
+{
+    if (!CountdownText) return;
+
+    const ACIGameStateBase* LobbyState = GetWorld()->GetGameState<ACIGameStateBase>();
+    const double Remaining = LobbyState ? LobbyState->GetRemainingTime() : 0.0;
+    if (!LobbyState || LobbyState->Phase != ECIMatchPhase::Countdown || Remaining <= 0.0)
+    {
+        CountdownText->SetVisibility(ESlateVisibility::Collapsed);
+        return;
+    }
+
+    const int32 Seconds = FMath::Clamp(FMath::CeilToInt(Remaining), 1, 10);
+    CountdownText->SetText(FText::AsNumber(Seconds));
+    // This overlay must not intercept the existing lobby buttons.
+    CountdownText->SetVisibility(ESlateVisibility::HitTestInvisible);
 }

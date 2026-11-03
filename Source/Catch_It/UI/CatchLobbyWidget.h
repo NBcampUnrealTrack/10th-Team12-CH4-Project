@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
@@ -29,8 +29,12 @@ private:
 
     void SelectRole(ECIPlayerRole Role);
     void RefreshLobby();
+    void RefreshCountdown();
 
 private:
+    UPROPERTY(Transient, meta=(BindWidgetOptional))
+    TObjectPtr<UTextBlock> CountdownText;
+
     FTimerHandle RefreshTimer;
     FString LastRoster;
     UPROPERTY(Transient, meta=(BindWidgetOptional))

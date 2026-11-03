@@ -21,6 +21,7 @@ public:
 	virtual void BeginPlay() override;
 
 	// 입력받은 IP주소(ServerAddress)를 통해 해당 IP의 서버에 접속하는 함수.
+	UFUNCTION()
 	void JoinServer(const FString& ServerAddress);
 
 private:
