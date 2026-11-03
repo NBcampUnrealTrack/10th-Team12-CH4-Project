@@ -86,9 +86,7 @@ protected:
 	// 마우스 커서가 가리키는 월드 위치를 기준으로 캐릭터가 바라보는 방향을 계산하고 회전시킨다.
 	void RotateToMouseCursor();
 
-
 public:
-
 	FORCEINLINE UCameraComponent* GetTopDownCameraComponent() const
 	{
 		return TopDownCameraComponent;
