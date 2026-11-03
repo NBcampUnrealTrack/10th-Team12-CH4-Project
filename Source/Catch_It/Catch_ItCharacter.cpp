@@ -1,14 +1,18 @@
 ﻿// Copyright Epic Games, Inc. All Rights Reserved.
+//아ㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏ
 
 #include "Catch_ItCharacter.h"
+
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
 
+#include "Net/UnrealNetwork.h"
 
 ACatch_ItCharacter::ACatch_ItCharacter()
 {
@@ -31,6 +35,10 @@ ACatch_ItCharacter::ACatch_ItCharacter()
 	//캐릭터가 바닥? 기준으로 이동하도록 제한함
 	GetCharacterMovement()->bConstrainToPlane = true;
 	GetCharacterMovement()->bSnapToPlaneAtStart = true;
+
+	// Dedicated Server에서 캐릭터 상태가 다른 Client에게 복제되도록 설정
+	bReplicates = true;
+	SetReplicateMovement(true);
 	
 	//Spring Arm 생성
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
@@ -73,6 +81,15 @@ ACatch_ItCharacter::ACatch_ItCharacter()
 void ACatch_ItCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// 게임 시작 시 현재 캐릭터의 방향을 마지막으로 서버에 전송한 방향으로 저장한다.
+	LastSentFacingYaw = GetActorRotation().Yaw;
+
+	//현재 캐릭터의 초기 방향을 Replication 변수에도 저장한다.
+	if (HasAuthority())
+	{
+		ReplicatedFacingYaw = GetActorRotation().Yaw;
+	}
 }
 
 
@@ -82,7 +99,7 @@ void ACatch_ItCharacter::Tick(float DeltaSeconds)
 		//다른 플레이어 캐릭터는 내 마우스 커서를 기준으로 회전하면(ㅈ되겠죠)안 되기 때문에 IsLocallyControlled()를 확인합시다~
 		if (IsLocallyControlled())
 		{
-			RotateToMouseCursor();
+			UpdateMouseFacing(DeltaSeconds);
 		}
 }
 
@@ -158,55 +175,200 @@ void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 	}
 }
 
-void ACatch_ItCharacter::RotateToMouseCursor()
+void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 {
-	// 마우스 커서 위치는 PlayerController가 가지고 있기 때문에 Character에서 PlayerController에 접근해야 한다.
+	// 현재 Character를 조종하고 있는 PlayerController를 가져온다.
+	// 마우스 위치 정보는 PlayerController가 관리한다.
 	APlayerController* PlayerController =
 		Cast<APlayerController>(GetController());
 
-	// PlayerController를 가져오지 못한 경우 회전 처리 중단
 	if (!PlayerController)
 	{
 		return;
 	}
-	FHitResult HitResult;
 
-	// 현재 마우스 커서 위치에서 월드 방향으로 Visibility Trace를 실행한다.
-	const bool bHit =
-		PlayerController->GetHitResultUnderCursor(
-			ECC_Visibility,
-			false,
-			HitResult
+
+	// 마우스 화면 위치를 월드 공간으로 변환했을 때
+	// Ray가 시작되는 월드 위치
+	FVector MouseWorldLocation;
+
+
+	// 마우스 위치에서 월드 방향으로 향하는 Ray의 방향
+	FVector MouseWorldDirection;
+
+
+	// 현재 마우스의 화면 위치를
+	// 월드 공간의 위치 + 방향으로 변환한다.
+	const bool bDeprojectSuccess =
+		PlayerController->DeprojectMousePositionToWorld(
+			MouseWorldLocation,
+			MouseWorldDirection
 		);
 
-	// 마우스 아래에서 충돌 지점을 찾지 못하면 회전하지 않는다.
-	if (!bHit)
+
+	// 마우스 좌표 변환 실패 시 회전 처리 중단
+	if (!bDeprojectSuccess)
 	{
 		return;
 	}
 
-	// 캐릭터 위치에서 마우스 위치까지의 방향을 구한다.
-	FVector MouseDirection =
-		HitResult.ImpactPoint - GetActorLocation();
 
-	MouseDirection.Z = 0.0f;
-
-	// 캐릭터와 마우스 위치가 거의 같은 경우 방향을 계산할 수 없으므로 회전을 생략한다. (그러니까 캐릭터하고 마우스 곂쳐있으면 당연히 회전이 안 되겠죠~?)
-	if (MouseDirection.IsNearlyZero())
+	// 마우스 Ray가 지면과 거의 평행하면
+	// 캐릭터 높이의 평면과 교차점을 계산할 수 없다.
+	if (FMath::IsNearlyZero(MouseWorldDirection.Z))
 	{
 		return;
 	}
 
-	// 방향 벡터를 회전값으로 변환한다.
-	const FRotator TargetRotation =
-		MouseDirection.Rotation();
 
-	// Pitch / Roll은 사용하지 않고 Yaw 값만 사용하여 캐릭터를 좌우 회전시킨다.
+	// 현재 캐릭터의 Z 높이
+	const float CharacterZ =
+		GetActorLocation().Z;
+
+
+	// 마우스 Ray가 캐릭터와 같은 높이까지
+	// 얼마나 이동해야 하는지 계산한다.
+	const float Distance =
+		(CharacterZ - MouseWorldLocation.Z)
+		/ MouseWorldDirection.Z;
+
+
+	// 교차점이 카메라 뒤쪽이라면 잘못된 방향이므로 무시
+	if (Distance < 0.0f)
+	{
+		return;
+	}
+
+
+	// 마우스가 가리키는 월드 위치 계산
+	const FVector MouseWorldPoint =
+		MouseWorldLocation
+		+ MouseWorldDirection * Distance;
+
+
+	// 캐릭터에서 마우스 위치로 향하는 방향 계산
+	FVector FacingDirection =
+		MouseWorldPoint - GetActorLocation();
+
+
+	// 캐릭터는 좌우 회전만 사용하므로 높이 값 제거
+	FacingDirection.Z = 0.0f;
+
+
+	// 마우스가 캐릭터와 거의 같은 위치라면 방향 계산 불가
+	if (FacingDirection.IsNearlyZero())
+	{
+		return;
+	}
+
+
+	// 방향 벡터를 Yaw 회전값으로 변환
+	const float NewFacingYaw =
+		FacingDirection.Rotation().Yaw;
+
+
+	// 내 화면에서는 서버 응답을 기다리지 않고 즉시 회전
+	ApplyFacingYaw(NewFacingYaw);
+
+
+	// 서버에 너무 자주 RPC를 보내지 않도록
+	// 마지막 전송 이후 경과 시간을 누적한다.
+	FacingSyncElapsedTime += DeltaSeconds;
+
+
+	// 마지막으로 서버에 보낸 방향과
+	// 현재 방향의 각도 차이를 계산
+	const float AngleDifference =
+		FMath::Abs(
+			FMath::FindDeltaAngleDegrees(
+				LastSentFacingYaw,
+				NewFacingYaw
+			)
+		);
+
+	// 실제 방향이 충분히 변경되었을 때만 서버로 전송
+	if (FacingSyncElapsedTime >= FacingSyncInterval
+		&& AngleDifference >= FacingSyncMinAngle)
+	{
+		// 타이머 초기화
+		FacingSyncElapsedTime = 0.0f;
+
+
+		// 마지막으로 보낸 방향 저장
+		LastSentFacingYaw = NewFacingYaw;
+
+
+		// Client -> Dedicated Server
+		ServerSetFacingYaw(NewFacingYaw);
+	}
+}
+
+void ACatch_ItCharacter::ApplyFacingYaw(float NewFacingYaw)
+{
+	// Yaw 값을 정상적인 각도 범위로 정리
+	const float NormalizedYaw =
+		FRotator::NormalizeAxis(NewFacingYaw);
+
+
+	// Top Down 캐릭터이므로 Pitch와 Roll은 사용하지 않고 Yaw만 적용한다.
 	SetActorRotation(
 		FRotator(
 			0.0f,
-			TargetRotation.Yaw,
+			NormalizedYaw,
 			0.0f
 		)
+	);
+}
+
+void ACatch_ItCharacter::ServerSetFacingYaw_Implementation(
+	float NewFacingYaw
+)
+
+{
+	// 비정상적인 숫자가 들어오면 서버에서 무시 (근데 뭐가 비정상적인 숫자인지는 아직 모르겠음....)
+	if (!FMath::IsFinite(NewFacingYaw))
+	{
+		return;
+	}
+
+
+	// 서버에서 사용할 Yaw 값을 정상 범위로 정리
+	const float NormalizedYaw =
+		FRotator::NormalizeAxis(NewFacingYaw);
+
+
+	// Dedicated Server가 현재 캐릭터의 바라보는 방향 값을 저장한다.
+	ReplicatedFacingYaw = NormalizedYaw;
+
+
+	// 서버에 존재하는 캐릭터 Actor도
+	// 같은 방향으로 회전시킨다.
+	// 추후 공격이나 상호작용 판정을 서버에서 할 때
+	// 캐릭터가 어느 방향을 보고 있는지 서버도 알아야 한다.
+	ApplyFacingYaw(NormalizedYaw);
+}
+
+void ACatch_ItCharacter::OnRep_FacingYaw()
+{
+	// 직접 조종하는 캐릭터는 이미 회전 중이고.... 그걸 서버의 다른 캐릭터에게 적용시켜주면 된다.
+	if (!IsLocallyControlled())
+	{
+		ApplyFacingYaw(ReplicatedFacingYaw);
+	}
+}
+
+
+void ACatch_ItCharacter::GetLifetimeReplicatedProps(
+	TArray<FLifetimeProperty>& OutLifetimeProps
+) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+
+	// 서버가 가지고 있는 캐릭터의 바라보는 방향을 다른 Client들에게 Replication한다.
+	DOREPLIFETIME_CONDITION(
+		ACatch_ItCharacter,
+		ReplicatedFacingYaw,
+		COND_SkipOwner
 	);
 }

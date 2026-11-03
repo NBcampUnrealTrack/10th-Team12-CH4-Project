@@ -30,10 +30,7 @@ class ACatch_ItCharacter : public ACharacter
 	GENERATED_BODY()
 
 private:
-
-	/**
-	 * 탑 다운 카메라 제작하기
-	 */
+	// 탑 다운 카메라 제작하기
 	UPROPERTY(
 		VisibleAnywhere,
 		BlueprintReadOnly,
@@ -42,9 +39,7 @@ private:
 	)
 	UCameraComponent* TopDownCameraComponent;
 
-	/**
-	 * 캐릭터와 카메라 사이의 거리 유지하기
-	 */
+	// 캐릭터와 카메라 사이의 거리 유지하기
 	UPROPERTY(
 		VisibleAnywhere,
 		BlueprintReadOnly,
@@ -64,6 +59,19 @@ protected:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	UInputAction* MoveAction;
+	// 서버가 가지고 있는 캐릭터의 현재 바라보는 방향.
+	UPROPERTY(ReplicatedUsing = OnRep_FacingYaw)
+	float ReplicatedFacingYaw = 0.0f;
+	// 서버로 마우스 방향을 전송하는 시간 간격.
+	UPROPERTY(EditDefaultsOnly, Category = "Network|Facing")
+	float FacingSyncInterval = 0.05f;
+	// 마지막 서버 전송 이후 지난 시간
+	float FacingSyncElapsedTime = 0.0f;
+	// 마지막으로 서버에 전달한 Yaw 값
+	float LastSentFacingYaw = 0.0f;
+	// 이 각도 이상 차이날 때만 서버에 전달
+	UPROPERTY(EditDefaultsOnly, Category = "Network|Facing")
+	float FacingSyncMinAngle = 0.5f;
 
 
 public:
@@ -72,19 +80,30 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	/**
-	 * Character가 입력을 받을 때 인풋액션에 연결
-	 */
+	// Character가 입력을 받을 때 인풋액션에 연결
 	virtual void SetupPlayerInputComponent(
 		class UInputComponent* PlayerInputComponent
 	) override;
+
+	// ReplicatedFacingYaw를 다른 Client에게 전달하기 위해 필요하다.
+	virtual void GetLifetimeReplicatedProps(
+		TArray<FLifetimeProperty>& OutLifetimeProps
+	) const override;
 
 
 protected:
 	// IA_Move 입력을 받아 WASD 이동을 처리하시고요
 	void Move(const FInputActionValue& Value);
 	// 마우스 커서가 가리키는 월드 위치를 기준으로 캐릭터가 바라보는 방향을 계산하고 회전시킨다.
-	void RotateToMouseCursor();
+	void UpdateMouseFacing(float DeltaSeconds);
+	// Client / Server / 다른 Client 모두같은 회전 적용 코드를 사용하기 위해 함수로 분리한다.
+	void ApplyFacingYaw(float NewFacingYaw);
+	// Client에서 계산한 캐릭터의 바라보는 방향을 Dedicated Server로 전달한다.
+	UFUNCTION(Server, Unreliable)
+	void ServerSetFacingYaw(float NewFacingYaw);
+	// 다른 플레이어 캐릭터의 방향을 내 화면에 적용하는 데 사용한다.
+	UFUNCTION()
+	void OnRep_FacingYaw();
 
 public:
 	FORCEINLINE UCameraComponent* GetTopDownCameraComponent() const
@@ -96,4 +115,6 @@ public:
 	{
 		return CameraBoom;
 	}
+	
+
 };
