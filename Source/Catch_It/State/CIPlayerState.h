@@ -7,7 +7,6 @@
 
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCIOnRoleChanged, ECIPlayerRole, NewRole); // 역할이 바뀌면 알림
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCIOnWinCountChanged, int32, NewWinCount); // 점수가 바뀌면 알림
 
 UCLASS()
 class CATCH_IT_API ACIPlayerState : public APlayerState
@@ -39,7 +38,7 @@ protected:
 	UFUNCTION()
 	void OnRep_PlayerRole(); // 결정된 최종 역할이 클라이언트에 도착하면 호출
 
-	//virtual void CopyProperties(APlayerState* PlayerState) override; // 맵 이동시 새 PlayerState로 값 복사
+	virtual void CopyProperties(APlayerState* PlayerState) override; // 맵 이동시 새 PlayerState로 값 복사
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override; // 복제할 변수 등록
 };

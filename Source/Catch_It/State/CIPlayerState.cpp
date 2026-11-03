@@ -41,3 +41,13 @@ void ACIPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(ACIPlayerState, PreferredRole);
 	DOREPLIFETIME(ACIPlayerState, PlayerRole);
 }
+
+void ACIPlayerState::CopyProperties(APlayerState* PlayerState)
+{
+	Super::CopyProperties(PlayerState); // 부모 클래스 복사
+
+	if (ACIPlayerState* NewPlayerState = Cast<ACIPlayerState>(PlayerState)) // 새 PlayerState가 우리 클래스일 때만 희망 역할 복사
+	{
+		NewPlayerState->PreferredRole = PreferredRole;
+	}
+}
