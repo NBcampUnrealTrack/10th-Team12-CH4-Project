@@ -19,6 +19,7 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	UInputMappingContext* DefaultMappingContext;
 
+	virtual void BeginPlay() override;
 
 public:
 

@@ -7,14 +7,32 @@
 
 ACatch_ItPlayerController::ACatch_ItPlayerController()
 {
-	/**
-	 * 마우스 커서를 항상 표시한다.
-	 */
+	// 마우스 커서를 항상 표시한다.
 	bShowMouseCursor = true;
 
 	DefaultMouseCursor = EMouseCursor::Default;
 }
 
+void ACatch_ItPlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!IsLocalPlayerController())
+	{
+		return;
+	}
+
+	// 메인 메뉴에서 UI Only로 설정되어 있던 입력 모드를 게임 플레이용 Game Only 모드로 되돌린다.
+	FInputModeGameOnly GameInputMode;
+
+	SetInputMode(GameInputMode);
+
+	// 마우스 커서 위치를 이용해 캐릭터가 바라보는 방향을 계산하기 때문에 Game Only 상태에서도 마우스 커서는 계속 표시한다.
+	SetShowMouseCursor(true);
+
+	SetIgnoreMoveInput(false);
+	SetIgnoreLookInput(false);
+}
 
 void ACatch_ItPlayerController::SetupInputComponent()
 {
