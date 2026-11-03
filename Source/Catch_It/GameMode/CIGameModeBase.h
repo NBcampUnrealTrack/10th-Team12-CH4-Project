@@ -13,4 +13,5 @@ class CATCH_IT_API ACIGameModeBase : public AGameModeBase
 	
 public:
 	ACIGameModeBase();
+	virtual void PostLogin(APlayerController* NewPlayer) override;
 };
