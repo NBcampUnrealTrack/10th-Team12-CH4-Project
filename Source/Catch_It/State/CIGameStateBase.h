@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
@@ -6,7 +6,7 @@
 #include "CIGameStateBase.generated.h"
 
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCIOnPhaseChanged, ECIMatchPhase, NewPhase); //ÁøÇà ´Ü°è ¹Ù²î¸é ¾Ë¸®´Â µ¨¸®°ÔÀÌÆ®
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCIOnPhaseChanged, ECIMatchPhase, NewPhase); //ì§„í–‰ ë‹¨ê³„ ë°”ë€Œë©´ ì•Œë¦¬ëŠ” ë¸ë¦¬ê²Œì´íŠ¸
 
 UCLASS()
 class CATCH_IT_API ACIGameStateBase : public AGameStateBase
@@ -14,23 +14,23 @@ class CATCH_IT_API ACIGameStateBase : public AGameStateBase
 	GENERATED_BODY()
 	
 public:
-	void SetPhase(ECIMatchPhase NewPhase, double Duration); // ´Ü°è ¼³Á¤ ÇÔ¼ö
+	void SetPhase(ECIMatchPhase NewPhase, double Duration); // ë‹¨ê³„ ì„¤ì • í•¨ìˆ˜
 
 	UFUNCTION(BlueprintPure)
-	double GetRemainingTime() const; // ³²Àº ½Ã°£
+	double GetRemainingTime() const; // ë‚¨ì€ ì‹œê°„
 
 	UPROPERTY(BlueprintAssignable)
-	FCIOnPhaseChanged OnPhaseChanged; // µ¨¸®°ÔÀÌÆ®¿ë ÀÌº¥Æ® º¯¼ö
+	FCIOnPhaseChanged OnPhaseChanged; // ë¸ë¦¬ê²Œì´íŠ¸ìš© ì´ë²¤íŠ¸ ë³€ìˆ˜
 
 	UPROPERTY(ReplicatedUsing = OnRep_Phase, BlueprintReadOnly)
-	ECIMatchPhase Phase = ECIMatchPhase::WaitingForPlayers; // ÇöÀç ´Ü°è
+	ECIMatchPhase Phase = ECIMatchPhase::WaitingForPlayers; // í˜„ì¬ ë‹¨ê³„
 
 protected:
 	UPROPERTY(Replicated)
-	double PhaseEndServerTime = 0.0; // ÇöÀç ´Ü°è°¡ ³¡³ª´Â ½Ã°£
+	double PhaseEndServerTime = 0.0; // í˜„ì¬ ë‹¨ê³„ê°€ ëë‚˜ëŠ” ì‹œê°„
 
 	UFUNCTION()
-	void OnRep_Phase(); // ´Ü°è ¹Ù²î¾úÀ»¶§ È£Ãâ
+	void OnRep_Phase(); // ë‹¨ê³„ ë°”ë€Œì—ˆì„ë•Œ í˜¸ì¶œ
 
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override; // ¾î¶² º¯¼ö¸¦ º¹Á¦ÇÒÁö Á¤ÇÏ´Â ÇÔ¼ö
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override; // ì–´ë–¤ ë³€ìˆ˜ë¥¼ ë³µì œí• ì§€ ì •í•˜ëŠ” í•¨ìˆ˜
 };

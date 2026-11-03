@@ -1,35 +1,35 @@
-#include "State/CIGameStateBase.h"
+ï»¿#include "State/CIGameStateBase.h"
 #include "Net/UnrealNetwork.h"
 
 void ACIGameStateBase::SetPhase(ECIMatchPhase NewPhase, double Duration)
 {
-	if (!HasAuthority()) // ¼­¹ö°¡ ¾Æ´Ò°æ¿ì ¸®ÅÏ 
+	if (!HasAuthority()) // ì„œë²„ê°€ ì•„ë‹ê²½ìš° ë¦¬í„´ 
 	{
 		return;
 	}
 
-	Phase = NewPhase; // ÇöÀç ´Ü°è¸¦ »õ °ªÀ¸·Î ¹Ù²Ş
-	PhaseEndServerTime = GetServerWorldTimeSeconds() + Duration; // ³¡³ª´Â ½Ã°¢ = ÇöÀç½Ã°¢ + ´Ü°è Áö¼Ó ½Ã°£
+	Phase = NewPhase; // í˜„ì¬ ë‹¨ê³„ë¥¼ ìƒˆ ê°’ìœ¼ë¡œ ë°”ê¿ˆ
+	PhaseEndServerTime = GetServerWorldTimeSeconds() + Duration; // ëë‚˜ëŠ” ì‹œê° = í˜„ì¬ì‹œê° + ë‹¨ê³„ ì§€ì† ì‹œê°„
 
-	OnRep_Phase(); // Á÷Á¢ È£Ãâ.
+	OnRep_Phase(); // ì§ì ‘ í˜¸ì¶œ.
 }
 
 double ACIGameStateBase::GetRemainingTime() const
 {
-	return FMath::Max(0.0, PhaseEndServerTime - GetServerWorldTimeSeconds()); // ³²Àº ½Ã°£ = ³¡³ª´Â ½Ã°¢ - ÇöÀç ½Ã°¢
+	return FMath::Max(0.0, PhaseEndServerTime - GetServerWorldTimeSeconds()); // ë‚¨ì€ ì‹œê°„ = ëë‚˜ëŠ” ì‹œê° - í˜„ì¬ ì‹œê°
 }
 
-void ACIGameStateBase::OnRep_Phase() // ´Ü°è ¹Ù²î¸é µ¨¸®°ÔÀÌÆ®
+void ACIGameStateBase::OnRep_Phase() // ë‹¨ê³„ ë°”ë€Œë©´ ë¸ë¦¬ê²Œì´íŠ¸
 {
 	OnPhaseChanged.Broadcast(Phase);
 }
 
-void ACIGameStateBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const // ÀÌ Å¬·¡½º¿¡¼­ º¹Á¦ÇÒ º¯¼ö ¸ñ·Ï
+void ACIGameStateBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const // ì´ í´ë˜ìŠ¤ì—ì„œ ë³µì œí•  ë³€ìˆ˜ ëª©ë¡
 {
-	//ºÎ¸ğ Å¬·¡½º º¹Á¦
+	//ë¶€ëª¨ í´ë˜ìŠ¤ ë³µì œ
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	// ¸¸µç º¯¼ö º¹Á¦
+	// ë§Œë“  ë³€ìˆ˜ ë³µì œ
 	DOREPLIFETIME(ACIGameStateBase, Phase);
 	DOREPLIFETIME(ACIGameStateBase, PhaseEndServerTime);
 }
