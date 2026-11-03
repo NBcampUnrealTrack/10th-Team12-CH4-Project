@@ -14,6 +14,17 @@ void ACIGameStateBase::SetPhase(ECIMatchPhase NewPhase, double Duration)
 	OnRep_Phase(); // 직접 호출.
 }
 
+void ACIGameStateBase::SetMatchResult(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason)
+{
+	if (!HasAuthority()) // 서버가 아닐 경우 리턴
+	{
+		return;
+	}
+
+	WinnerRole = InWinnerRole; // 이긴 역할
+	EndReason = InEndReason; // 끝난 이유
+}
+
 double ACIGameStateBase::GetRemainingTime() const
 {
 	return FMath::Max(0.0, PhaseEndServerTime - GetServerWorldTimeSeconds()); // 남은 시간 = 끝나는 시각 - 현재 시각
@@ -32,4 +43,6 @@ void ACIGameStateBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	// 만든 변수 복제
 	DOREPLIFETIME(ACIGameStateBase, Phase);
 	DOREPLIFETIME(ACIGameStateBase, PhaseEndServerTime);
+	DOREPLIFETIME(ACIGameStateBase, WinnerRole);
+	DOREPLIFETIME(ACIGameStateBase, EndReason);
 }
