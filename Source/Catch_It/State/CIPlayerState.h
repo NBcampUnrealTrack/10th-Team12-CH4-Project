@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerState.h"
@@ -6,8 +6,8 @@
 #include "CIPlayerState.generated.h"
 
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCIOnRoleChanged, ECIPlayerRole, NewRole); // ¿ªÇÒÀÌ ¹Ù²î¸é ¾Ë¸²
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCIOnWinCountChanged, int32, NewWinCount); // Á¡¼ö°¡ ¹Ù²î¸é ¾Ë¸²
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCIOnRoleChanged, ECIPlayerRole, NewRole); // ì—­í• ì´ ë°”ë€Œë©´ ì•Œë¦¼
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCIOnWinCountChanged, int32, NewWinCount); // ì ìˆ˜ê°€ ë°”ë€Œë©´ ì•Œë¦¼
 
 UCLASS()
 class CATCH_IT_API ACIPlayerState : public APlayerState
@@ -16,30 +16,30 @@ class CATCH_IT_API ACIPlayerState : public APlayerState
 	
 public:
 	UFUNCTION(Server, Reliable, BlueprintCallable)
-	void ServerSelectRole(ECIPlayerRole NewRole); // Å¬¶óÀÌ¾ğÆ®°¡ ¼±ÅÃÇÑ ¿ªÇÒÀ» ¼­¹ö¿¡ Àü´Ş
+	void ServerSelectRole(ECIPlayerRole NewRole); // í´ë¼ì´ì–¸íŠ¸ê°€ ì„ íƒí•œ ì—­í• ì„ ì„œë²„ì— ì „ë‹¬
 
-	void SetPlayerRole(ECIPlayerRole NewRole); // ¿ªÇÒ È®Á¤
-
-	UPROPERTY(BlueprintAssignable)
-	FCIOnRoleChanged OnPreferredRoleChanged; // Èñ¸Á ¿ªÇÒÀÌ ¹Ù²î¾úÀ» ¶§
+	void SetPlayerRole(ECIPlayerRole NewRole); // ì—­í•  í™•ì •
 
 	UPROPERTY(BlueprintAssignable)
-	FCIOnRoleChanged OnPlayerRoleChanged; // ÃÖÁ¾ ¿ªÇÒÀÌ È®Á¤µÆÀ» ¶§
+	FCIOnRoleChanged OnPreferredRoleChanged; // í¬ë§ ì—­í• ì´ ë°”ë€Œì—ˆì„ ë•Œ
+
+	UPROPERTY(BlueprintAssignable)
+	FCIOnRoleChanged OnPlayerRoleChanged; // ìµœì¢… ì—­í• ì´ í™•ì •ëì„ ë•Œ
 
 	UPROPERTY(ReplicatedUsing = OnRep_PreferredRole, BlueprintReadOnly)
-	ECIPlayerRole PreferredRole = ECIPlayerRole::None; // ÇÃ·¹ÀÌ¾î°¡ °í¸¥ Èñ¸Á ¿ªÇÒ
+	ECIPlayerRole PreferredRole = ECIPlayerRole::None; // í”Œë ˆì´ì–´ê°€ ê³ ë¥¸ í¬ë§ ì—­í• 
 
 	UPROPERTY(ReplicatedUsing = OnRep_PlayerRole, BlueprintReadOnly)
-	ECIPlayerRole PlayerRole = ECIPlayerRole::None; // ¼­¹ö°¡ È®Á¤ÇÑ ÃÖÁ¾ ¿ªÇÒ
+	ECIPlayerRole PlayerRole = ECIPlayerRole::None; // ì„œë²„ê°€ í™•ì •í•œ ìµœì¢… ì—­í• 
 
 protected:
 	UFUNCTION()
-	void OnRep_PreferredRole(); // ¹Ù²ï Èñ¸Á ¿ªÇÒÀÌ Å¬¶óÀÌ¾ğÆ®¿¡ µµÂøÇÏ¸é È£Ãâ
+	void OnRep_PreferredRole(); // ë°”ë€ í¬ë§ ì—­í• ì´ í´ë¼ì´ì–¸íŠ¸ì— ë„ì°©í•˜ë©´ í˜¸ì¶œ
 
 	UFUNCTION()
-	void OnRep_PlayerRole(); // °áÁ¤µÈ ÃÖÁ¾ ¿ªÇÒÀÌ Å¬¶óÀÌ¾ğÆ®¿¡ µµÂøÇÏ¸é È£Ãâ
+	void OnRep_PlayerRole(); // ê²°ì •ëœ ìµœì¢… ì—­í• ì´ í´ë¼ì´ì–¸íŠ¸ì— ë„ì°©í•˜ë©´ í˜¸ì¶œ
 
-	//virtual void CopyProperties(APlayerState* PlayerState) override; // ¸Ê ÀÌµ¿½Ã »õ PlayerState·Î °ª º¹»ç
+	//virtual void CopyProperties(APlayerState* PlayerState) override; // ë§µ ì´ë™ì‹œ ìƒˆ PlayerStateë¡œ ê°’ ë³µì‚¬
 
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override; // º¹Á¦ÇÒ º¯¼ö µî·Ï
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override; // ë³µì œí•  ë³€ìˆ˜ ë“±ë¡
 };

@@ -1,43 +1,43 @@
-#include "State/CIPlayerState.h"
+ï»¿#include "State/CIPlayerState.h"
 #include "Net/UnrealNetwork.h"
 
 void ACIPlayerState::ServerSelectRole_Implementation(ECIPlayerRole NewRole)
 {
-	if (NewRole != ECIPlayerRole::Police && NewRole != ECIPlayerRole::Thief) // µµµÏ, °æÂûÀÌ ¾Æ´Ò°æ¿ì ¸®ÅÏ
+	if (NewRole != ECIPlayerRole::Police && NewRole != ECIPlayerRole::Thief) // ë„ë‘‘, ê²½ì°°ì´ ì•„ë‹ê²½ìš° ë¦¬í„´
 	{
 		return;
 	}
 
-	PreferredRole = NewRole; // Èñ¸Á ¿ªÇÒ ÀúÀå
-	OnRep_PreferredRole(); // Èñ¸Á ¿ªÇÒ µ¨¸®°ÔÀÌÆ®
+	PreferredRole = NewRole; // í¬ë§ ì—­í•  ì €ì¥
+	OnRep_PreferredRole(); // í¬ë§ ì—­í•  ë¸ë¦¬ê²Œì´íŠ¸
 }
 
 void ACIPlayerState::SetPlayerRole(ECIPlayerRole NewRole)
 {
-	if (!HasAuthority()) // ¼­¹ö°¡ ¾Æ´Ï¸é ¸®ÅÏ
+	if (!HasAuthority()) // ì„œë²„ê°€ ì•„ë‹ˆë©´ ë¦¬í„´
 	{
 		return;
 	}
 
-	PlayerRole = NewRole; // ÃÖÁ¾ ¿ªÇÒ ÀúÀå
-	OnRep_PlayerRole(); // ÃÖÁ¾ ¿ªÇÒ µ¨¸®°ÔÀÌÆ®
+	PlayerRole = NewRole; // ìµœì¢… ì—­í•  ì €ì¥
+	OnRep_PlayerRole(); // ìµœì¢… ì—­í•  ë¸ë¦¬ê²Œì´íŠ¸
 }
 
-void ACIPlayerState::OnRep_PreferredRole() // Èñ¸Á ¿ªÇÒ µ¨¸®°ÔÀÌÆ®
+void ACIPlayerState::OnRep_PreferredRole() // í¬ë§ ì—­í•  ë¸ë¦¬ê²Œì´íŠ¸
 {
 	OnPreferredRoleChanged.Broadcast(PreferredRole);
 }
 
-void ACIPlayerState::OnRep_PlayerRole() // ÃÖÁ¾ ¿ªÇÒ µ¨¸®°ÔÀÌÆ®
+void ACIPlayerState::OnRep_PlayerRole() // ìµœì¢… ì—­í•  ë¸ë¦¬ê²Œì´íŠ¸
 {
 	OnPlayerRoleChanged.Broadcast(PlayerRole);
 }
 
-void ACIPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const // º¹Á¦ ¸ñ·Ï µî·Ï
+void ACIPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const // ë³µì œ ëª©ë¡ ë“±ë¡
 {
-	// ºÎ¸ğ Å¬·¡½º º¹Á¦
+	// ë¶€ëª¨ í´ë˜ìŠ¤ ë³µì œ
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	// ¸¸µç º¯¼ö º¹Á¦
+	// ë§Œë“  ë³€ìˆ˜ ë³µì œ
 	DOREPLIFETIME(ACIPlayerState, PreferredRole);
 	DOREPLIFETIME(ACIPlayerState, PlayerRole);
 }
