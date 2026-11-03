@@ -236,7 +236,6 @@ void UCatchMainMenuWidget::Connection()
         );
 
         // PlayerController에게 입력한 IP주소를 전송.
-        // 실제 방 생성 처리는 연결된 네트워크 코드가 담당한다.
         OnServerConnectionRequested.Broadcast(ServerAddress);
     }
     else
