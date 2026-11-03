@@ -1,12 +1,12 @@
-#pragma once
+ï»¿#pragma once
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
 #include "Engine/Texture2D.h"
 #include "CIItemTypes.generated.h"
 
-
-// ¾ÆÀÌÅÛ Á¾·ù
+ 
+// ì•„ì´í…œ ì¢…ë¥˜
 UENUM(BlueprintType)
 enum class EItemType : uint8
 {
@@ -20,7 +20,7 @@ enum class EItemType : uint8
 	Key
 };
 
-// ¾ÆÀÌÅÛÀ» ¾òÀ» ¼ö ÀÖ´Â ¿ªÇÒ
+// ì•„ì´í…œì„ ì–»ì„ ìˆ˜ ìˆëŠ” ì—­í• 
 UENUM(BlueprintType)
 enum class EItemOwnerRole : uint8
 {
@@ -29,17 +29,17 @@ enum class EItemOwnerRole : uint8
 	Thief
 };
 
-	// ¾ÆÀÌÅÛ Á¤º¸. DataTable·Î ³Ñ±â±â
+	// ì•„ì´í…œ ì •ë³´. DataTableë¡œ ë„˜ê¸°ê¸°
 	USTRUCT(BlueprintType)
 	struct FItemData : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	// ¾î¶² ¾ÆÀÌÅÛÀÎÁö
+	// ì–´ë–¤ ì•„ì´í…œì¸ì§€
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	EItemType ItemType = EItemType::None;
 
-	// °¡±¸¿¡¼­ ÀÌ ¾ÆÀÌÅÛÀ» ¾òÀ» ¼ö ÀÖ´Â ¿ªÇÒ
+	// ê°€êµ¬ì—ì„œ ì´ ì•„ì´í…œì„ ì–»ì„ ìˆ˜ ìˆëŠ” ì—­í• 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item")
 	EItemOwnerRole AllowedRole = EItemOwnerRole::Both;
 

@@ -1,8 +1,8 @@
-#include "CIInventoryComponent.h"
+Ôªø#include "CIInventoryComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "GameFramework/Actor.h"
 
-// ∑Œ±◊ø° ¥©∞° √‚∑¬«ﬂ¥¬¡ˆ(º≠πˆ/≈¨∂Û¿Ãæ∆Æ)∏¶ «‘≤≤ ¬ÔæÓ¡‹
+// Î°úÍ∑∏Ïóê ÎàÑÍ∞Ä Ï∂úÎ†•ÌñàÎäîÏßÄ(ÏÑúÎ≤Ñ/ÌÅ¥ÎùºÏù¥Ïñ∏Ìä∏)Î•º Ìï®Íªò Ï∞çÏñ¥Ï§å
 static const TCHAR* GetNetRoleText(const UActorComponent* Comp)
 {
 	switch (Comp->GetNetMode())
@@ -22,40 +22,40 @@ UCIInventoryComponent::UCIInventoryComponent()
 void UCIInventoryComponent::SetCurrentItem(EItemType NewItem)
 {
 	CurrentItem = NewItem;
-	// º≠πˆø°º≠¥¬ RepNotify∞° ¿⁄µø »£√‚µ«¡ˆ æ ¿∏π«∑Œ ¡˜¡¢ »£√‚
+	// ÏÑúÎ≤ÑÏóêÏÑúÎäî RepNotifyÍ∞Ä ÏûêÎèô Ìò∏Ï∂úÎêòÏßÄ ÏïäÏúºÎØÄÎ°ú ÏßÅÏ†ë Ìò∏Ï∂ú
 	OnRep_CurrentItem();
 }
 
 EAcquireResult UCIInventoryComponent::TryAcquireItem(EItemType NewItem)
 {
-	// ¿Ø»ø«— æ∆¿Ã≈€¿œ ∂ß∏∏ √≥∏Æ(º≠πˆ)
+	// Ïú†Ìö®Ìïú ÏïÑÏù¥ÌÖúÏùº ÎïåÎßå Ï≤òÎ¶¨(ÏÑúÎ≤Ñ)
 	const AActor* Owner = GetOwner();
 	if (!Owner || !Owner->HasAuthority() || NewItem == EItemType::None)
 	{
 		return EAcquireResult::Rejected;
 	}
 
-	// ø≠ºË¥¬ ΩΩ∑‘ X ∞≥ºˆ∏∏
+	// Ïó¥Ïá†Îäî Ïä¨Î°Ø X Í∞úÏàòÎßå
 	if (NewItem == EItemType::Key)
 	{
 		AddKey(1);
 		return EAcquireResult::KeyAdded;
 	}
 
-	// ±≥√º ¡˙πÆ¿« ¥‰¿ª æ∆¡˜ ∏¯ πﬁæ“¿∏∏È ªı æ∆¿Ã≈€¿∫ πﬁ¡ˆ X
+	// ÍµêÏ≤¥ ÏßàÎ¨∏Ïùò ÎãµÏùÑ ÏïÑÏßÅ Î™ª Î∞õÏïòÏúºÎ©¥ ÏÉà ÏïÑÏù¥ÌÖúÏùÄ Î∞õÏßÄ X
 	if (PendingItem != EItemType::None)
 	{
 		return EAcquireResult::Rejected;
 	}
 
-	// ΩΩ∑‘¿Ã ∫ÒæÓ ¿÷¿ªΩ√ ¿⁄µø ¿Â¬¯
+	// Ïä¨Î°ØÏù¥ ÎπÑÏñ¥ ÏûàÏùÑÏãú ÏûêÎèô Ïû•Ï∞©
 	if (CurrentItem == EItemType::None)
 	{
 		SetCurrentItem(NewItem);
 		return EAcquireResult::Equipped;
 	}
 
-	// ΩΩ∑‘¿Ã ¬˜ ¿÷¿∏∏È ±≥√ºø° ¥Î«— ¥‰¿ª ±‚¥Ÿ∏≤. ¿”Ω√ ∑Œ±◊
+	// Ïä¨Î°ØÏù¥ Ï∞® ÏûàÏúºÎ©¥ ÍµêÏ≤¥Ïóê ÎåÄÌïú ÎãµÏùÑ Í∏∞Îã§Î¶º. ÏûÑÏãú Î°úÍ∑∏
 	PendingItem = NewItem;
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] replace pending: %s -> %s (answer with ServerRespondReplace)"),
 		GetNetRoleText(this), *UEnum::GetValueAsString(CurrentItem), *UEnum::GetValueAsString(NewItem));
@@ -64,7 +64,7 @@ EAcquireResult UCIInventoryComponent::TryAcquireItem(EItemType NewItem)
 
 void UCIInventoryComponent::AddKey(int32 Amount)
 {
-	// 0∫∏¥Ÿ ≈´ ºˆ¿œ ∂ß∏∏ ¡ı∞°(º≠πˆ)
+	// 0Î≥¥Îã§ ÌÅ∞ ÏàòÏùº ÎïåÎßå Ï¶ùÍ∞Ä(ÏÑúÎ≤Ñ)
 	const AActor* Owner = GetOwner();
 	if (!Owner || !Owner->HasAuthority() || Amount <= 0)
 	{
@@ -77,18 +77,18 @@ void UCIInventoryComponent::AddKey(int32 Amount)
 
 void UCIInventoryComponent::ServerRespondReplace_Implementation(bool bAccept)
 {
-	// ¥Î±‚ ¡ﬂ¿Œ ¡˙πÆ¿Ã æ¯¿∏∏È π´Ω√(º≠πˆ)
+	// ÎåÄÍ∏∞ Ï§ëÏù∏ ÏßàÎ¨∏Ïù¥ ÏóÜÏúºÎ©¥ Î¨¥Ïãú(ÏÑúÎ≤Ñ)
 	if (PendingItem == EItemType::None)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] respond ignored: nothing pending"), GetNetRoleText(this));
 		return;
 	}
 
-	// ¿”Ω√ ∫∏∞¸ ¡ﬂ¿Ã¥¯ æ∆¿Ã≈€¿ª ≤®≥ª∞Ì ¥Î±‚ ªÛ≈¬ «ÿ¡¶
+	// ÏûÑÏãú Î≥¥Í¥Ä Ï§ëÏù¥Îçò ÏïÑÏù¥ÌÖúÏùÑ Í∫ºÎÇ¥Í≥† ÎåÄÍ∏∞ ÏÉÅÌÉú Ìï¥Ï†ú
 	const EItemType NewItem = PendingItem;
 	PendingItem = EItemType::None;
 
-	// ºˆ∂Ù Ω√ ±‚¡∏ æ∆¿Ã≈€¿ª ªı æ∆¿Ã≈€¿∏∑Œ ±≥√º
+	// ÏàòÎùΩ Ïãú Í∏∞Ï°¥ ÏïÑÏù¥ÌÖúÏùÑ ÏÉà ÏïÑÏù¥ÌÖúÏúºÎ°ú ÍµêÏ≤¥
 	if (bAccept)
 	{
 		SetCurrentItem(NewItem);
@@ -100,32 +100,32 @@ void UCIInventoryComponent::ServerRespondReplace_Implementation(bool bAccept)
 
 void UCIInventoryComponent::ServerUseItem_Implementation(FVector_NetQuantizeNormal AimDirection)
 {
-	// ªÁøÎ«“ æ∆¿Ã≈€¿Ã æ¯¿∏∏È π´Ω√
+	// ÏÇ¨Ïö©Ìï† ÏïÑÏù¥ÌÖúÏù¥ ÏóÜÏúºÎ©¥ Î¨¥Ïãú
 	if (CurrentItem == EItemType::None)
 	{
 		return;
 	}
 
-	// ªÁøÎ«“ æ∆¿Ã≈€¿ª ±‚æÔ«ÿ µŒ∞Ì ΩΩ∑‘¿ª ∫ÒøÚ
+	// ÏÇ¨Ïö©Ìï† ÏïÑÏù¥ÌÖúÏùÑ Í∏∞ÏñµÌï¥ ÎëêÍ≥† Ïä¨Î°ØÏùÑ ÎπÑÏõÄ
 	const EItemType Used = CurrentItem;
 	SetCurrentItem(EItemType::None);
 
-	// ¡∂¡ÿ πÊ«‚ ¡§∏Æ. ±Ê¿Ã∏¶ 1∑Œ ∏¬√ﬂ∞Ì, πÊ«‚¿Ã æ¯¿∏∏È ƒ≥∏Ø≈Õ¿« æ’¬  πÊ«‚¿ª ªÁøÎ
+	// Ï°∞Ï§Ä Î∞©Ìñ• Ï†ïÎ¶¨. Í∏∏Ïù¥Î•º 1Î°ú ÎßûÏ∂îÍ≥†, Î∞©Ìñ•Ïù¥ ÏóÜÏúºÎ©¥ Ï∫êÎ¶≠ÌÑ∞Ïùò ÏïûÏ™Ω Î∞©Ìñ•ÏùÑ ÏÇ¨Ïö©
 	FVector Dir = AimDirection.GetSafeNormal();
 	if (Dir.IsNearlyZero() && GetOwner())
 	{
 		Dir = GetOwner()->GetActorForwardVector();
 	}
 
-	//≈◊Ω∫∆ÆøÎ ∑Œ±◊
+	//ÌÖåÏä§Ìä∏Ïö© Î°úÍ∑∏
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] used %s, dir = %s"),
 		GetNetRoleText(this), *UEnum::GetValueAsString(Used), *Dir.ToString());
 }
 
 void UCIInventoryComponent::ServerDebugGiveItem_Implementation(EItemType Item)
 {
-	// ø‰√ª«— æ∆¿Ã≈€¿ª πŸ∑Œ »πµÊ √≥∏Æ
-	// ≈◊Ω∫∆ÆøÎ ∑Œ±◊
+	// ÏöîÏ≤≠Ìïú ÏïÑÏù¥ÌÖúÏùÑ Î∞îÎ°ú ÌöçÎìù Ï≤òÎ¶¨
+	// ÌÖåÏä§Ìä∏Ïö© Î°úÍ∑∏
 	const EAcquireResult Result = TryAcquireItem(Item);
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] debug give %s -> %s"),
 		GetNetRoleText(this), *UEnum::GetValueAsString(Item), *UEnum::GetValueAsString(Result));
@@ -136,7 +136,7 @@ void UCIInventoryComponent::OnRep_CurrentItem()
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] %s item = %s"),
 		GetNetRoleText(this), *GetNameSafe(GetOwner()), *UEnum::GetValueAsString(CurrentItem));
 }
-
+ 
 void UCIInventoryComponent::OnRep_KeyCount()
 {
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] %s keys = %d"),
@@ -146,7 +146,7 @@ void UCIInventoryComponent::OnRep_KeyCount()
 void UCIInventoryComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	// ∫ª¿Œø°∞‘∏∏ ∫π¡¶
+	// Î≥∏Ïù∏ÏóêÍ≤åÎßå Î≥µÏ†ú
 	DOREPLIFETIME_CONDITION(UCIInventoryComponent, CurrentItem, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UCIInventoryComponent, KeyCount, COND_OwnerOnly);
 }

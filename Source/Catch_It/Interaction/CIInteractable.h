@@ -1,14 +1,14 @@
-#pragma once
+ï»¿#pragma once
 
 #include "CoreMinimal.h"
 #include "UObject/Interface.h"
 #include "CIInteractable.generated.h"
 
 
-// FÅ°·Î »óÈ£ÀÛ¿ëÇÒ ¼ö ÀÖ´Â ¸ğµç ´ë»óÀÌ °øÅëÀ¸·Î ±¸ÇöÇÏ´Â ÀÎÅÍÆäÀÌ½º
+// Fí‚¤ë¡œ ìƒí˜¸ì‘ìš©í•  ìˆ˜ ìˆëŠ” ëª¨ë“  ëŒ€ìƒì´ ê³µí†µìœ¼ë¡œ êµ¬í˜„í•˜ëŠ” ì¸í„°í˜ì´ìŠ¤
+ 
 
-
- // ¾ğ¸®¾ó ¸®ÇÃ·º¼Ç ½Ã½ºÅÛ¿ë ²®µ¥±â Å¬·¡½º
+ // ì–¸ë¦¬ì–¼ ë¦¬í”Œë ‰ì…˜ ì‹œìŠ¤í…œìš© ê»ë°ê¸° í´ë˜ìŠ¤
 UINTERFACE(MinimalAPI, BlueprintType)
 class UCIInteractable : public UInterface
 {
@@ -17,16 +17,16 @@ class UCIInteractable : public UInterface
 
 };
 
-// ÀÎÅÍÆäÀÌ½º º»Ã¼
+// ì¸í„°í˜ì´ìŠ¤ ë³¸ì²´
 class ICIInteractable
 {
 	GENERATED_BODY()
 
 public:
-	// ´ë»óÀÌ »óÈ£ÀÛ¿ë °¡´ÉÇÑ »óÅÂÀÎ°¡?
+	// ëŒ€ìƒì´ ìƒí˜¸ì‘ìš© ê°€ëŠ¥í•œ ìƒíƒœì¸ê°€?
 	virtual bool CanInteract(AActor* Interactor) const { return false; }
 
-	// ½ÇÁ¦ »óÈ£ÀÛ¿ë ½ÇÇà. ¼­¹ö¿¡¼­¸¸ È£Ãâ
+	// ì‹¤ì œ ìƒí˜¸ì‘ìš© ì‹¤í–‰. ì„œë²„ì—ì„œë§Œ í˜¸ì¶œ
 	virtual void Interact(AActor* Interactor) {}
 
 };

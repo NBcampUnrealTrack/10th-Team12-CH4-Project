@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
@@ -6,84 +6,84 @@
 #include "CIInventoryComponent.generated.h"
 
 
-// ¾ÆÀÌÅÛ È¹µæ ½Ãµµ(TryAcquireItem)ÀÇ °á°ú
+// ì•„ì´í…œ íšë“ ì‹œë„(TryAcquireItem)ì˜ ê²°ê³¼
 UENUM(BlueprintType)
 enum class EAcquireResult : uint8
 {
-	Equipped,         // ÀÚµ¿ÀåÂø(½½·Ô ºñ¾îÀÖÀ»¶§)
-	KeyAdded,         // ¿­¼è °³¼ö(½½·Ô°ú °ü°è X)
-	AwaitingReplace,  // ±³Ã¼¿©ºÎ
-	Rejected          // Àß¸øµÈ ¿äÃ»
+	Equipped,         // ìžë™ìž¥ì°©(ìŠ¬ë¡¯ ë¹„ì–´ìžˆì„ë•Œ)
+	KeyAdded,         // ì—´ì‡  ê°œìˆ˜(ìŠ¬ë¡¯ê³¼ ê´€ê³„ X)
+	AwaitingReplace,  // êµì²´ì—¬ë¶€
+	Rejected          // ìž˜ëª»ëœ ìš”ì²­
 };
 
 UCLASS(ClassGroup = (Interaction), meta = (BlueprintSpawnableComponent))
 class UCIInventoryComponent : public UActorComponent
 {
 	GENERATED_BODY()
-
+	 
 public:
 	UCIInventoryComponent();
 
-	// ¼­¹ö Àü¿ë. °¡±¸¿¡¼­ ¾ÆÀÌÅÛÀ» ¹ß°ßÇßÀ» ¶§ È£Ãâ
+	// ì„œë²„ ì „ìš©. ê°€êµ¬ì—ì„œ ì•„ì´í…œì„ ë°œê²¬í–ˆì„ ë•Œ í˜¸ì¶œ
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	EAcquireResult TryAcquireItem(EItemType NewItem);
 
-	// ¼­¹ö Àü¿ë. ¿­¼è °³¼ö¸¦ ´Ã¸²
+	// ì„œë²„ ì „ìš©. ì—´ì‡  ê°œìˆ˜ë¥¼ ëŠ˜ë¦¼
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	void AddKey(int32 Amount = 1);
 
-	// ±³Ã¼ Áú¹®¿¡ ´ëÇÑ ´äÀ» ¼­¹ö¿¡ º¸³¿. UIÀÇ ¿¹/¾Æ´Ï¿À ¹öÆ°¿¡¼­ È£Ãâ.
+	// êµì²´ ì§ˆë¬¸ì— ëŒ€í•œ ë‹µì„ ì„œë²„ì— ë³´ëƒ„. UIì˜ ì˜ˆ/ì•„ë‹ˆì˜¤ ë²„íŠ¼ì—ì„œ í˜¸ì¶œ.
 	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Inventory")
 	void ServerRespondReplace(bool bAccept);
 
-	//½½·ÔÀÇ ¾ÆÀÌÅÛÀ» »ç¿ë. OnItemUsed ÀÌº¥Æ®¸¦ ¹ß»ý
+	//ìŠ¬ë¡¯ì˜ ì•„ì´í…œì„ ì‚¬ìš©. OnItemUsed ì´ë²¤íŠ¸ë¥¼ ë°œìƒ
 	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Inventory")
 	void ServerUseItem(FVector_NetQuantizeNormal AimDirection);
 
-	// µð¹ö±× Àü¿ë: Å¬¶óÀÌ¾ðÆ®°¡ ½º½º·Î ¾ÆÀÌÅÛÀ» ¹Þ¾Æ Å×½ºÆ®ÇÒ ¼ö ÀÖ°Ô ¿­¾îµÐ Å×½ºÆ® ÇÔ¼ö.
+	// ë””ë²„ê·¸ ì „ìš©: í´ë¼ì´ì–¸íŠ¸ê°€ ìŠ¤ìŠ¤ë¡œ ì•„ì´í…œì„ ë°›ì•„ í…ŒìŠ¤íŠ¸í•  ìˆ˜ ìžˆê²Œ ì—´ì–´ë‘” í…ŒìŠ¤íŠ¸ í•¨ìˆ˜.
 	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Inventory|Debug")
 	void ServerDebugGiveItem(EItemType Item);
 
-	// ÇöÀç ½½·ÔÀÇ ¾ÆÀÌÅÛ (¾øÀ¸¸é None)
+	// í˜„ìž¬ ìŠ¬ë¡¯ì˜ ì•„ì´í…œ (ì—†ìœ¼ë©´ None)
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	EItemType GetCurrentItem() const { return CurrentItem; }
 
-	// ½½·Ô¿¡ ¾ÆÀÌÅÛÀÌ ÀÖ´ÂÁö
+	// ìŠ¬ë¡¯ì— ì•„ì´í…œì´ ìžˆëŠ”ì§€
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	bool HasItem() const { return CurrentItem != EItemType::None; }
 
-	// ÇöÀç ¿­¼è °³¼ö
+	// í˜„ìž¬ ì—´ì‡  ê°œìˆ˜
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	int32 GetKeyCount() const { return KeyCount; }
 
-	// ¿­¼è¸¦ Required°³ ÀÌ»ó °¡Á³´ÂÁö (Å»Ãâ±¸°¡ »ç¿ë)
+	// ì—´ì‡ ë¥¼ Requiredê°œ ì´ìƒ ê°€ì¡ŒëŠ”ì§€ (íƒˆì¶œêµ¬ê°€ ì‚¬ìš©)
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	bool HasKeys(int32 Required) const { return KeyCount >= Required; }
 
-	// º¹Á¦ÇÒ º¯¼ö µî·Ï
+	// ë³µì œí•  ë³€ìˆ˜ ë“±ë¡
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 protected:
-	// ÇöÀç ½½·ÔÀÇ ¾ÆÀÌÅÛ. ¼­¹ö¿¡¼­ ¹Ù²Ù¸é º»ÀÎ Å¬¶óÀÌ¾ðÆ®¿¡ º¹Á¦
+	// í˜„ìž¬ ìŠ¬ë¡¯ì˜ ì•„ì´í…œ. ì„œë²„ì—ì„œ ë°”ê¾¸ë©´ ë³¸ì¸ í´ë¼ì´ì–¸íŠ¸ì— ë³µì œ
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentItem)
 	EItemType CurrentItem = EItemType::None;
 
-	// ¿­¼è °³¼ö. ¼­¹ö¿¡¼­ ¹Ù²Ù¸é º»ÀÎ Å¬¶óÀÌ¾ðÆ®¿¡ º¹Á¦
+	// ì—´ì‡  ê°œìˆ˜. ì„œë²„ì—ì„œ ë°”ê¾¸ë©´ ë³¸ì¸ í´ë¼ì´ì–¸íŠ¸ì— ë³µì œ
 	UPROPERTY(ReplicatedUsing = OnRep_KeyCount)
 	int32 KeyCount = 0;
 
-	// ¼­¹ö Àü¿ë(º¹Á¦ X): ÇÃ·¹ÀÌ¾îÀÇ ±³Ã¼ ´äÀ» ±â´Ù¸®°í ÀÖ´Â »õ ¾ÆÀÌÅÛ
+	// ì„œë²„ ì „ìš©(ë³µì œ X): í”Œë ˆì´ì–´ì˜ êµì²´ ë‹µì„ ê¸°ë‹¤ë¦¬ê³  ìžˆëŠ” ìƒˆ ì•„ì´í…œ
 	EItemType PendingItem = EItemType::None;
 
-	// CurrentItem °ªÀÌ Å¬¶óÀÌ¾ðÆ®¿¡ µµÂøÇßÀ» ¶§ È£Ãâ
+	// CurrentItem ê°’ì´ í´ë¼ì´ì–¸íŠ¸ì— ë„ì°©í–ˆì„ ë•Œ í˜¸ì¶œ
 	UFUNCTION()
 	void OnRep_CurrentItem();
 
-	// KeyCount °ªÀÌ Å¬¶óÀÌ¾ðÆ®¿¡ µµÂøÇßÀ» ¶§ È£Ãâ
+	// KeyCount ê°’ì´ í´ë¼ì´ì–¸íŠ¸ì— ë„ì°©í–ˆì„ ë•Œ í˜¸ì¶œ
 	UFUNCTION()
 	void OnRep_KeyCount();
 
 private:
-	// ½½·Ô °ªÀ» ¹Ù²Ù°í ÀÌº¥Æ®±îÁö ÇÑ ¹ø¿¡ Ã³¸®ÇÏ´Â ³»ºÎ µµ¿ì¹Ì (¼­¹ö¿¡¼­ »ç¿ë)
+	// ìŠ¬ë¡¯ ê°’ì„ ë°”ê¾¸ê³  ì´ë²¤íŠ¸ê¹Œì§€ í•œ ë²ˆì— ì²˜ë¦¬í•˜ëŠ” ë‚´ë¶€ ë„ìš°ë¯¸ (ì„œë²„ì—ì„œ ì‚¬ìš©)
 	void SetCurrentItem(EItemType NewItem);
 };
