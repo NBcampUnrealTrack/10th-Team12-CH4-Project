@@ -46,11 +46,8 @@ void UCatchMainMenuWidget::NativeConstruct()
     BIND("Btn_Credits", Credits);
     BIND("Btn_Quit", QuitPrompt);
 
-    // 방 만들기/찾기 관련 버튼 연결
-    BIND("Btn_Host", Host);
-    BIND("Btn_Find", Find);
-    BIND("Btn_Create", Create);
-    BIND("Btn_RefreshRooms", RefreshRooms);
+    // 서버 접속 버튼 연결
+    BIND("Btn_Connection", Connection);
 
     // 종료 확인 및 테스트 소리 버튼 연결
     BIND("Btn_QuitConfirmed", QuitConfirmed);
@@ -146,13 +143,11 @@ void UCatchMainMenuWidget::ShowMenuPage(int32 Page)
     const TCHAR* FocusNames[] =
     {
         TEXT("Btn_Play"),          // 0: 기본 메뉴
-        TEXT("Btn_Host"),          // 1: 게임 시작
         TEXT("Btn_Back2"),         // 2: 게임 규칙
         TEXT("Slider_Master"),     // 3: 사운드 옵션
         TEXT("Btn_Back4"),         // 4: 크레딧
         TEXT("Btn_Back5"),         // 5: 종료 확인
-        TEXT("Input_RoomName"),    // 6: 방 만들기
-        TEXT("Btn_RefreshRooms")   // 7: 방 찾기
+        TEXT("Input_ServerIP"),    // 6: 서버 접속하기
     };
 
     if (UWidget* W = GetWidgetFromName(
@@ -165,16 +160,12 @@ void UCatchMainMenuWidget::ShowMenuPage(int32 Page)
 
 void UCatchMainMenuWidget::SetSessionStatus(const FText& Message)
 {
-    // 방 만들기와 방 찾기 화면의 상태 메시지를 함께 갱신한다.
-    for (const TCHAR* Name :
-        { TEXT("Status_Host"), TEXT("Status_Find") })
+    // 서버 접속하기 화면의 상태 메시지를 갱신한다.
+    if (UTextBlock* T = Cast<UTextBlock>(
+        GetWidgetFromName(FName(TEXT("Status_Host")))
+    ))
     {
-        if (UTextBlock* T = Cast<UTextBlock>(
-            GetWidgetFromName(FName(Name))
-        ))
-        {
-            T->SetText(Message);
-        }
+        T->SetText(Message);
     }
 }
 
@@ -212,41 +203,23 @@ void UCatchMainMenuWidget::Back()
     ShowMenuPage(CurrentPage >= 6 ? 1 : 0);
 }
 
-void UCatchMainMenuWidget::Host()
+void UCatchMainMenuWidget::Connection()
 {
-    // 이전 요청의 안내 메시지를 지운다.
-    SetSessionStatus(FText::GetEmpty());
-
-    ShowMenuPage(6);
-}
-
-void UCatchMainMenuWidget::Find()
-{
-    ShowMenuPage(7);
-
-    // 화면을 열면서 방 목록 검색을 요청한다.
-    RefreshRooms();
-}
-
-void UCatchMainMenuWidget::Create()
-{
-    const UEditableTextBox* Input =
+    const UEditableTextBox* InputServerIP =
         Cast<UEditableTextBox>(
-            GetWidgetFromName(TEXT("Input_RoomName"))
+            GetWidgetFromName(TEXT("Input_ServerIP"))
         );
 
     // 입력창이 없으면 빈 문자열로 처리한다.
     // 입력값이 있으면 앞뒤 공백을 제거한다.
-    FString Name = Input
-        ? Input->GetText().ToString().TrimStartAndEnd()
-        : FString();
+    FString ServerAddress = InputServerIP->GetText().ToString().TrimStartAndEnd();
 
     // 방 이름은 공백 제거 후 1~24자만 허용한다.
-    if (Name.IsEmpty() || Name.Len() > 24)
+    if (ServerAddress.IsEmpty())
     {
         SetSessionStatus(
             FText::FromString(
-                TEXT("방 이름을 1~24자로 입력해 주세요.")
+                TEXT("서버 IP를 다시 입력해 주세요.")
             )
         );
 
@@ -254,50 +227,25 @@ void UCatchMainMenuWidget::Create()
     }
 
     // 네트워크 담당 코드가 이벤트에 연결되어 있는지 확인한다.
-    if (OnCreateRoomRequested.IsBound())
+    if (OnServerConnectionRequested.IsBound())
     {
         SetSessionStatus(
             FText::FromString(
-                TEXT("방을 만들고 있습니다…")
+                TEXT("입력하신 IP로 접속을 시도 합니다.")
             )
         );
 
+        // PlayerController에게 입력한 IP주소를 전송.
         // 실제 방 생성 처리는 연결된 네트워크 코드가 담당한다.
-        OnCreateRoomRequested.Broadcast(Name);
+        OnServerConnectionRequested.Broadcast(ServerAddress);
     }
     else
     {
         SetSessionStatus(
             FText::FromString(
                 TEXT(
-                    "온라인 방 만들기는 네트워크 시스템 연결 후 "
+                    "서버 접속하기는 네트워크 시스템 연결 후 "
                     "사용할 수 있습니다."
-                )
-            )
-        );
-    }
-}
-
-void UCatchMainMenuWidget::RefreshRooms()
-{
-    if (OnFindRoomsRequested.IsBound())
-    {
-        SetSessionStatus(
-            FText::FromString(
-                TEXT("입장할 수 있는 방을 찾고 있습니다…")
-            )
-        );
-
-        // 실제 방 검색 처리는 연결된 네트워크 코드가 담당한다.
-        OnFindRoomsRequested.Broadcast();
-    }
-    else
-    {
-        SetSessionStatus(
-            FText::FromString(
-                TEXT(
-                    "온라인 방 목록은 네트워크 시스템 연결 후 "
-                    "표시됩니다."
                 )
             )
         );

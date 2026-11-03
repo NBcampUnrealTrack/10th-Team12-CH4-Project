@@ -1,6 +1,4 @@
-﻿// 박성빈 작업시작
-
-#include "State/CIPlayerState.h"
+﻿#include "State/CIPlayerState.h"
 #include "Net/UnrealNetwork.h"
 
 void ACIPlayerState::ServerSelectRole_Implementation(ECIPlayerRole NewRole)

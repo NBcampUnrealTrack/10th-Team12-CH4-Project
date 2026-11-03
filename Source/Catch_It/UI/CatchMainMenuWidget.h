@@ -6,13 +6,10 @@
 
 // 방 생성 요청 시 방 이름을 전달하는 이벤트
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
-    FCatchCreateRoomRequested,
+    FServerConnectionRequested,
     const FString&,
-    RoomName
+    ServerAddress
 );
-
-// 방 목록 검색을 요청하는 이벤트
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FCatchFindRoomsRequested);
 
 /**
  * WBP_MainMenu의 부모 클래스.
@@ -26,17 +23,13 @@ class CATCH_IT_API UCatchMainMenuWidget : public UUserWidget
 public:
     // 네트워크 담당 코드에서 연결할 방 생성 이벤트
     UPROPERTY(BlueprintAssignable, Category = "Catch It|Network")
-    FCatchCreateRoomRequested OnCreateRoomRequested;
-
-    // 네트워크 담당 코드에서 연결할 방 검색 이벤트
-    UPROPERTY(BlueprintAssignable, Category = "Catch It|Network")
-    FCatchFindRoomsRequested OnFindRoomsRequested;
+    FServerConnectionRequested OnServerConnectionRequested;
 
     // 지정한 번호의 메뉴 페이지를 표시한다.
     UFUNCTION(BlueprintCallable, Category = "Catch It|Menu")
     void ShowMenuPage(int32 Page);
 
-    // 방 만들기/찾기 화면에 안내 메시지를 표시한다.
+    // 게임시작 화면에 안내 메시지를 표시한다.
     UFUNCTION(BlueprintCallable, Category = "Catch It|Menu")
     void SetSessionStatus(const FText& Message);
 
@@ -86,18 +79,9 @@ private:
     // 이전 메뉴로 돌아가기
     UFUNCTION()
     void Back();
-    // 방 만들기 화면 열기
-    UFUNCTION()
-    void Host();
-    // 방 찾기 화면 열기
-    UFUNCTION()
-    void Find();
     // 방 이름 검사 후 방 생성 요청
     UFUNCTION()
-    void Create();
-    // 방 목록 검색 요청
-    UFUNCTION()
-    void RefreshRooms();
+    void Connection();
     // 종료 확인 후 게임 종료
     UFUNCTION()
     void QuitConfirmed();

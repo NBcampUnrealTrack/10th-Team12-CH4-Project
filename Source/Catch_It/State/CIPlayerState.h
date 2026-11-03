@@ -1,6 +1,4 @@
-﻿// 박성빈 작업시작
-
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerState.h"
