@@ -1,0 +1,193 @@
+﻿#include "UI/CatchLobbyWidget.h"
+#include "UI/CatchLobbyLayout.h"
+#include "UI/CatchLobbyPlayerRowWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/Button.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerController.h"
+#include "State/CIPlayerState.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
+
+TSharedRef<SWidget> UCatchLobbyWidget::RebuildWidget()
+{
+    if (!WidgetTree->RootWidget) CatchLobbyLayout::Build(WidgetTree);
+    return Super::RebuildWidget();
+}
+void UCatchLobbyWidget::NativeConstruct()
+{
+    Super::NativeConstruct();
+    SetIsFocusable(true);
+    PlayerList = Cast<UVerticalBox>(GetWidgetFromName(TEXT("PlayerList")));
+    PoliceButton = Cast<UButton>(GetWidgetFromName(TEXT("PoliceButton")));
+    ThiefButton = Cast<UButton>(GetWidgetFromName(TEXT("ThiefButton")));
+    PlayerCount = Cast<UTextBlock>(GetWidgetFromName(TEXT("PlayerCount")));
+    StatusText = Cast<UTextBlock>(GetWidgetFromName(TEXT("ConnectionStatus")));
+    PoliceLabel = Cast<UTextBlock>(GetWidgetFromName(TEXT("PoliceButtonLabel")));
+    ThiefLabel = Cast<UTextBlock>(GetWidgetFromName(TEXT("ThiefButtonLabel")));
+    PoliceCard = Cast<UBorder>(GetWidgetFromName(TEXT("PoliceCard")));
+    ThiefCard = Cast<UBorder>(GetWidgetFromName(TEXT("ThiefCard")));
+
+    if (PoliceButton)
+    {
+        PoliceButton->OnClicked.AddUniqueDynamic(this, &ThisClass::SelectPolice);
+    }
+
+    if (ThiefButton)
+    {
+        ThiefButton->OnClicked.AddUniqueDynamic(this, &ThisClass::SelectThief);
+    }
+
+    LastRoster.Empty();
+    RefreshLobby();
+    // Handles late PlayerState replication, names, joins and departures; rebuild only on changes.
+    GetWorld()->GetTimerManager().SetTimer(RefreshTimer, this, &ThisClass::RefreshLobby, .25f, true);
+}
+
+void UCatchLobbyWidget::NativeDestruct()
+{
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(RefreshTimer);
+    }
+
+    if (PoliceButton)
+    {
+        PoliceButton->OnClicked.RemoveDynamic(this, &ThisClass::SelectPolice);
+    }
+
+    if (ThiefButton)
+    {
+        ThiefButton->OnClicked.RemoveDynamic(this, &ThisClass::SelectThief);
+    }
+
+    Super::NativeDestruct();
+}
+
+void UCatchLobbyWidget::SelectPolice()
+{
+    SelectRole(ECIPlayerRole::Police);
+}
+
+void UCatchLobbyWidget::SelectThief()
+{
+    SelectRole(ECIPlayerRole::Thief);
+}
+
+void UCatchLobbyWidget::SelectRole(ECIPlayerRole Role)
+{
+    APlayerController* PC = GetOwningPlayer();
+    ACIPlayerState* PS = PC ? PC->GetPlayerState<ACIPlayerState>() : nullptr;
+    if (!PS)
+    {
+        return;
+    }
+
+    // This RPC already exists in the project and validates the role on the server.
+    PS->ServerSelectRole(Role);
+}
+void UCatchLobbyWidget::RefreshLobby()
+{
+    APlayerController* PlayerController = GetOwningPlayer();
+    ACIPlayerState* Self = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
+    AGameStateBase* GameState = GetWorld()->GetGameState();
+    const bool bReady = IsValid(Self) && GameState;
+
+    if (PoliceButton)
+    {
+        PoliceButton->SetIsEnabled(bReady);
+    }
+
+    if (ThiefButton)
+    {
+        ThiefButton->SetIsEnabled(bReady);
+    }
+
+    if (StatusText)
+    {
+        StatusText->SetText(FText::FromString(!bReady ? TEXT("플레이어 정보를 불러오는 중...") :
+            GetWorld()->GetNetMode() == NM_Standalone ? TEXT("로컬 대기방 미리보기") : TEXT("서버 연결됨")));
+    }
+
+    if (!bReady || !PlayerList)
+    {
+        return;
+    }
+
+    TArray<APlayerState*> Players;
+    for (APlayerState* PlayerState : GameState->PlayerArray)
+    {
+        if (IsValid(PlayerState) && !PlayerState->IsInactive())
+        {
+            Players.Add(PlayerState);
+        }
+    }
+
+    Players.Sort([Self](const APlayerState& A, const APlayerState& B)
+    {
+        if (&A == &B) return false;
+        if (&A == Self) return true;
+        if (&B == Self) return false;
+        return A.GetPlayerId() < B.GetPlayerId();
+    });
+
+    FString Signature;
+    for (APlayerState* PlayerState : Players)
+    {
+        ACIPlayerState* CI = Cast<ACIPlayerState>(PlayerState);
+        Signature += FString::Printf(TEXT("%s|%s|%d;"), *PlayerState->GetPathName(), *PlayerState->GetPlayerName(),
+            CI ? static_cast<int32>(CI->PreferredRole) : 0);
+    }
+
+    Signature += FString::Printf(TEXT("self=%s"), *Self->GetPathName());
+    if (LastRoster != Signature)
+    {
+        LastRoster = Signature;
+        PlayerList->ClearChildren();
+
+        for (APlayerState* PS : Players)
+        {
+            auto* Row = CreateWidget<UCatchLobbyPlayerRowWidget>(PlayerController);
+            Row->SetPlayerInfo(PS, PS == Self);
+            PlayerList->AddChildToVerticalBox(Row)->SetPadding(FMargin(0,0,0,14));
+        }
+
+        UE_LOG(LogTemp, Display, TEXT("[Lobby] Players=%d Self=%s Role=%d"), Players.Num(),
+            *Self->GetPlayerName(), static_cast<int32>(Self->PreferredRole));
+    }
+
+    if (PlayerCount)
+    {
+        PlayerCount->SetText(FText::FromString(FString::Printf(TEXT("%d명 접속"), Players.Num())));
+    }
+
+    const bool bPolice = Self->PreferredRole == ECIPlayerRole::Police;
+    const bool bThief = Self->PreferredRole == ECIPlayerRole::Thief;
+
+    if (PoliceLabel)
+    {
+        PoliceLabel->SetText(FText::FromString(bPolice ? TEXT("선택됨") : TEXT("경찰 선택")));
+    }
+
+    if (ThiefLabel)
+    {
+        ThiefLabel->SetText(FText::FromString(bThief ? TEXT("선택됨") : TEXT("도둑 선택")));
+    }
+
+    if (PoliceCard)
+    {
+        CatchLobbyLayout::StylePanel(PoliceCard, FLinearColor(.015f, .04f, .07f, .98f),
+            bPolice ? CatchLobbyLayout::Cyan : FLinearColor(.10f, .22f, .30f, 1), 18.f);
+    }
+
+    if (ThiefCard)
+    {
+        CatchLobbyLayout::StylePanel(ThiefCard, FLinearColor(.055f, .035f, .018f, .98f),
+            bThief ? CatchLobbyLayout::Gold : FLinearColor(.27f, .19f, .09f, 1), 18.f);
+    }
+
+}
