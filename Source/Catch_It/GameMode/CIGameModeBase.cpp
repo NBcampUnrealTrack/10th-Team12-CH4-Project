@@ -1,9 +1,10 @@
-#include "GameMode/CIGameModeBase.h"
+ï»¿#include "GameMode/CIGameModeBase.h"
 #include "State/CIGameStateBase.h"
 #include "State/CIPlayerState.h"
 #include "UI/CIMatchHUD.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "TimerManager.h"
 
 #if WITH_EDITOR
 static TAutoConsoleVariable<int32> CVarCIHUDPreview(
@@ -13,12 +14,59 @@ static TAutoConsoleVariable<int32> CVarCIHUDPreview(
 
 ACIGameModeBase::ACIGameModeBase()
 {
-	//GameModeBaseÀÇ ¸â¹ö º¯¼öµé ¼³Á¤. ÀÌ°ÍµéÀ» ÅëÇØ gamemode°¡ ½ÃÀÛµÉ ¶§ gamestate ½ºÆù, ÇÃ·¹ÀÌ¾î°¡ Á¢¼ÓÇÒ ¶§¸¶´Ù playerstate ½ºÆù.
-	//StaticClass() : Å¬·¡½ºÀÇ Á¤º¸¸¦ ´ãÀº °´Ã¼ ¹İÈ¯.
+	//GameModeBaseì˜ ë©¤ë²„ ë³€ìˆ˜ë“¤ ì„¤ì •. ì´ê²ƒë“¤ì„ í†µí•´ gamemodeê°€ ì‹œì‘ë  ë•Œ gamestate ìŠ¤í°, í”Œë ˆì´ì–´ê°€ ì ‘ì†í•  ë•Œë§ˆë‹¤ playerstate ìŠ¤í°.
+	//StaticClass() : í´ë˜ìŠ¤ì˜ ì •ë³´ë¥¼ ë‹´ì€ ê°ì²´ ë°˜í™˜.
 	GameStateClass = ACIGameStateBase::StaticClass(); 
 	PlayerStateClass = ACIPlayerState::StaticClass();
 	HUDClass = ACIMatchHUD::StaticClass();
 }
+
+ACIGameStateBase* ACIGameModeBase::GetCIGameState() const
+{
+    return GetGameState<ACIGameStateBase>(); // CIGameStateë¡œ ìºìŠ¤íŒ…í•´ì„œ ë°˜í™˜. ì‹¤íŒ¨ ì‹œ nullptr
+}
+
+void ACIGameModeBase::ReportArrest()
+{
+    ACIGameStateBase* CIGameState = GetCIGameState();
+    if (!CIGameState || CIGameState->Phase != ECIMatchPhase::Chasing) // ì¶”ê²© ì¤‘ì´ ì•„ë‹ˆë©´ ë¦¬í„´
+    {
+        return;
+    }
+
+    EndMatch(ECIPlayerRole::Police, ECIMatchEndReason::Arrested); // ê²½ì°° ìŠ¹
+}
+
+void ACIGameModeBase::ReportEscape()
+{
+    ACIGameStateBase* CIGameState = GetCIGameState();
+    if (!CIGameState || CIGameState->Phase != ECIMatchPhase::Chasing) // ì¶”ê²© ì¤‘ì´ ì•„ë‹ˆë©´ ë¦¬í„´
+    {
+        return;
+    }
+
+    EndMatch(ECIPlayerRole::Thief, ECIMatchEndReason::Escaped); // ë„ë‘‘ ìŠ¹
+}
+
+void ACIGameModeBase::OnChaseTimeOver()
+{
+    EndMatch(ECIPlayerRole::Thief, ECIMatchEndReason::TimeOver); // ì‹œê°„ ì¢…ë£Œ. ê²½ì°° ìŠ¹
+}
+
+void ACIGameModeBase::EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason)
+{
+    ACIGameStateBase* CIGameState = GetCIGameState();
+    if (!CIGameState || CIGameState->Phase == ECIMatchPhase::MatchEnd) // ì´ë¯¸ ëë‚¬ìœ¼ë©´ ë¬´ì‹œ
+    {
+        return;
+    }
+
+    GetWorldTimerManager().ClearTimer(PhaseTimerHandle); // ë‚¨ì€ ë‹¨ê³„ íƒ€ì´ë¨¸ ì·¨ì†Œ
+
+    CIGameState->SetMatchResult(InWinnerRole, InEndReason); // ê²°ê³¼ ê¸°ë¡
+    CIGameState->SetPhase(ECIMatchPhase::MatchEnd, 0.0);
+}
+
 void ACIGameModeBase::PostLogin(APlayerController* NewPlayer)
 {
     Super::PostLogin(NewPlayer);
