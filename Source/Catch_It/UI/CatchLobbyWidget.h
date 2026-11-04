@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
@@ -18,6 +18,7 @@ class CATCH_IT_API UCatchLobbyWidget : public UUserWidget
 
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
+
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
 
