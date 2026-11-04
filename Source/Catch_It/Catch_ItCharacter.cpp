@@ -13,6 +13,7 @@
 #include "InputActionValue.h"
 
 #include "Net/UnrealNetwork.h"
+#include "State/CIPlayerState.h"
 
 ACatch_ItCharacter::ACatch_ItCharacter()
 {
@@ -90,8 +91,24 @@ void ACatch_ItCharacter::BeginPlay()
 	{
 		ReplicatedFacingYaw = GetActorRotation().Yaw;
 	}
+	InitializePlayerRole();
 }
 
+void ACatch_ItCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	
+	// PlayerController에 Possess된 이후 역할 정보를 연결한다.
+	InitializePlayerRole();
+}
+
+void ACatch_ItCharacter::OnRep_PlayerState()
+{
+	Super::OnRep_PlayerState();
+
+	//이 시점에 경찰 / 도둑 역할 정보를 가져온다.
+	InitializePlayerRole();
+}
 
 void ACatch_ItCharacter::Tick(float DeltaSeconds)
 {
@@ -357,6 +374,75 @@ void ACatch_ItCharacter::OnRep_FacingYaw()
 	}
 }
 
+void ACatch_ItCharacter::InitializePlayerRole()
+{
+	
+	// 현재 Character가 가지고 있는 PlayerState를 팀원이 만든 ACIPlayerState로 가져온다.
+	ACIPlayerState* CIPlayerState =
+		GetPlayerState<ACIPlayerState>();
+
+
+	// PlayerState가 아직 준비되지 않았다면 종료
+	if (!CIPlayerState)
+	{
+		return;
+	}
+
+	// PlayerRole이 변경되면 HandlePlayerRoleChanged()가 호출되도록 Delegate 연결
+	CIPlayerState->OnPlayerRoleChanged.AddUniqueDynamic(
+		this,
+		&ACatch_ItCharacter::HandlePlayerRoleChanged
+	);
+
+	// 이미 역할이 결정되어 있는 경우를 위해 현재 PlayerRole도 즉시 한 번 적용한다.
+	HandlePlayerRoleChanged(CIPlayerState->PlayerRole);
+}
+
+void ACatch_ItCharacter::HandlePlayerRoleChanged(
+	ECIPlayerRole NewRole
+)
+{
+	CurrentPlayerRole = NewRole;
+
+	// 역할 정보가 Character까지 정상적으로 전달되었는지 Output Log에서 확인하기 위한 로그.
+	switch (CurrentPlayerRole)
+	{
+	case ECIPlayerRole::Police:
+
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Character Role] %s -> Police"),
+			*GetName()
+		);
+
+		break;
+
+
+	case ECIPlayerRole::Thief:
+
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Character Role] %s -> Thief"),
+			*GetName()
+		);
+
+		break;
+
+
+	default:
+
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Character Role] %s -> None"),
+			*GetName()
+		);
+
+		break;
+	}
+}
 
 void ACatch_ItCharacter::GetLifetimeReplicatedProps(
 	TArray<FLifetimeProperty>& OutLifetimeProps
