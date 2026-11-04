@@ -32,15 +32,8 @@ void UCatchLobbyWidget::NativeConstruct()
 {
     Super::NativeConstruct();
     SetIsFocusable(true);
-    PlayerList = Cast<UVerticalBox>(GetWidgetFromName(TEXT("PlayerList")));
-    PoliceButton = Cast<UButton>(GetWidgetFromName(TEXT("PoliceButton")));
-    ThiefButton = Cast<UButton>(GetWidgetFromName(TEXT("ThiefButton")));
-    PlayerCount = Cast<UTextBlock>(GetWidgetFromName(TEXT("PlayerCount")));
+
     StatusText = Cast<UTextBlock>(GetWidgetFromName(TEXT("ConnectionStatus")));
-    PoliceLabel = Cast<UTextBlock>(GetWidgetFromName(TEXT("PoliceButtonLabel")));
-    ThiefLabel = Cast<UTextBlock>(GetWidgetFromName(TEXT("ThiefButtonLabel")));
-    PoliceCard = Cast<UBorder>(GetWidgetFromName(TEXT("PoliceCard")));
-    ThiefCard = Cast<UBorder>(GetWidgetFromName(TEXT("ThiefCard")));
 
     if (PoliceButton)
     {
@@ -179,14 +172,14 @@ void UCatchLobbyWidget::RefreshLobby()
     const bool bPolice = Self->PreferredRole == ECIPlayerRole::Police;
     const bool bThief = Self->PreferredRole == ECIPlayerRole::Thief;
 
-    if (PoliceLabel)
+    if (PoliceButtonLabel)
     {
-        PoliceLabel->SetText(FText::FromString(bPolice ? TEXT("선택됨") : TEXT("경찰 선택")));
+        PoliceButtonLabel->SetText(FText::FromString(bPolice ? TEXT("선택됨") : TEXT("경찰 선택")));
     }
 
-    if (ThiefLabel)
+    if (ThiefButtonLabel)
     {
-        ThiefLabel->SetText(FText::FromString(bThief ? TEXT("선택됨") : TEXT("도둑 선택")));
+        ThiefButtonLabel->SetText(FText::FromString(bThief ? TEXT("선택됨") : TEXT("도둑 선택")));
     }
 
     if (PoliceCard)

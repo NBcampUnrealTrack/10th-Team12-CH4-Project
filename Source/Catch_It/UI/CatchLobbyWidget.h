@@ -33,28 +33,36 @@ private:
 
 private:
     FTimerHandle RefreshTimer;
-
     FString LastRoster;
-    UPROPERTY(Transient, meta=(BindWidgetOptional))
-    TObjectPtr<UVerticalBox> PlayerList;
-    UPROPERTY(Transient, meta=(BindWidgetOptional))
-    TObjectPtr<UButton> PoliceButton;
-    UPROPERTY(Transient, meta=(BindWidgetOptional))
-    TObjectPtr<UButton> ThiefButton;
-    UPROPERTY(Transient, meta=(BindWidgetOptional))
-    TObjectPtr<UTextBlock> PlayerCount;
-    UPROPERTY(Transient, meta=(BindWidgetOptional))
-    TObjectPtr<UTextBlock> StatusText;
-    UPROPERTY(Transient, meta=(BindWidgetOptional))
-    TObjectPtr<UTextBlock> PoliceLabel;
-    UPROPERTY(Transient, meta=(BindWidgetOptional))
-    TObjectPtr<UTextBlock> ThiefLabel;
-    UPROPERTY(Transient, meta=(BindWidgetOptional))
-    TObjectPtr<UBorder> PoliceCard;
-    UPROPERTY(Transient, meta=(BindWidgetOptional))
-    TObjectPtr<UBorder> ThiefCard;
 
+	// 서버에 접속한 플레이어 목록.
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UVerticalBox> PlayerList;
+	// 경찰 역할 선택 버튼.
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> PoliceButton;
+	// 도둑 역할 선택 버튼.
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> ThiefButton;
+	// 접속한 플레이어 수.
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UTextBlock> PlayerCount;
+	// 경찰 역할 선택 버튼 라벨.
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UTextBlock> PoliceButtonLabel;
+	// 도둑 역할 선택 버튼 라벨.
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UTextBlock> ThiefButtonLabel;
+	// 경찰 역할 카드.
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UBorder> PoliceCard;
+	// 도둑 역할 카드.
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UBorder> ThiefCard;
 	// 서버 이동 카운트다운 텍스트 블록.
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> CountdownText;
+
+    UPROPERTY(Transient, meta = (BindWidgetOptional))
+    TObjectPtr<UTextBlock> StatusText;
 };
