@@ -18,17 +18,24 @@ class CATCH_IT_API UCatchLobbyWidget : public UUserWidget
     GENERATED_BODY()
 
 protected:
+    // 플레이어 화면에 UI를 생성할 때 호출되는 함수.
     virtual void NativeConstruct() override;
+	// 플레이어 화면에서 UI가 제거될 때 호출되는 함수.
     virtual void NativeDestruct() override;
 
 private:
+	// 플레이어가 경찰 역할을 선택할 때 호출되는 함수.
     UFUNCTION()
     void SelectPolice();
+	// 플레이어가 도둑 역할을 선택할 때 호출되는 함수.
     UFUNCTION()
     void SelectThief();
 
+	// 플레이어가 선택한 역할을 서버에 전달하는 함수.
     void SelectRole(ECIPlayerRole Role);
+	// 대기방 UI를 새로고침하는 함수.
     void RefreshLobby();
+	// 게임 시작 타이머를 업데이트하는 함수.
     void RefreshCountdown();
 
 private:
@@ -63,6 +70,7 @@ private:
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> CountdownText;
 
+	// 서버 연결 상태를 표시하는 텍스트 블록. (선택적 바인딩)
     UPROPERTY(Transient, meta = (BindWidgetOptional))
     TObjectPtr<UTextBlock> StatusText;
 };
