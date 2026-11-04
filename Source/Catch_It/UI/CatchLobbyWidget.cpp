@@ -91,9 +91,7 @@ void UCatchLobbyWidget::SelectThief()
 
 void UCatchLobbyWidget::SelectRole(ECIPlayerRole Role)
 {
-	// 플레이어 컨트롤러를 가져와서 PlayerController 변수에 할당.
     APlayerController* PlayerController = GetOwningPlayer();
-	// 플레이어 컨트롤러가 유효한지 확인 후, 플레이어 상태를 가져와 PlayerState 변수에 할당.
     ACIPlayerState* PlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
 
     if (!PlayerState)
@@ -110,13 +108,9 @@ void UCatchLobbyWidget::RefreshLobby()
     // 게임 시작 타이머를 업데이트.
     RefreshCountdown();
 
-	// PlayerController를 변수에 할당.
     APlayerController* PlayerController = GetOwningPlayer();
-	// CIPlayerState를 변수에 할당.
     ACIPlayerState* CIPlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
-	// GameState를 변수에 할당.
     AGameStateBase* GameState = GetWorld()->GetGameState();
-	// 게임을 시작할 수 있는 상태인지 확인하기 위한 bReady 변수를 할당.
     const bool bReady = IsValid(CIPlayerState) && GameState;
 
     if (PoliceButton)
@@ -141,9 +135,8 @@ void UCatchLobbyWidget::RefreshLobby()
         return;
     }
 
-    // 플레이 가능한 플레이어의 목록을 저장하는 배열 생성.
+    // 플레이 가능한 플레이어의 목록을 저장하는 배열.
     TArray<APlayerState*> Players;
-    // 대기방의 모든 플레이어 상태를 순회.
     for (APlayerState* PlayerState : GameState->PlayerArray)
     {
 		// 플레이어 상태가 유효하고 비활성 상태가 아닌 경우 Players 배열에 추가.
@@ -166,8 +159,12 @@ void UCatchLobbyWidget::RefreshLobby()
     for (APlayerState* PlayerState : Players)
     {
         ACIPlayerState* CI = Cast<ACIPlayerState>(PlayerState);
-        Signature += FString::Printf(TEXT("%s|%s|%d;"), *PlayerState->GetPathName(), *PlayerState->GetPlayerName(),
-            CI ? static_cast<int32>(CI->PreferredRole) : 0);
+        Signature += FString::Printf(
+            TEXT("%s|%s|%d;"),
+            *PlayerState->GetPathName(),
+            *PlayerState->GetPlayerName(),
+            CI ? static_cast<int32>(CI->PreferredRole) : 0
+        );
     }
 
     Signature += FString::Printf(TEXT("CIPlayerState: %s"), *CIPlayerState->GetPathName());
@@ -176,11 +173,11 @@ void UCatchLobbyWidget::RefreshLobby()
         LastRoster = Signature;
         PlayerList->ClearChildren();
 
-        for (APlayerState* PS : Players)
+        for (APlayerState* PlayerState : Players)
         {
-            auto* Row = CreateWidget<UCatchLobbyPlayerRowWidget>(PlayerController);
-            Row->SetPlayerInfo(PS, PS == CIPlayerState);
-            PlayerList->AddChildToVerticalBox(Row)->SetPadding(FMargin(0,0,0,14));
+            auto* RowWidget = CreateWidget<UCatchLobbyPlayerRowWidget>(PlayerController);
+            RowWidget->SetPlayerInfo(PlayerState, PlayerState == CIPlayerState);
+            PlayerList->AddChildToVerticalBox(RowWidget)->SetPadding(FMargin(0,0,0,14));
         }
 
         UE_LOG(LogTemp, Display, TEXT("[Lobby] Players=%d CIPlayerState=%s Role=%d"), Players.Num(),
@@ -227,9 +224,7 @@ void UCatchLobbyWidget::RefreshCountdown()
         return;
     }
 
-	// GameState를 가져와 LobbyState 변수에 할당.
     const ACIGameStateBase* LobbyState = GetWorld()->GetGameState<ACIGameStateBase>();
-	// LobbyState가 유효한지 확인 후, 남은 시간을 Remaining 변수에 할당.
     const double Remaining = LobbyState ? LobbyState->GetRemainingTime() : 0.0;
 
 	// LobbyState가 유효하지 않거나, 현재 게임 단계가 Countdown이 아니거나, 남은 시간이 0 이하인지 확인.
