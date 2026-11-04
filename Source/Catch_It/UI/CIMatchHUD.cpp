@@ -12,6 +12,7 @@
 ACIMatchHUD::ACIMatchHUD()
 {
     PrimaryActorTick.bCanEverTick = true;
+    // 역할이랑 남은 시간 0.1초마다 확인
     PrimaryActorTick.TickInterval = 0.1f;
 
     static ConstructorHelpers::FClassFinder<UUserWidget> WidgetClass(
@@ -23,12 +24,14 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
 
+    // 이 HUD는 내 화면에만 띄움
     APlayerController* Controller = GetOwningPlayerController();
     if (!Controller || !Controller->IsLocalController())
     {
         return;
     }
 
+    // 로컬 플레이어 확인 후 위젯 생성은 한 번만 시도함
     if (!bTriedCreateWidget)
     {
         bTriedCreateWidget = true;
@@ -38,13 +41,14 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
         }
         if (HUDWidget)
         {
+            // 디자이너에서 붙인 이름으로 역할/시간 위젯 찾음
             RoleSwitcher = Cast<UWidgetSwitcher>(HUDWidget->GetWidgetFromName(TEXT("RoleSwitcher")));
             RemainingTimeText = Cast<UTextBlock>(HUDWidget->GetWidgetFromName(TEXT("Txt_RemainingTime")));
             HUDWidget->AddToPlayerScreen();
         }
     }
 
-    // 역할 복제가 늦게 도착해도 상대 역할이나 디자이너 기본값을 표시하지 않는다.
+    // 역할이 아직 안 넘어왔으면 기본값이 보이지 않게 숨김
     const ACIPlayerState* PlayerState = Controller->GetPlayerState<ACIPlayerState>();
     if (RoleSwitcher)
     {
@@ -53,6 +57,7 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
         RoleSwitcher->SetVisibility(bAssigned ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
         if (bAssigned)
         {
+            // 스위처에서 경찰은 0번, 도둑은 1번
             const int32 RoleIndex = AssignedRole == ECIPlayerRole::Police ? 0 : 1;
             if (RoleSwitcher->GetActiveWidgetIndex() != RoleIndex)
             {
@@ -61,13 +66,15 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
         }
     }
 
-    // 서버 종료 시각을 사용하는 팀의 GameState에서 남은 시간을 읽는다.
+    // 서버 종료 시각 기준으로 GameState에서 남은 시간 읽음
     const ACIGameStateBase* GameState = GetWorld()->GetGameState<ACIGameStateBase>();
     const bool bTimedPhase = GameState &&
         (GameState->Phase == ECIMatchPhase::Countdown ||
          GameState->Phase == ECIMatchPhase::Hiding ||
          GameState->Phase == ECIMatchPhase::Chasing);
+    // 남은 초는 올림. 타이머 안 쓰는 단계는 00:00
     const int32 Seconds = bTimedPhase ? FMath::CeilToInt(GameState->GetRemainingTime()) : 0;
+    // 표시할 초가 바뀔 때만 글자 갱신
     if (RemainingTimeText && LastDisplayedSeconds != Seconds)
     {
         RemainingTimeText->SetText(FText::FromString(
@@ -78,6 +85,7 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
 
 void ACIMatchHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+    // HUD 사라질 때 화면에 붙인 위젯도 제거함
     if (HUDWidget)
     {
         HUDWidget->RemoveFromParent();

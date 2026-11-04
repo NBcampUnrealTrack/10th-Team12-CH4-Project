@@ -111,8 +111,8 @@ void ACILobbyGameMode::TravelToMuseum()
     if (bTravelRequested || !HaveAllPlayersSelectedRole()) return;
 
     bTravelRequested = true;
-    UE_LOG(LogTemp, Display, TEXT("[Lobby] Traveling to /Game/Maps/L_Museum_FinalBase_P01"));
-    if (!GetWorld()->ServerTravel(TEXT("/Game/Maps/L_Museum_FinalBase_P01")))
+    UE_LOG(LogTemp, Display, TEXT("[Lobby] Traveling to /Game/Maps/L_CatchIt_HideAndChase_P01"));
+    if (!GetWorld()->ServerTravel(TEXT("/Game/Maps/L_CatchIt_HideAndChase_P01")))
     {
         bTravelRequested = false;
         if (ACIGameStateBase* LobbyState = GetGameState<ACIGameStateBase>())
