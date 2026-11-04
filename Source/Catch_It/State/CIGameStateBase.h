@@ -16,6 +16,8 @@ class CATCH_IT_API ACIGameStateBase : public AGameStateBase
 public:
 	void SetPhase(ECIMatchPhase NewPhase, double Duration); // 단계 설정 함수
 
+	void SetMatchResult(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason); // 매치 결과 기록
+
 	UFUNCTION(BlueprintPure)
 	double GetRemainingTime() const; // 남은 시간
 
@@ -24,6 +26,12 @@ public:
 
 	UPROPERTY(ReplicatedUsing = OnRep_Phase, BlueprintReadOnly)
 	ECIMatchPhase Phase = ECIMatchPhase::WaitingForPlayers; // 현재 단계
+
+	UPROPERTY(Replicated, BlueprintReadOnly)
+	ECIPlayerRole WinnerRole = ECIPlayerRole::None; // 이긴 역할. playerstate의 playerrole이 gamestate의 winnerrole과 같으면 승리
+
+	UPROPERTY(Replicated, BlueprintReadOnly)
+	ECIMatchEndReason EndReason = ECIMatchEndReason::None; // 끝난 이유
 
 protected:
 	UPROPERTY(Replicated)

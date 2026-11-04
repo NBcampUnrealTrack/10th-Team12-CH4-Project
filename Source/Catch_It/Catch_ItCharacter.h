@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "GameMode/CITypes.h"
 #include "Catch_ItCharacter.generated.h"
 
 
@@ -11,6 +12,7 @@
 class UCameraComponent;
 class USpringArmComponent;
 class UInputAction;
+class ACIPlayerState;
 
 struct FInputActionValue;
 
@@ -73,6 +75,11 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Network|Facing")
 	float FacingSyncMinAngle = 0.5f;
 
+	// 현재 Character와 CIPlayerState를 연결한다.
+	void InitializePlayerRole();
+	// PlayerState에서 최종 역할이 변경되었을 때 호출된다.
+	UFUNCTION()
+	void HandlePlayerRoleChanged(ECIPlayerRole NewRole);
 
 public:
 
@@ -80,6 +87,9 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
+	virtual void PossessedBy(AController* NewController) override;
+	// PlayerState가 서버에서 복제되어 Character에 연결되었을 때 호출된다.
+	virtual void OnRep_PlayerState() override;
 	// Character가 입력을 받을 때 인풋액션에 연결
 	virtual void SetupPlayerInputComponent(
 		class UInputComponent* PlayerInputComponent
@@ -89,6 +99,9 @@ public:
 	virtual void GetLifetimeReplicatedProps(
 		TArray<FLifetimeProperty>& OutLifetimeProps
 	) const override;
+	// Character에서는 기능 분기를 편하게 하기 위해 캐싱(?)해서 사용한다.
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Player Role")
+	ECIPlayerRole CurrentPlayerRole = ECIPlayerRole::None;
 
 
 protected:
@@ -115,6 +128,6 @@ public:
 	{
 		return CameraBoom;
 	}
-	
+
 
 };
