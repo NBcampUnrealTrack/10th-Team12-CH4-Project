@@ -25,6 +25,7 @@ public:
 	void JoinServer(const FString& ServerAddress);
 
 private:
+	// 접속 시도할 서버의 IP주소를 입력받는 MainMenu Widget의 클래스.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = ASUIPlayerController, Meta = (AllowPrivateAccess))
 	TSubclassOf<UCatchMainMenuWidget> MainMenuUIClass;
 };

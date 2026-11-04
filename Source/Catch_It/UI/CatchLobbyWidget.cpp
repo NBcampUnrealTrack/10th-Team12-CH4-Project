@@ -1,5 +1,4 @@
-#include "UI/CatchLobbyWidget.h"
-#include "UI/CatchLobbyLayout.h"
+﻿#include "UI/CatchLobbyWidget.h"
 #include "UI/CatchLobbyPlayerRowWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -15,10 +14,23 @@
 #include "State/CIGameStateBase.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+
+namespace CatchLobbyWidgetPrivate
+{
+    const FLinearColor Cyan(.02f, .78f, .94f, 1);
+    const FLinearColor Gold(.95f, .58f, .16f, 1);
+
+    void StyleRoleCard(UBorder* Card, FLinearColor Fill, FLinearColor Outline)
+    {
+        Card->SetBrush(FSlateRoundedBoxBrush(Fill, 18.f, Outline, 1.5f));
+        Card->SetBrushColor(FLinearColor::White);
+    }
+}
 
 TSharedRef<SWidget> UCatchLobbyWidget::RebuildWidget()
 {
-    if (!WidgetTree->RootWidget) CatchLobbyLayout::Build(WidgetTree);
+    // The complete screen layout is authored in WBP_Lobby.
 
     // Add the overlay to the existing designer canvas without replacing its layout.
     CountdownText = Cast<UTextBlock>(WidgetTree->FindWidget(TEXT("CountdownText")));
@@ -212,14 +224,14 @@ void UCatchLobbyWidget::RefreshLobby()
 
     if (PoliceCard)
     {
-        CatchLobbyLayout::StylePanel(PoliceCard, FLinearColor(.015f, .04f, .07f, .98f),
-            bPolice ? CatchLobbyLayout::Cyan : FLinearColor(.10f, .22f, .30f, 1), 18.f);
+        CatchLobbyWidgetPrivate::StyleRoleCard(PoliceCard, FLinearColor(.015f, .04f, .07f, .98f),
+            bPolice ? CatchLobbyWidgetPrivate::Cyan : FLinearColor(.10f, .22f, .30f, 1));
     }
 
     if (ThiefCard)
     {
-        CatchLobbyLayout::StylePanel(ThiefCard, FLinearColor(.055f, .035f, .018f, .98f),
-            bThief ? CatchLobbyLayout::Gold : FLinearColor(.27f, .19f, .09f, 1), 18.f);
+        CatchLobbyWidgetPrivate::StyleRoleCard(ThiefCard, FLinearColor(.055f, .035f, .018f, .98f),
+            bThief ? CatchLobbyWidgetPrivate::Gold : FLinearColor(.27f, .19f, .09f, 1));
     }
 
 }
