@@ -50,7 +50,7 @@ void ACIGameModeBase::ReportEscape()
 
 void ACIGameModeBase::OnChaseTimeOver()
 {
-    EndMatch(ECIPlayerRole::Thief, ECIMatchEndReason::TimeOver); // 시간 종료. 경찰 승
+    EndMatch(ECIPlayerRole::Police, ECIMatchEndReason::TimeOver); // 시간 종료. 경찰 승
 }
 
 void ACIGameModeBase::EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason)
