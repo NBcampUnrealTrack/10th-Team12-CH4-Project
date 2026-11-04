@@ -8,6 +8,7 @@ void ACILobbyPlayerController::BeginPlay()
 {
     Super::BeginPlay();
 
+	// 로컬 플레이어 컨트롤러가 아니거나, 전용 서버에서 실행 중인 경우, 로비 화면 UI를 생성하지 않는다.
     if (!IsLocalController() || GetNetMode() == NM_DedicatedServer)
     {
         return;

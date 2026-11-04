@@ -1,4 +1,6 @@
-﻿#pragma once
+﻿// CatchLobbyWidget.h
+
+#pragma once
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
@@ -10,15 +12,12 @@ class UVerticalBox;
 class UTextBlock;
 class UBorder;
 
-/** Editable UMG lobby; server-confirmed PreferredRole is the source of truth. */
 UCLASS(Blueprintable)
 class CATCH_IT_API UCatchLobbyWidget : public UUserWidget
 {
     GENERATED_BODY()
 
 protected:
-    virtual TSharedRef<SWidget> RebuildWidget() override;
-
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
 
@@ -33,10 +32,8 @@ private:
     void RefreshCountdown();
 
 private:
-    UPROPERTY(Transient, meta=(BindWidgetOptional))
-    TObjectPtr<UTextBlock> CountdownText;
-
     FTimerHandle RefreshTimer;
+
     FString LastRoster;
     UPROPERTY(Transient, meta=(BindWidgetOptional))
     TObjectPtr<UVerticalBox> PlayerList;
@@ -57,4 +54,7 @@ private:
     UPROPERTY(Transient, meta=(BindWidgetOptional))
     TObjectPtr<UBorder> ThiefCard;
 
+	// 서버 이동 카운트다운 텍스트 블록.
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UTextBlock> CountdownText;
 };

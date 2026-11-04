@@ -28,39 +28,6 @@ namespace CatchLobbyWidgetPrivate
     }
 }
 
-TSharedRef<SWidget> UCatchLobbyWidget::RebuildWidget()
-{
-    // The complete screen layout is authored in WBP_Lobby.
-
-    // Add the overlay to the existing designer canvas without replacing its layout.
-    CountdownText = Cast<UTextBlock>(WidgetTree->FindWidget(TEXT("CountdownText")));
-    if (!CountdownText)
-    {
-        if (UCanvasPanel* Canvas = Cast<UCanvasPanel>(WidgetTree->FindWidget(TEXT("LobbyCanvas"))))
-        {
-            CountdownText = WidgetTree->ConstructWidget<UTextBlock>(
-                UTextBlock::StaticClass(), TEXT("CountdownText"));
-            UCanvasPanelSlot* CountdownSlot = Canvas->AddChildToCanvas(CountdownText);
-            CountdownSlot->SetAnchors(FAnchors(.5f, .5f));
-            CountdownSlot->SetAlignment(FVector2D(.5f, .5f));
-            CountdownSlot->SetPosition(FVector2D::ZeroVector);
-            CountdownSlot->SetAutoSize(true);
-            CountdownSlot->SetZOrder(100);
-        }
-    }
-    if (CountdownText)
-    {
-        FSlateFontInfo Font = CountdownText->GetFont();
-        Font.Size = 128;
-        Font.OutlineSettings.OutlineSize = 4;
-        Font.OutlineSettings.OutlineColor = FLinearColor::Black;
-        CountdownText->SetFont(Font);
-        CountdownText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-        CountdownText->SetJustification(ETextJustify::Center);
-        CountdownText->SetVisibility(ESlateVisibility::Collapsed);
-    }
-    return Super::RebuildWidget();
-}
 void UCatchLobbyWidget::NativeConstruct()
 {
     Super::NativeConstruct();

@@ -1,4 +1,4 @@
-// CILobbyGameMode.h
+﻿// CILobbyGameMode.h
 
 #pragma once
 
@@ -9,7 +9,6 @@
 
 class APlayerState;
 
-// 로비의 모든 플레이어가 역할을 선택한 후 10초가 지나면 서버 이동이 시작.
 UCLASS()
 class CATCH_IT_API ACILobbyGameMode : public AGameModeBase
 {
@@ -18,11 +17,11 @@ class CATCH_IT_API ACILobbyGameMode : public AGameModeBase
 public:
     ACILobbyGameMode();
 
-    // 로비 정원이 찼으면 접속 요청을 거절한다.
+	// 로비 정원을 확인하고 정원이 초과되면 에러 메시지를 로그에 출력하는 함수.
     virtual void PreLogin(const FString& Options, const FString& Address,
         const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
 
-    // 동시에 접속한 요청도 실제 입장 직전에 정원을 다시 검사한다.
+    // 동시 접속 요청을 한 경우를 위해 실제 입장 직전에 정원을 다시 검사하는 함수.
     virtual APlayerController* Login(UPlayer* NewPlayer, ENetRole InRemoteRole,
         const FString& Portal, const FString& Options,
         const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
@@ -47,7 +46,9 @@ private:
     //
     void TravelToMuseum();
 
-    static constexpr int32 MaxLobbyPlayers = 4;
+	// 최대 로비 플레이어 수
+    // 설정 가능 최대 정원: 0 ~ 255
+    static constexpr uint8 MaxLobbyPlayers = 4;
 
     FTimerHandle TravelTimer;
     bool bTravelRequested = false;
