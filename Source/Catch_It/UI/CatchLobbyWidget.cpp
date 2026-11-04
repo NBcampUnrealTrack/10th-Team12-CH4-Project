@@ -1,4 +1,6 @@
-﻿#include "UI/CatchLobbyWidget.h"
+﻿// CatchLobbyWidget.cpp
+
+#include "UI/CatchLobbyWidget.h"
 #include "UI/CatchLobbyPlayerRowWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -155,26 +157,35 @@ void UCatchLobbyWidget::RefreshLobby()
         return A.GetPlayerId() < B.GetPlayerId();
     });
 
+	// 플레이어 목록의 변경을 확인하기 위한 Signature 문자열 생성.
     FString Signature;
+	// 모든 플레이어를 순회하며 Signature 문자열에 플레이어 정보 추가.
     for (APlayerState* PlayerState : Players)
     {
-        ACIPlayerState* CI = Cast<ACIPlayerState>(PlayerState);
+        ACIPlayerState* CIPlayer = Cast<ACIPlayerState>(PlayerState);
         Signature += FString::Printf(
             TEXT("%s|%s|%d;"),
+			// PlayerState의 경로
             *PlayerState->GetPathName(),
+            // 플레이어 이름
             *PlayerState->GetPlayerName(),
-            CI ? static_cast<int32>(CI->PreferredRole) : 0
+            // 플레이어 역할
+            CIPlayer ? static_cast<int32>(CIPlayer->PreferredRole) : 0
         );
     }
 
-    Signature += FString::Printf(TEXT("CIPlayerState: %s"), *CIPlayerState->GetPathName());
+    // 플레이어 목록이 업데이트 전과 다른지 확인.
     if (LastRoster != Signature)
     {
+        // 플레이어 목록을 업데이트 된 내용으로 변경.
         LastRoster = Signature;
+        // 학습 필요.
         PlayerList->ClearChildren();
 
+        // 모든 PlayerState를 순회.
         for (APlayerState* PlayerState : Players)
         {
+			// 차후 설명 업데이트 필요.
             auto* RowWidget = CreateWidget<UCatchLobbyPlayerRowWidget>(PlayerController);
             RowWidget->SetPlayerInfo(PlayerState, PlayerState == CIPlayerState);
             PlayerList->AddChildToVerticalBox(RowWidget)->SetPadding(FMargin(0,0,0,14));
@@ -186,32 +197,53 @@ void UCatchLobbyWidget::RefreshLobby()
 
     if (PlayerCount)
     {
+		// Lobby UI의 PlayerCount 텍스트 블록에 현재 접속한 플레이어 수를 표시.
         PlayerCount->SetText(FText::FromString(FString::Printf(TEXT("%d명 접속"), Players.Num())));
     }
 
+    // 플레이어 역할이 경찰일 경우 true 저장.
     const bool bPolice = CIPlayerState->PreferredRole == ECIPlayerRole::Police;
+	// 플레이어 역할이 도둑일 경우 true 저장.
     const bool bThief = CIPlayerState->PreferredRole == ECIPlayerRole::Thief;
 
     if (PoliceButtonLabel)
     {
+		// bPolice를 확인해서 경찰 역할 선택 버튼 라벨을 업데이트.
         PoliceButtonLabel->SetText(FText::FromString(bPolice ? TEXT("선택됨") : TEXT("경찰 선택")));
     }
 
     if (ThiefButtonLabel)
     {
+		// bThief를 확인해서 도둑 역할 선택 버튼 라벨을 업데이트.
         ThiefButtonLabel->SetText(FText::FromString(bThief ? TEXT("선택됨") : TEXT("도둑 선택")));
     }
 
     if (PoliceCard)
     {
-        CatchLobbyWidgetPrivate::StyleRoleCard(PoliceCard, FLinearColor(.015f, .04f, .07f, .98f),
-            bPolice ? CatchLobbyWidgetPrivate::Cyan : FLinearColor(.10f, .22f, .30f, 1));
+        CatchLobbyWidgetPrivate::StyleRoleCard(
+            // 변경할 카드
+            PoliceCard,
+			// 카드 배경색
+            FLinearColor(.015f, .04f, .07f, .98f),
+			// 카드 외곽선 색상
+            bPolice
+			? CatchLobbyWidgetPrivate::Cyan     // 선택된 경우의 색상
+			: FLinearColor(.10f, .22f, .30f, 1) // 선택되지 않은 경우의 색상
+        );
     }
 
     if (ThiefCard)
     {
-        CatchLobbyWidgetPrivate::StyleRoleCard(ThiefCard, FLinearColor(.055f, .035f, .018f, .98f),
-            bThief ? CatchLobbyWidgetPrivate::Gold : FLinearColor(.27f, .19f, .09f, 1));
+        CatchLobbyWidgetPrivate::StyleRoleCard(
+			// 변경할 카드
+            ThiefCard,
+			// 카드 배경색
+            FLinearColor(.055f, .035f, .018f, .98f),
+			// 카드 외곽선 색상
+            bThief
+			? CatchLobbyWidgetPrivate::Gold     // 선택된 경우의 색상
+			: FLinearColor(.27f, .19f, .09f, 1) // 선택되지 않은 경우의 색상
+        );
     }
 
 }
