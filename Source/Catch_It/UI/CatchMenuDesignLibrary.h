@@ -3,7 +3,7 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "CatchMenuDesignLibrary.generated.h"
 
-/** Editor-only authoring entry point. Produces a normal editable UMG designer tree. */
+/** 에디터에서 수정 가능한 UMG 위젯 트리를 만드는 함수 */
 UCLASS()
 class CATCH_IT_API UCatchMenuDesignLibrary : public UBlueprintFunctionLibrary
 {
