@@ -1,17 +1,35 @@
 ﻿#include "State/CIPlayerState.h"
 #include "Net/UnrealNetwork.h"
+#include "State/CIGameStateBase.h"
 #include "GameMode/CILobbyGameMode.h"
 #include "Engine/World.h"
 
 void ACIPlayerState::ServerSelectRole_Implementation(ECIPlayerRole NewRole)
 {
-	if (NewRole != ECIPlayerRole::Police && NewRole != ECIPlayerRole::Thief) // 도둑, 경찰이 아닐경우 리턴
-	{
-		return;
-	}
+    // 경찰 또는 도둑 인지 확인.
+    if (NewRole != ECIPlayerRole::Police &&
+        NewRole != ECIPlayerRole::Thief)
+    {
+        return;
+    }
 
-	PreferredRole = NewRole; // 희망 역할 저장
-	OnRep_PreferredRole(); // 희망 역할 델리게이트
+    // 로비에서 게임 시작 카운트다운 중이라면 역할 변경을 막는다.
+    // 서버의 GameMode인지 확인.
+    if (GetWorld()->GetAuthGameMode<ACILobbyGameMode>())
+    {
+        const ACIGameStateBase* LobbyState =
+            GetWorld()->GetGameState<ACIGameStateBase>();
+
+        // 서버의 CIGameStateBase가 유효하고 게임의 상태가 Countdown인지 확인.
+        if (LobbyState && LobbyState->Phase == ECIMatchPhase::Countdown)
+        {
+            // 게임의 상태가 Countdown인 경우, 역할 변경을 하지 않는다.
+            return;
+        }
+    }
+
+    PreferredRole = NewRole;    // 희망 역할 저장
+    OnRep_PreferredRole();      // 희망 역할 델리게이트
 }
 
 void ACIPlayerState::ServerSetLobbyReady_Implementation(bool bNewReady)
@@ -19,7 +37,7 @@ void ACIPlayerState::ServerSetLobbyReady_Implementation(bool bNewReady)
     // 로비에서만 Ready 상태를 변경할 수 있도록 CILobbyGameMode를 확인.
 	// 비활성화 되어있는 플레이어 확인.
 	// 이미 Ready 상태가 변경되어있는지 확인.
-    if (!GetWorld()->GetAuthGameMode<ACILobbyGameMode>() || IsInactive() || bLobbyReady == bNewReady)
+    if (!GetWorld()->GetAuthGameMode<ACILobbyGameMode>() || IsInactive())
     {
         return;
     }

@@ -105,8 +105,16 @@ void UCatchLobbyWidget::OnClickReady()
     APlayerController* Controller = GetOwningPlayer();
     if (ACIPlayerState* PlayerState = Controller ? Controller->GetPlayerState<ACIPlayerState>() : nullptr)
     {
-        // 플레이어의 준비 상태를 서버에 업데이트.
-        PlayerState->ServerSetLobbyReady(true);
+        if (!PlayerState->bLobbyReady)
+        {
+            // 플레이어의 준비 상태를 서버에 업데이트.
+            PlayerState->ServerSetLobbyReady(true);
+        }
+        else
+        {
+            // 플레이어의 준비 상태를 서버에 업데이트.
+            PlayerState->ServerSetLobbyReady(false);
+        }
     }
 }
 
@@ -136,16 +144,16 @@ void UCatchLobbyWidget::RefreshLobby()
 
     if (PoliceButton)
     {
-        PoliceButton->SetIsEnabled(bPlayerInfoReady);
+        PoliceButton->SetIsEnabled(bPlayerInfoReady && !CIPlayerState->bLobbyReady);
     }
     if (ThiefButton)
     {
-        ThiefButton->SetIsEnabled(bPlayerInfoReady);
+        ThiefButton->SetIsEnabled(bPlayerInfoReady && !CIPlayerState->bLobbyReady);
     }
     if (ReadyButton)
     {
         // 서버가 준비 완료를 확인하면 중복 클릭을 막는다.
-        ReadyButton->SetIsEnabled(bPlayerInfoReady && !CIPlayerState->bLobbyReady);
+        ReadyButton->SetIsEnabled(bPlayerInfoReady);
     }
 
     if (ReadyButtonLabel)
