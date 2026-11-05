@@ -1,4 +1,6 @@
-﻿#include "UI/CatchLobbyWidget.h"
+﻿// CatchLobbyWidget.cpp
+
+#include "UI/CatchLobbyWidget.h"
 #include "UI/CatchLobbyPlayerRowWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -28,83 +30,50 @@ namespace CatchLobbyWidgetPrivate
     }
 }
 
-TSharedRef<SWidget> UCatchLobbyWidget::RebuildWidget()
-{
-    // The complete screen layout is authored in WBP_Lobby.
-
-    // Add the overlay to the existing designer canvas without replacing its layout.
-    CountdownText = Cast<UTextBlock>(WidgetTree->FindWidget(TEXT("CountdownText")));
-    if (!CountdownText)
-    {
-        if (UCanvasPanel* Canvas = Cast<UCanvasPanel>(WidgetTree->FindWidget(TEXT("LobbyCanvas"))))
-        {
-            CountdownText = WidgetTree->ConstructWidget<UTextBlock>(
-                UTextBlock::StaticClass(), TEXT("CountdownText"));
-            UCanvasPanelSlot* CountdownSlot = Canvas->AddChildToCanvas(CountdownText);
-            CountdownSlot->SetAnchors(FAnchors(.5f, .5f));
-            CountdownSlot->SetAlignment(FVector2D(.5f, .5f));
-            CountdownSlot->SetPosition(FVector2D::ZeroVector);
-            CountdownSlot->SetAutoSize(true);
-            CountdownSlot->SetZOrder(100);
-        }
-    }
-    if (CountdownText)
-    {
-        FSlateFontInfo Font = CountdownText->GetFont();
-        Font.Size = 128;
-        Font.OutlineSettings.OutlineSize = 4;
-        Font.OutlineSettings.OutlineColor = FLinearColor::Black;
-        CountdownText->SetFont(Font);
-        CountdownText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-        CountdownText->SetJustification(ETextJustify::Center);
-        CountdownText->SetVisibility(ESlateVisibility::Collapsed);
-    }
-    return Super::RebuildWidget();
-}
 void UCatchLobbyWidget::NativeConstruct()
 {
     Super::NativeConstruct();
+
+	// 대기방 UI가 포커스를 받을 수 있도록 설정.
     SetIsFocusable(true);
-    PlayerList = Cast<UVerticalBox>(GetWidgetFromName(TEXT("PlayerList")));
-    PoliceButton = Cast<UButton>(GetWidgetFromName(TEXT("PoliceButton")));
-    ThiefButton = Cast<UButton>(GetWidgetFromName(TEXT("ThiefButton")));
-    PlayerCount = Cast<UTextBlock>(GetWidgetFromName(TEXT("PlayerCount")));
+	// 대기방 UI의 상태 텍스트 블록을 찾아서 StatusText 변수에 할당.
     StatusText = Cast<UTextBlock>(GetWidgetFromName(TEXT("ConnectionStatus")));
-    PoliceLabel = Cast<UTextBlock>(GetWidgetFromName(TEXT("PoliceButtonLabel")));
-    ThiefLabel = Cast<UTextBlock>(GetWidgetFromName(TEXT("ThiefButtonLabel")));
-    PoliceCard = Cast<UBorder>(GetWidgetFromName(TEXT("PoliceCard")));
-    ThiefCard = Cast<UBorder>(GetWidgetFromName(TEXT("ThiefCard")));
 
     if (PoliceButton)
     {
+		// 경찰 역할 선택 버튼의 클릭 이벤트에 SelectPolice 함수를 바인딩.
         PoliceButton->OnClicked.AddUniqueDynamic(this, &ThisClass::SelectPolice);
     }
-
     if (ThiefButton)
     {
+		// 도둑 역할 선택 버튼의 클릭 이벤트에 SelectThief 함수를 바인딩.
         ThiefButton->OnClicked.AddUniqueDynamic(this, &ThisClass::SelectThief);
     }
 
     LastRoster.Empty();
+
+	// 대기방 UI를 새로고침하여 초기 상태를 설정.
     RefreshLobby();
-    // Handles late PlayerState replication, names, joins and departures; rebuild only on changes.
-    GetWorld()->GetTimerManager().SetTimer(RefreshTimer, this, &ThisClass::RefreshLobby, .25f, true);
+	// 0.2초마다 RefreshLobby 함수를 호출하여 대기방 UI를 새로고침.
+    GetWorld()->GetTimerManager().SetTimer(RefreshTimer, this, &ThisClass::RefreshLobby, .2f, true);
 }
 
 void UCatchLobbyWidget::NativeDestruct()
 {
     if (UWorld* World = GetWorld())
     {
+		// 대기방 UI가 제거될 때, RefreshTimer를 정리하여 메모리 누수를 방지.
         World->GetTimerManager().ClearTimer(RefreshTimer);
     }
 
     if (PoliceButton)
     {
+		// 경찰 역할 선택 버튼의 클릭 이벤트를 제거하여 메모리 누수를 방지.
         PoliceButton->OnClicked.RemoveDynamic(this, &ThisClass::SelectPolice);
     }
-
     if (ThiefButton)
     {
+		// 도둑 역할 선택 버튼의 클릭 이벤트를 제거하여 메모리 누수를 방지.
         ThiefButton->OnClicked.RemoveDynamic(this, &ThisClass::SelectThief);
     }
 
@@ -113,39 +82,43 @@ void UCatchLobbyWidget::NativeDestruct()
 
 void UCatchLobbyWidget::SelectPolice()
 {
+	// 경찰 역할을 선택하는 함수 호출.
     SelectRole(ECIPlayerRole::Police);
 }
-
 void UCatchLobbyWidget::SelectThief()
 {
+	// 도둑 역할을 선택하는 함수 호출.
     SelectRole(ECIPlayerRole::Thief);
 }
 
 void UCatchLobbyWidget::SelectRole(ECIPlayerRole Role)
 {
-    APlayerController* PC = GetOwningPlayer();
-    ACIPlayerState* PS = PC ? PC->GetPlayerState<ACIPlayerState>() : nullptr;
-    if (!PS)
+    APlayerController* PlayerController = GetOwningPlayer();
+    ACIPlayerState* PlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
+
+    if (!PlayerState)
     {
         return;
     }
 
-    // This RPC already exists in the project and validates the role on the server.
-    PS->ServerSelectRole(Role);
+	// 서버에 선택한 역할을 전달하여 플레이어의 역할을 변경.
+    PlayerState->ServerSelectRole(Role);
 }
+
 void UCatchLobbyWidget::RefreshLobby()
 {
+    // 게임 시작 타이머를 업데이트.
     RefreshCountdown();
+
     APlayerController* PlayerController = GetOwningPlayer();
-    ACIPlayerState* Self = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
+    ACIPlayerState* CIPlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
     AGameStateBase* GameState = GetWorld()->GetGameState();
-    const bool bReady = IsValid(Self) && GameState;
+    const bool bReady = IsValid(CIPlayerState) && GameState;
 
     if (PoliceButton)
     {
         PoliceButton->SetIsEnabled(bReady);
     }
-
     if (ThiefButton)
     {
         ThiefButton->SetIsEnabled(bReady);
@@ -153,102 +126,150 @@ void UCatchLobbyWidget::RefreshLobby()
 
     if (StatusText)
     {
+		// 서버 연결 상태를 표시하는 텍스트 블록에 현재 상태를 업데이트.
         StatusText->SetText(FText::FromString(!bReady ? TEXT("플레이어 정보를 불러오는 중...") :
             GetWorld()->GetNetMode() == NM_Standalone ? TEXT("로컬 대기방 미리보기") : TEXT("서버 연결됨")));
     }
 
+	// 플레이어 컨트롤러, CIPlayerState, GameState가 유효하지 않으면 함수를 종료.
     if (!bReady || !PlayerList)
     {
         return;
     }
 
+    // 플레이 가능한 플레이어의 목록을 저장하는 배열.
     TArray<APlayerState*> Players;
     for (APlayerState* PlayerState : GameState->PlayerArray)
     {
+		// 플레이어 상태가 유효하고 비활성 상태가 아닌 경우 Players 배열에 추가.
         if (IsValid(PlayerState) && !PlayerState->IsInactive())
         {
             Players.Add(PlayerState);
         }
     }
 
-    Players.Sort([Self](const APlayerState& A, const APlayerState& B)
+	// 플레이어 목록을 정렬하여 CIPlayerState가 항상 맨 위에 오도록 설정.
+    Players.Sort([CIPlayerState](const APlayerState& A, const APlayerState& B)
     {
         if (&A == &B) return false;
-        if (&A == Self) return true;
-        if (&B == Self) return false;
+        if (&A == CIPlayerState) return true;
+        if (&B == CIPlayerState) return false;
         return A.GetPlayerId() < B.GetPlayerId();
     });
 
+	// 플레이어 목록의 변경을 확인하기 위한 Signature 문자열 생성.
     FString Signature;
+	// 모든 플레이어를 순회하며 Signature 문자열에 플레이어 정보 추가.
     for (APlayerState* PlayerState : Players)
     {
-        ACIPlayerState* CI = Cast<ACIPlayerState>(PlayerState);
-        Signature += FString::Printf(TEXT("%s|%s|%d;"), *PlayerState->GetPathName(), *PlayerState->GetPlayerName(),
-            CI ? static_cast<int32>(CI->PreferredRole) : 0);
+        ACIPlayerState* CIPlayer = Cast<ACIPlayerState>(PlayerState);
+        Signature += FString::Printf(
+            TEXT("%s|%s|%d;"),
+			// PlayerState의 경로
+            *PlayerState->GetPathName(),
+            // 플레이어 이름
+            *PlayerState->GetPlayerName(),
+            // 플레이어 역할
+            CIPlayer ? static_cast<int32>(CIPlayer->PreferredRole) : 0
+        );
     }
 
-    Signature += FString::Printf(TEXT("self=%s"), *Self->GetPathName());
+    // 플레이어 목록이 업데이트 전과 다른지 확인.
     if (LastRoster != Signature)
     {
+        // 플레이어 목록을 업데이트 된 내용으로 변경.
         LastRoster = Signature;
+        // 학습 필요.
         PlayerList->ClearChildren();
 
-        for (APlayerState* PS : Players)
+        // 모든 PlayerState를 순회.
+        for (APlayerState* PlayerState : Players)
         {
-            auto* Row = CreateWidget<UCatchLobbyPlayerRowWidget>(PlayerController);
-            Row->SetPlayerInfo(PS, PS == Self);
-            PlayerList->AddChildToVerticalBox(Row)->SetPadding(FMargin(0,0,0,14));
+			// 차후 설명 업데이트 필요.
+            auto* RowWidget = CreateWidget<UCatchLobbyPlayerRowWidget>(PlayerController);
+            RowWidget->SetPlayerInfo(PlayerState, PlayerState == CIPlayerState);
+            PlayerList->AddChildToVerticalBox(RowWidget)->SetPadding(FMargin(0,0,0,14));
         }
 
-        UE_LOG(LogTemp, Display, TEXT("[Lobby] Players=%d Self=%s Role=%d"), Players.Num(),
-            *Self->GetPlayerName(), static_cast<int32>(Self->PreferredRole));
+        UE_LOG(LogTemp, Display, TEXT("[Lobby] Players=%d CIPlayerState=%s Role=%d"), Players.Num(),
+            *CIPlayerState->GetPlayerName(), static_cast<int32>(CIPlayerState->PreferredRole));
     }
 
     if (PlayerCount)
     {
+		// Lobby UI의 PlayerCount 텍스트 블록에 현재 접속한 플레이어 수를 표시.
         PlayerCount->SetText(FText::FromString(FString::Printf(TEXT("%d명 접속"), Players.Num())));
     }
 
-    const bool bPolice = Self->PreferredRole == ECIPlayerRole::Police;
-    const bool bThief = Self->PreferredRole == ECIPlayerRole::Thief;
+    // 플레이어 역할이 경찰일 경우 true 저장.
+    const bool bPolice = CIPlayerState->PreferredRole == ECIPlayerRole::Police;
+	// 플레이어 역할이 도둑일 경우 true 저장.
+    const bool bThief = CIPlayerState->PreferredRole == ECIPlayerRole::Thief;
 
-    if (PoliceLabel)
+    if (PoliceButtonLabel)
     {
-        PoliceLabel->SetText(FText::FromString(bPolice ? TEXT("선택됨") : TEXT("경찰 선택")));
+		// bPolice를 확인해서 경찰 역할 선택 버튼 라벨을 업데이트.
+        PoliceButtonLabel->SetText(FText::FromString(bPolice ? TEXT("선택됨") : TEXT("경찰 선택")));
     }
 
-    if (ThiefLabel)
+    if (ThiefButtonLabel)
     {
-        ThiefLabel->SetText(FText::FromString(bThief ? TEXT("선택됨") : TEXT("도둑 선택")));
+		// bThief를 확인해서 도둑 역할 선택 버튼 라벨을 업데이트.
+        ThiefButtonLabel->SetText(FText::FromString(bThief ? TEXT("선택됨") : TEXT("도둑 선택")));
     }
 
     if (PoliceCard)
     {
-        CatchLobbyWidgetPrivate::StyleRoleCard(PoliceCard, FLinearColor(.015f, .04f, .07f, .98f),
-            bPolice ? CatchLobbyWidgetPrivate::Cyan : FLinearColor(.10f, .22f, .30f, 1));
+        CatchLobbyWidgetPrivate::StyleRoleCard(
+            // 변경할 카드
+            PoliceCard,
+			// 카드 배경색
+            FLinearColor(.015f, .04f, .07f, .98f),
+			// 카드 외곽선 색상
+            bPolice
+			? CatchLobbyWidgetPrivate::Cyan     // 선택된 경우의 색상
+			: FLinearColor(.10f, .22f, .30f, 1) // 선택되지 않은 경우의 색상
+        );
     }
 
     if (ThiefCard)
     {
-        CatchLobbyWidgetPrivate::StyleRoleCard(ThiefCard, FLinearColor(.055f, .035f, .018f, .98f),
-            bThief ? CatchLobbyWidgetPrivate::Gold : FLinearColor(.27f, .19f, .09f, 1));
+        CatchLobbyWidgetPrivate::StyleRoleCard(
+			// 변경할 카드
+            ThiefCard,
+			// 카드 배경색
+            FLinearColor(.055f, .035f, .018f, .98f),
+			// 카드 외곽선 색상
+            bThief
+			? CatchLobbyWidgetPrivate::Gold     // 선택된 경우의 색상
+			: FLinearColor(.27f, .19f, .09f, 1) // 선택되지 않은 경우의 색상
+        );
     }
 
 }
 
 void UCatchLobbyWidget::RefreshCountdown()
 {
-    if (!CountdownText) return;
+	// 게임 시작 타이머 텍스트 블록이 존재하지 않으면 함수를 종료.
+    if (!CountdownText)
+    {
+        return;
+    }
 
     const ACIGameStateBase* LobbyState = GetWorld()->GetGameState<ACIGameStateBase>();
     const double Remaining = LobbyState ? LobbyState->GetRemainingTime() : 0.0;
+
+	// LobbyState가 유효하지 않거나, 현재 게임 단계가 Countdown이 아니거나, 남은 시간이 0 이하인지 확인.
     if (!LobbyState || LobbyState->Phase != ECIMatchPhase::Countdown || Remaining <= 0.0)
     {
+		// 게임 시작 타이머 텍스트 블록을 숨김.
         CountdownText->SetVisibility(ESlateVisibility::Collapsed);
         return;
     }
 
+	// 남은 시간을 초 단위로 변환하고, 최소 1초에서 최대 10초 사이로 제한.
     const int32 Seconds = FMath::Clamp(FMath::CeilToInt(Remaining), 1, 10);
+	// 게임 시작 타이머 텍스트 블록에 남은 시간을 표시.
     CountdownText->SetText(FText::AsNumber(Seconds));
     // This overlay must not intercept the existing lobby buttons.
     CountdownText->SetVisibility(ESlateVisibility::HitTestInvisible);

@@ -8,7 +8,6 @@
 
 class UCatchLobbyWidget;
 
-// 역할 선택에는 기존의 CIPlayerState RPC를 사용.
 UCLASS()
 class CATCH_IT_API ACILobbyPlayerController : public APlayerController
 {

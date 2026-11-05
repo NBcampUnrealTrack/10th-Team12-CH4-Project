@@ -1,4 +1,4 @@
-// CILobbyGameMode.cpp
+﻿// CILobbyGameMode.cpp
 
 
 #include "GameMode/CILobbyGameMode.h"
@@ -27,7 +27,7 @@ void ACILobbyGameMode::PreLogin(const FString& Options, const FString& Address,
 {
     Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
 
-    // 기존 접속 오류는 유지하고, 관전자도 로비 인원에 포함한다.
+    // 접속 오류가 없을 경우, 모든 인원수가 정원을 초과했는지 검사.
     if (ErrorMessage.IsEmpty() && GetNumPlayers() + GetNumSpectators() >= MaxLobbyPlayers)
     {
         ErrorMessage = TEXT("LobbyFull");
@@ -44,6 +44,8 @@ APlayerController* ACILobbyGameMode::Login(UPlayer* NewPlayer, ENetRole InRemote
     {
         ErrorMessage = TEXT("LobbyFull");
         UE_LOG(LogTemp, Display, TEXT("[Lobby] Login rejected: lobby is full (%d players)."), MaxLobbyPlayers);
+
+		// 정원을 초과 했으므로 nullptr을 반환하여 접속을 거부.
         return nullptr;
     }
 
@@ -100,6 +102,7 @@ bool ACILobbyGameMode::HaveAllPlayersSelectedRole(const APlayerState* ExcludedPl
     int32 PlayerCount = 0;
     for (APlayerState* PlayerState : GameState->PlayerArray)
     {
+		// 로비에서 나가는 플레이어를 제외하고, 유효하지 않거나 비활성화된 플레이어는 건너뛴다.
         if (!IsValid(PlayerState) || PlayerState == ExcludedPlayer || PlayerState->IsInactive())
         {
             continue;
@@ -107,6 +110,8 @@ bool ACILobbyGameMode::HaveAllPlayersSelectedRole(const APlayerState* ExcludedPl
 
         ++PlayerCount;
         const ACIPlayerState* LobbyPlayer = Cast<ACIPlayerState>(PlayerState);
+
+		// 로비 플레이어가 유효하지 않거나, 역할을 선택하지 않은 경우, false를 반환.
         if (!LobbyPlayer ||
             (LobbyPlayer->PreferredRole != ECIPlayerRole::Police &&
              LobbyPlayer->PreferredRole != ECIPlayerRole::Thief))
@@ -127,12 +132,16 @@ void ACILobbyGameMode::UpdateTravelCountdown(const APlayerState* ExcludedPlayer)
         return;
     }
 
+	// 게임 시작 타이머를 위한 WorldTimerManager 저장.
     FTimerManager& Timers = GetWorldTimerManager();
+    // 준비가 끝나지 않은 경우.
     if (!HaveAllPlayersSelectedRole(ExcludedPlayer))
     {
+        // 게임 시작 타이머를 초기화.
         Timers.ClearTimer(TravelTimer);
         if (ACIGameStateBase* LobbyState = GetGameState<ACIGameStateBase>())
         {
+			// 현재 게임 진행 상태를 Countdown에서 WaitingForPlayers로 변경하고, 남은 시간을 0으로 설정.
             if (LobbyState->Phase == ECIMatchPhase::Countdown)
             {
                 LobbyState->SetPhase(ECIMatchPhase::WaitingForPlayers, 0.0);
@@ -142,15 +151,18 @@ void ACILobbyGameMode::UpdateTravelCountdown(const APlayerState* ExcludedPlayer)
         return;
     }
 
-    // Re-selecting a role must not restart an already running countdown.
+	// 게임 시작 타이머가 활성화되어 있지 않은 경우, 타이머 활성화.
     if (!Timers.IsTimerActive(TravelTimer))
     {
-        // Replicate the same server deadline used by the travel timer.
+		// 게임 진행 상태를 Countdown으로 변경하고, 남은 시간을 10초로 설정.
         if (ACIGameStateBase* LobbyState = GetGameState<ACIGameStateBase>())
         {
             LobbyState->SetPhase(ECIMatchPhase::Countdown, 10.0);
             LobbyState->ForceNetUpdate();
         }
+
+		// 게임 시작 타이머를 10초로 설정.
+		// 10초 후에 TravelToMuseum 함수를 호출하도록 타이머 설정.
         Timers.SetTimer(TravelTimer, this, &ThisClass::TravelToMuseum, 10.f, false);
         UE_LOG(LogTemp, Display, TEXT("[Lobby] All players selected a role. Server travel in 10 seconds."));
     }
@@ -158,15 +170,21 @@ void ACILobbyGameMode::UpdateTravelCountdown(const APlayerState* ExcludedPlayer)
 
 void ACILobbyGameMode::TravelToMuseum()
 {
-    if (bTravelRequested || !HaveAllPlayersSelectedRole()) return;
+	// 서버 이동이 이미 요청되었거나, 준비가 끝나지 않은 경우, 더 이상 진행하지 않는다.
+    if (bTravelRequested || !HaveAllPlayersSelectedRole())
+    {
+        return;
+    }
 
     bTravelRequested = true;
     UE_LOG(LogTemp, Display, TEXT("[Lobby] Traveling to /Game/Maps/L_CatchIt_HideAndChase_P01"));
     if (!GetWorld()->ServerTravel(TEXT("/Game/Maps/L_CatchIt_HideAndChase_P01")))
     {
+        // 게임 시작 요청을 false로 변경.
         bTravelRequested = false;
         if (ACIGameStateBase* LobbyState = GetGameState<ACIGameStateBase>())
         {
+			// 게임 진행 상태를 Countdown에서 WaitingForPlayers로 변경하고, 남은 시간을 0으로 설정.
             LobbyState->SetPhase(ECIMatchPhase::WaitingForPlayers, 0.0);
             LobbyState->ForceNetUpdate();
         }
@@ -176,6 +194,7 @@ void ACILobbyGameMode::TravelToMuseum()
 
 void ACILobbyGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	// 게임이 종료될 때, 게임 시작 타이머를 초기화.
     GetWorldTimerManager().ClearTimer(TravelTimer);
     Super::EndPlay(EndPlayReason);
 }
