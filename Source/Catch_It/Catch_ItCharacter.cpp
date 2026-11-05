@@ -121,17 +121,17 @@ void ACatch_ItCharacter::Tick(float DeltaSeconds)
 }
 
 
-void ACatch_ItCharacter::SetupPlayerInputComponent(
-	UInputComponent* PlayerInputComponent
-)
+void ACatch_ItCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
 	UEnhancedInputComponent* EnhancedInputComponent =
 		Cast<UEnhancedInputComponent>(PlayerInputComponent);
 
-	if (EnhancedInputComponent)
+	if (!EnhancedInputComponent)
 	{
+		return;
+	}
 		 // IA_Move가 입력되는 동안 Move() 함수를 실행하고요
 		 // W / A / S / D를 누르고 있는 동안
 		 // ETriggerEvent::Triggered가 지속적으로 발생하는지 확인해야함
@@ -144,7 +144,36 @@ void ACatch_ItCharacter::SetupPlayerInputComponent(
 				&ACatch_ItCharacter::Move
 			);
 		}
-	}
+		// Space Bar를 누르면 창문 넘기 입력 처리
+		if (VaultAction)
+		{
+			EnhancedInputComponent->BindAction(
+				VaultAction,
+				ETriggerEvent::Started,
+				this,
+				&ACatch_ItCharacter::OnVault
+			);
+		}
+		// Left Ctrl을 누르면 아이템 사용 입력 처리
+		if (UseItemAction)
+		{
+			EnhancedInputComponent->BindAction(
+				UseItemAction,
+				ETriggerEvent::Started,
+				this,
+				&ACatch_ItCharacter::OnUseItem
+			);
+		}
+		// F키를 누르면 상호작용 입력 처리
+		if (InteractAction)
+		{
+			EnhancedInputComponent->BindAction(
+				InteractAction,
+				ETriggerEvent::Started,
+				this,
+				&ACatch_ItCharacter::OnInteract
+			);
+		}
 }
 
 void ACatch_ItCharacter::Move(const FInputActionValue& Value)
@@ -190,6 +219,59 @@ void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 			MovementVector.X
 		);
 	}
+}
+
+void ACatch_ItCharacter::OnAttack()
+{
+	// 경찰이 아닌 플레이어는 공격할 수 없다.
+	if (CurrentPlayerRole != ECIPlayerRole::Police)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[INPUT] Attack Blocked - Not Police")
+		);
+
+		return;
+	}
+}
+
+void ACatch_ItCharacter::OnVault()
+{
+	// 도둑이 아닌 플레이어는 창문을 넘을 수 없다.
+	if (CurrentPlayerRole != ECIPlayerRole::Thief)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[INPUT] Vault Blocked - Not Thief")
+		);
+
+		return;
+	}
+}
+
+void ACatch_ItCharacter::OnUseItem()
+{
+	// 경찰과 도둑 모두 사용할 수 있는 공통 입력
+	// 실제 아이템 사용 및 인벤토리 확인은 추후 연결한다.
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[INPUT] Use Item - Left Ctrl")
+	);
+}
+
+
+void ACatch_ItCharacter::OnInteract()
+{
+	// 경찰과 도둑 모두 사용할 수 있는 공통 입력
+	// 실제 수색, 획득, 교체 등은 추후 연결한다.
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[INPUT] Interact - F")
+	);
 }
 
 void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
