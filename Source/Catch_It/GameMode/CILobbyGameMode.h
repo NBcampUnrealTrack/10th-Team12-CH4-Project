@@ -43,7 +43,7 @@ private:
     bool HaveAllPlayersSelectedRole(const APlayerState* ExcludedPlayer = nullptr) const;
 	// 로비의 모든 플레이어가 역할을 선택한 후 10초가 지나면 서버 이동이 시작되도록 타이머를 설정하는 함수.
     void UpdateTravelCountdown(const APlayerState* ExcludedPlayer = nullptr);
-    //
+	// 게임 레벨이 제대로 할당 되어 있을 경우, 레벨 이동을 수행하는 함수.
     void TravelToMuseum();
 
 	// 최대 로비 플레이어 수
