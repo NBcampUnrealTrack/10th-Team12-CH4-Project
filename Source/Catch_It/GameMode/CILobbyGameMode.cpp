@@ -177,9 +177,8 @@ void ACILobbyGameMode::TravelToMuseum()
     }
 
     bTravelRequested = true;
-    UE_LOG(LogTemp, Display, TEXT("[Lobby] Traveling to /Game/Maps/L_Museum_FinalBase_P01"));
-    // 이동하려는 경로가 유효하지 않거나, 서버 이동이 실패한 경우.
-    if (!GetWorld()->ServerTravel(TEXT("/Game/Maps/L_Museum_FinalBase_P01")))
+    UE_LOG(LogTemp, Display, TEXT("[Lobby] Traveling to /Game/Maps/L_CatchIt_HideAndChase_P01"));
+    if (!GetWorld()->ServerTravel(TEXT("/Game/Maps/L_CatchIt_HideAndChase_P01")))
     {
         // 게임 시작 요청을 false로 변경.
         bTravelRequested = false;

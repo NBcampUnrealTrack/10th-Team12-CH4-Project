@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
@@ -12,8 +12,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
 );
 
 /**
- * WBP_MainMenu의 부모 클래스.
- * 버튼 이벤트, 페이지 전환, 방 이름 검사, 사운드 설정을 담당한다.
+ * WBP_MainMenu의 부모 클래스
+ * 버튼 이벤트, 페이지 전환, 방 이름 검사, 사운드 설정을 담당
  */
 UCLASS(Blueprintable)
 class CATCH_IT_API UCatchMainMenuWidget : public UUserWidget
@@ -25,19 +25,19 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "Catch It|Network")
     FServerConnectionRequested OnServerConnectionRequested;
 
-    // 지정한 번호의 메뉴 페이지를 표시한다.
+    // 지정한 번호의 메뉴 페이지를 표시함
     UFUNCTION(BlueprintCallable, Category = "Catch It|Menu")
     void ShowMenuPage(int32 Page);
 
-    // 게임시작 화면에 안내 메시지를 표시한다.
+    // 게임시작 화면에 안내 메시지를 표시함
     UFUNCTION(BlueprintCallable, Category = "Catch It|Menu")
     void SetSessionStatus(const FText& Message);
 
-    // 저장된 음량 설정을 현재 월드의 오디오 디바이스에 적용한다.
+    // 저장된 음량 설정을 현재 월드의 오디오 디바이스에 적용함
     UFUNCTION(BlueprintCallable, Category = "Catch It|Audio")
     static void ApplySavedAudioSettings(UObject* WorldContextObject);
 
-    // 현재 표시 중인 페이지 번호를 반환한다.
+    // 현재 표시 중인 페이지 번호를 반환함
     UFUNCTION(BlueprintPure, Category = "Catch It|Menu")
     int32 GetMenuPage() const
     {
@@ -45,10 +45,10 @@ public:
     }
 
 protected:
-    // 위젯 생성 시 버튼 연결과 설정 초기화를 수행한다.
+    // 위젯 생성 시 버튼 연결과 설정 초기화를 함
     virtual void NativeConstruct() override;
 
-    // 위젯에 전달된 키보드 입력을 처리한다.
+    // 위젯에 전달된 키보드 입력을 처리함
     virtual FReply NativeOnKeyDown(
         const FGeometry& Geometry,
         const FKeyEvent& Event
