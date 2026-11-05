@@ -35,17 +35,21 @@ protected:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
-	// 플레이어의 역할이 변경되었을 때 호출되는 함수.
+	// 플레이어의 준비 상태가 변경되었을 때 호출되는 함수.
     UFUNCTION()
-    void HandlePreferredRoleChanged(ECIPlayerRole NewRole);
+    void HandleLobbyReadyChanged(bool bNewReady);
 
-	// 로비의 모든 플레이어가 역할을 선택했는지 확인하는 함수.
-    bool HaveAllPlayersSelectedRole(const APlayerState* ExcludedPlayer = nullptr) const;
-	// 로비의 모든 플레이어가 역할을 선택한 후 10초가 지나면 서버 이동이 시작되도록 타이머를 설정하는 함수.
+	// 로비의 모든 플레이어가 준비를 완료했는지 확인하는 함수.
+    bool HaveAllPlayersReady(const APlayerState* ExcludedPlayer = nullptr) const;
+	// 로비의 모든 플레이어가 준비를 완료한 후 10초가 지나면 서버 이동이 시작되도록 타이머를 설정하는 함수.
     void UpdateTravelCountdown(const APlayerState* ExcludedPlayer = nullptr);
-    //
+	// 게임 레벨이 제대로 할당 되어 있을 경우, 레벨 이동을 수행하는 함수.
     void TravelToMuseum();
 
+    // 미선택자에게 역할 배정하는 함수.
+    void AssignUnselectedRoles(const APlayerState* ExcludedPlayer = nullptr);
+
+private:
 	// 최대 로비 플레이어 수
     // 설정 가능 최대 정원: 0 ~ 255
     static constexpr uint8 MaxLobbyPlayers = 4;

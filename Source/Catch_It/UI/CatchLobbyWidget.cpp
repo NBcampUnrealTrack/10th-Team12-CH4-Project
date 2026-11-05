@@ -49,6 +49,11 @@ void UCatchLobbyWidget::NativeConstruct()
 		// 도둑 역할 선택 버튼의 클릭 이벤트에 SelectThief 함수를 바인딩.
         ThiefButton->OnClicked.AddUniqueDynamic(this, &ThisClass::SelectThief);
     }
+    if (ReadyButton)
+    {
+        // Ready 버튼의 클릭 이벤트에 OnClickReady 함수를 바인딩.
+        ReadyButton->OnClicked.AddUniqueDynamic(this, &ThisClass::OnClickReady);
+    }
 
     LastRoster.Empty();
 
@@ -76,6 +81,11 @@ void UCatchLobbyWidget::NativeDestruct()
 		// 도둑 역할 선택 버튼의 클릭 이벤트를 제거하여 메모리 누수를 방지.
         ThiefButton->OnClicked.RemoveDynamic(this, &ThisClass::SelectThief);
     }
+    if (ReadyButton)
+    {
+        // Ready 버튼의 클릭 이벤트를 제거하여 메모리 누수를 방지.
+        ReadyButton->OnClicked.RemoveDynamic(this, &ThisClass::OnClickReady);
+    }
 
     Super::NativeDestruct();
 }
@@ -89,6 +99,15 @@ void UCatchLobbyWidget::SelectThief()
 {
 	// 도둑 역할을 선택하는 함수 호출.
     SelectRole(ECIPlayerRole::Thief);
+}
+void UCatchLobbyWidget::OnClickReady()
+{
+    APlayerController* Controller = GetOwningPlayer();
+    if (ACIPlayerState* PlayerState = Controller ? Controller->GetPlayerState<ACIPlayerState>() : nullptr)
+    {
+        // 플레이어의 준비 상태를 서버에 업데이트.
+        PlayerState->ServerSetLobbyReady(true);
+    }
 }
 
 void UCatchLobbyWidget::SelectRole(ECIPlayerRole Role)
@@ -113,26 +132,38 @@ void UCatchLobbyWidget::RefreshLobby()
     APlayerController* PlayerController = GetOwningPlayer();
     ACIPlayerState* CIPlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
     AGameStateBase* GameState = GetWorld()->GetGameState();
-    const bool bReady = IsValid(CIPlayerState) && GameState;
+    const bool bPlayerInfoReady = IsValid(CIPlayerState) && GameState;
 
     if (PoliceButton)
     {
-        PoliceButton->SetIsEnabled(bReady);
+        PoliceButton->SetIsEnabled(bPlayerInfoReady);
     }
     if (ThiefButton)
     {
-        ThiefButton->SetIsEnabled(bReady);
+        ThiefButton->SetIsEnabled(bPlayerInfoReady);
+    }
+    if (ReadyButton)
+    {
+        // 서버가 준비 완료를 확인하면 중복 클릭을 막는다.
+        ReadyButton->SetIsEnabled(bPlayerInfoReady && !CIPlayerState->bLobbyReady);
+    }
+
+    if (ReadyButtonLabel)
+    {
+		// 플레이어가 준비 버튼을 눌렀을 경우, Ready 버튼의 문자를 "준비 완료"로 변경.
+        ReadyButtonLabel->SetText(FText::FromString(
+            bPlayerInfoReady && CIPlayerState->bLobbyReady ? TEXT("준비 완료") : TEXT("Ready")));
     }
 
     if (StatusText)
     {
 		// 서버 연결 상태를 표시하는 텍스트 블록에 현재 상태를 업데이트.
-        StatusText->SetText(FText::FromString(!bReady ? TEXT("플레이어 정보를 불러오는 중...") :
+        StatusText->SetText(FText::FromString(!bPlayerInfoReady ? TEXT("플레이어 정보를 불러오는 중...") :
             GetWorld()->GetNetMode() == NM_Standalone ? TEXT("로컬 대기방 미리보기") : TEXT("서버 연결됨")));
     }
 
 	// 플레이어 컨트롤러, CIPlayerState, GameState가 유효하지 않으면 함수를 종료.
-    if (!bReady || !PlayerList)
+    if (!bPlayerInfoReady || !PlayerList)
     {
         return;
     }
@@ -185,9 +216,11 @@ void UCatchLobbyWidget::RefreshLobby()
         // 모든 PlayerState를 순회.
         for (APlayerState* PlayerState : Players)
         {
-			// 차후 설명 업데이트 필요.
+            // Lobby UI 플레이어 목록에 보여질 플레이어 정보 UI를 생성.
             auto* RowWidget = CreateWidget<UCatchLobbyPlayerRowWidget>(PlayerController);
+            // 플레이어 정보 UI에 플레이어 정보 업데이트.
             RowWidget->SetPlayerInfo(PlayerState, PlayerState == CIPlayerState);
+            // 플레이어 목록의 하위 위젯으로 이동.
             PlayerList->AddChildToVerticalBox(RowWidget)->SetPadding(FMargin(0,0,0,14));
         }
 
@@ -271,6 +304,5 @@ void UCatchLobbyWidget::RefreshCountdown()
     const int32 Seconds = FMath::Clamp(FMath::CeilToInt(Remaining), 1, 10);
 	// 게임 시작 타이머 텍스트 블록에 남은 시간을 표시.
     CountdownText->SetText(FText::AsNumber(Seconds));
-    // This overlay must not intercept the existing lobby buttons.
     CountdownText->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
