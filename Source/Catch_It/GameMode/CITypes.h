@@ -1,4 +1,4 @@
-﻿//게임에서 쓸 단계, 역할 이넘
+//게임에서 쓸 단계, 역할 이넘
 #pragma once 
 
 #include "CoreMinimal.h"
@@ -33,5 +33,6 @@ enum class ECIMatchEndReason : uint8
 	Arrested,
 	Escaped,
 	TimeOver,
-	Disconnected
+	Disconnected,
+	Forfeited
 };

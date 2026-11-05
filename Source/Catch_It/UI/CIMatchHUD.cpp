@@ -1,6 +1,9 @@
 #include "UI/CIMatchHUD.h"
 
 #include "Blueprint/UserWidget.h"
+#include "Components/InputComponent.h"
+#include "InputCoreTypes.h"
+#include "UI/CIMatchMenuWidget.h"
 #include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
 #include "Engine/World.h"
@@ -32,6 +35,15 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
     }
 
     // 로컬 플레이어 확인 후 위젯 생성은 한 번만 시도함
+    if (!MenuInput)
+    {
+        // 기존 캐릭터 입력과 별개로 내 HUD에서 ESC만 받음
+        MenuInput = NewObject<UInputComponent>(this);
+        MenuInput->RegisterComponent();
+        MenuInput->BindKey(EKeys::Escape, IE_Pressed, this, &ThisClass::OpenMatchMenu);
+        Controller->PushInputComponent(MenuInput);
+    }
+
     if (!bTriedCreateWidget)
     {
         bTriedCreateWidget = true;
@@ -68,6 +80,29 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
 
     // 서버 종료 시각 기준으로 GameState에서 남은 시간 읽음
     const ACIGameStateBase* GameState = GetWorld()->GetGameState<ACIGameStateBase>();
+    // 승자와 내 역할이 모두 넘어온 뒤 결과창을 한 번만 띄움
+    if (!bResultShown && GameState && GameState->Phase == ECIMatchPhase::MatchEnd &&
+        PlayerState && PlayerState->PlayerRole != ECIPlayerRole::None &&
+        GameState->WinnerRole != ECIPlayerRole::None && GameState->EndReason != ECIMatchEndReason::None &&
+        ShowMatchOverlay())
+    {
+        const bool bWon = PlayerState->PlayerRole == GameState->WinnerRole;
+        FText Reason;
+        switch (GameState->EndReason)
+        {
+        case ECIMatchEndReason::Arrested: Reason = NSLOCTEXT("CIMatch", "Arrested", "도둑이 체포됐습니다."); break;
+        case ECIMatchEndReason::Escaped: Reason = NSLOCTEXT("CIMatch", "Escaped", "도둑이 탈출했습니다."); break;
+        case ECIMatchEndReason::TimeOver: Reason = NSLOCTEXT("CIMatch", "TimeOver", "제한 시간이 끝났습니다."); break;
+        case ECIMatchEndReason::Disconnected: Reason = NSLOCTEXT("CIMatch", "Disconnected", "플레이어가 연결을 종료했습니다."); break;
+        case ECIMatchEndReason::Forfeited: Reason = bWon
+            ? NSLOCTEXT("CIMatch", "OpponentForfeit", "상대 플레이어가 포기했습니다.")
+            : NSLOCTEXT("CIMatch", "SelfForfeit", "게임을 포기했습니다."); break;
+        default: break;
+        }
+        bResultShown = true;
+        MatchMenu->ShowResult(bWon, Reason);
+    }
+
     const bool bTimedPhase = GameState &&
         (GameState->Phase == ECIMatchPhase::Countdown ||
          GameState->Phase == ECIMatchPhase::Hiding ||
@@ -83,12 +118,70 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
     }
 }
 
+void ACIMatchHUD::OpenMatchMenu()
+{
+    if (!bResultShown && !MatchMenu && ShowMatchOverlay())
+    {
+        MatchMenu->ShowMenu();
+    }
+}
+
+bool ACIMatchHUD::ShowMatchOverlay()
+{
+    if (MatchMenu)
+    {
+        return true;
+    }
+
+    APlayerController* Controller = GetOwningPlayerController();
+    MatchMenu = CreateWidget<UCIMatchMenuWidget>(Controller, UCIMatchMenuWidget::StaticClass());
+    if (!MatchMenu || !MatchMenu->AddToPlayerScreen(50))
+    {
+        MatchMenu = nullptr;
+        return false;
+    }
+
+    // 일시정지 없이 내 입력만 메뉴로 넘김
+    bPreviousCursor = Controller->bShowMouseCursor;
+    Controller->bShowMouseCursor = true;
+    Controller->SetIgnoreMoveInput(true);
+    Controller->SetIgnoreLookInput(true);
+    FInputModeUIOnly InputMode;
+    InputMode.SetWidgetToFocus(MatchMenu->TakeWidget());
+    Controller->SetInputMode(InputMode);
+    return true;
+}
+
+void ACIMatchHUD::CloseMatchMenu()
+{
+    if (!MatchMenu || bResultShown)
+    {
+        return;
+    }
+
+    MatchMenu->RemoveFromParent();
+    MatchMenu = nullptr;
+    if (APlayerController* Controller = GetOwningPlayerController())
+    {
+        Controller->SetIgnoreMoveInput(false);
+        Controller->SetIgnoreLookInput(false);
+        Controller->bShowMouseCursor = bPreviousCursor;
+        Controller->SetInputMode(FInputModeGameOnly());
+    }
+}
+
 void ACIMatchHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     // HUD 사라질 때 화면에 붙인 위젯도 제거함
     if (HUDWidget)
     {
         HUDWidget->RemoveFromParent();
+    }
+    bResultShown = false;
+    CloseMatchMenu();
+    if (APlayerController* Controller = GetOwningPlayerController(); Controller && MenuInput)
+    {
+        Controller->PopInputComponent(MenuInput);
     }
     Super::EndPlay(EndPlayReason);
 }

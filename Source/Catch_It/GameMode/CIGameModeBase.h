@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
@@ -26,6 +26,9 @@ public:
 
 	UFUNCTION(BlueprintCallable)
 	void ReportEscape(); // 도둑이 탈출했을 때 호출
+
+	// 진행 중인 경기에서만 포기 처리
+	void ReportForfeit(APlayerController* Player);
 
 protected:
 	ACIGameStateBase* GetCIGameState() const;

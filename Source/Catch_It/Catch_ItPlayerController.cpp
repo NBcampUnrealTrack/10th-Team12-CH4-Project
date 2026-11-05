@@ -1,6 +1,8 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
+// Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Catch_ItPlayerController.h"
+#include "Engine/World.h"
+#include "GameMode/CIGameModeBase.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 
@@ -70,5 +72,12 @@ void ACatch_ItPlayerController::SetupInputComponent()
 			DefaultMappingContext,
 			0
 		);
+	}
+}
+void ACatch_ItPlayerController::ServerForfeitMatch_Implementation()
+{
+	if (ACIGameModeBase* Mode = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+	{
+		Mode->ReportForfeit(this);
 	}
 }

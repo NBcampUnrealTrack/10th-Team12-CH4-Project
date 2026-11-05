@@ -1,4 +1,4 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
+// Copyright Epic Games, Inc. All Rights Reserved.
 
 #pragma once
 
@@ -24,6 +24,10 @@ protected:
 public:
 
 	ACatch_ItPlayerController();
+
+	// 포기한 플레이어는 RPC를 보낸 컨트롤러로 서버에서 확인함
+	UFUNCTION(Server, Reliable)
+	void ServerForfeitMatch();
 
 
 protected:

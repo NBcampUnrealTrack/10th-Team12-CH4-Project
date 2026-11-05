@@ -1,4 +1,4 @@
-﻿#include "GameMode/CIGameModeBase.h"
+#include "GameMode/CIGameModeBase.h"
 #include "State/CIGameStateBase.h"
 #include "State/CIPlayerState.h"
 #include "UI/CIMatchHUD.h"
@@ -85,6 +85,24 @@ void ACIGameModeBase::ReportEscape()
 	EndMatch(ECIPlayerRole::Thief, ECIMatchEndReason::Escaped); // 도둑 승
 }
 
+void ACIGameModeBase::ReportForfeit(APlayerController* Player)
+{
+	const ACIGameStateBase* State = GetCIGameState();
+	const ACIPlayerState* PlayerState = Player ? Player->GetPlayerState<ACIPlayerState>() : nullptr;
+	if (!State || !PlayerState || (State->Phase != ECIMatchPhase::Hiding && State->Phase != ECIMatchPhase::Chasing))
+	{
+		return;
+	}
+
+	// 요청한 쪽의 반대 역할을 승자로 기록함
+	const ECIPlayerRole ForfeitingRole = PlayerState->PlayerRole;
+	if (ForfeitingRole == ECIPlayerRole::Police || ForfeitingRole == ECIPlayerRole::Thief)
+	{
+		EndMatch(ForfeitingRole == ECIPlayerRole::Police ? ECIPlayerRole::Thief : ECIPlayerRole::Police,
+			ECIMatchEndReason::Forfeited);
+	}
+}
+
 void ACIGameModeBase::OnChaseTimeOver()
 {
 	EndMatch(ECIPlayerRole::Police, ECIMatchEndReason::TimeOver); // 시간 종료. 경찰 승
@@ -139,10 +157,11 @@ void ACIGameModeBase::PostLogin(APlayerController* NewPlayer)
 	Super::PostLogin(NewPlayer);
 
 #if WITH_EDITOR
-	// This test uses the real replicated state without changing packaged match rules.
+	// PIE에서 직접 켠 경우에만 HUD 테스트용 역할을 배정함
 	if (GetWorld()->WorldType != EWorldType::PIE ||
 		CVarCIHUDPreview.GetValueOnGameThread() == 0 ||
-		!GetWorld()->GetMapName().EndsWith(TEXT("L_Museum_FinalBase_P01")))
+		(!GetWorld()->GetMapName().EndsWith(TEXT("L_Museum_FinalBase_P01")) &&
+		 !GetWorld()->GetMapName().EndsWith(TEXT("L_CatchIt_HideAndChase_P01"))))
 	{
 		return;
 	}
