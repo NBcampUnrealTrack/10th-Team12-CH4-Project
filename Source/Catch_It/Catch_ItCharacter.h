@@ -61,6 +61,23 @@ protected:
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
 	UInputAction* MoveAction;
+
+	// 경찰 전용 공격 입력
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	UInputAction* AttackAction;
+
+	// 도둑 전용 창문 넘기 입력
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	UInputAction* VaultAction;
+
+	// 경찰 / 도둑 공통 아이템 사용
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	UInputAction* UseItemAction;
+
+	// [신규] 경찰 / 도둑 공통 상호작용
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
+	UInputAction* InteractAction;
+
 	// 서버가 가지고 있는 캐릭터의 현재 바라보는 방향.
 	UPROPERTY(ReplicatedUsing = OnRep_FacingYaw)
 	float ReplicatedFacingYaw = 0.0f;
@@ -84,7 +101,9 @@ protected:
 public:
 
 	ACatch_ItCharacter();
+
 	virtual void BeginPlay() override;
+
 	virtual void Tick(float DeltaSeconds) override;
 
 	virtual void PossessedBy(AController* NewController) override;
@@ -117,6 +136,11 @@ protected:
 	// 다른 플레이어 캐릭터의 방향을 내 화면에 적용하는 데 사용한다.
 	UFUNCTION()
 	void OnRep_FacingYaw();
+
+	void OnAttack();
+	void OnVault();
+	void OnUseItem();
+	void OnInteract();
 
 public:
 	FORCEINLINE UCameraComponent* GetTopDownCameraComponent() const
