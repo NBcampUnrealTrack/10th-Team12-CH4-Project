@@ -1,3 +1,5 @@
+﻿#pragma once
+
 #include "UI/CIMatchMenuWidget.h"
 
 #include "Blueprint/WidgetTree.h"
