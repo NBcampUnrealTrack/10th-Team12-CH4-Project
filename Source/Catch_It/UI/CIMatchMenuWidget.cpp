@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "UI/CIMatchMenuWidget.h"
 
@@ -23,7 +23,7 @@
 
 namespace
 {
-    constexpr const TCHAR* AudioSection = TEXT("CatchIt.MenuAudio");
+    constexpr const TCHAR* MatchMenuAudioSection = TEXT("CatchIt.MenuAudio");
 }
 
 TSharedRef<SWidget> UCIMatchMenuWidget::RebuildWidget()
@@ -103,8 +103,8 @@ void UCIMatchMenuWidget::ShowSettings()
     // 메인 메뉴에서 쓰는 설정을 같이 읽고 저장함
     float Volume = 0.8f;
     bool bMuted = false;
-    GConfig->GetFloat(AudioSection, TEXT("MasterVolume"), Volume, GGameUserSettingsIni);
-    GConfig->GetBool(AudioSection, TEXT("Muted"), bMuted, GGameUserSettingsIni);
+    GConfig->GetFloat(MatchMenuAudioSection, TEXT("MasterVolume"), Volume, GGameUserSettingsIni);
+    GConfig->GetBool(MatchMenuAudioSection, TEXT("Muted"), bMuted, GGameUserSettingsIni);
     USlider* Slider = WidgetTree->ConstructWidget<USlider>();
     Slider->SetValue(FMath::Clamp(Volume, 0.f, 1.f));
     Slider->OnValueChanged.AddDynamic(this, &ThisClass::SaveVolume);
@@ -128,14 +128,14 @@ void UCIMatchMenuWidget::ShowMenuFromButton()
 
 void UCIMatchMenuWidget::SaveVolume(float Value)
 {
-    GConfig->SetFloat(AudioSection, TEXT("MasterVolume"), Value, GGameUserSettingsIni);
+    GConfig->SetFloat(MatchMenuAudioSection, TEXT("MasterVolume"), Value, GGameUserSettingsIni);
     GConfig->Flush(false, GGameUserSettingsIni);
     UCatchMainMenuWidget::ApplySavedAudioSettings(this);
 }
 
 void UCIMatchMenuWidget::SaveMute(bool bMuted)
 {
-    GConfig->SetBool(AudioSection, TEXT("Muted"), bMuted, GGameUserSettingsIni);
+    GConfig->SetBool(MatchMenuAudioSection, TEXT("Muted"), bMuted, GGameUserSettingsIni);
     GConfig->Flush(false, GGameUserSettingsIni);
     UCatchMainMenuWidget::ApplySavedAudioSettings(this);
 }
