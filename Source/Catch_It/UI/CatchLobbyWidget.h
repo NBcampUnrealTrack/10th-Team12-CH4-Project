@@ -30,6 +30,9 @@ private:
 	// 플레이어가 도둑 역할을 선택할 때 호출되는 함수.
     UFUNCTION()
     void SelectThief();
+    // 플레이어가 Ready 버튼을 눌렀을 때, 호출되는 함수.
+    UFUNCTION()
+    void OnClickReady();
 
 	// 플레이어가 선택한 역할을 서버에 전달하는 함수.
     void SelectRole(ECIPlayerRole Role);
@@ -69,6 +72,12 @@ private:
 	// 서버 이동 카운트다운 텍스트 블록.
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> CountdownText;
+    // 게임 준비 버튼.
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> ReadyButton;
+    // 버튼의 준비 완료 표시를 갱신할 라벨.
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UTextBlock> ReadyButtonLabel;
 
 	// 서버 연결 상태를 표시하는 텍스트 블록. (선택적 바인딩)
     UPROPERTY(Transient, meta = (BindWidgetOptional))

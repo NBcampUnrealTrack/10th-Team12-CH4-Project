@@ -58,13 +58,13 @@ void ACILobbyGameMode::PostLogin(APlayerController* NewPlayer)
 
     if (ACIPlayerState* PlayerState = NewPlayer->GetPlayerState<ACIPlayerState>())
     {
-        // 델리게이트를 사용해 플레이어의 역할을 매개변수로 전달 받는다.
-		// 플레이어의 역할이 변경되었을 때 HandlePreferredRoleChanged 함수를 호출하도록 이벤트를 바인딩.
-        PlayerState->OnPreferredRoleChanged.AddUniqueDynamic(
-            this, &ThisClass::HandlePreferredRoleChanged);
+        // 델리게이트를 사용해 플레이어의 준비 상태를 전달 받는다.
+		// 플레이어의 준비 상태가 변경되었을 때 HandleLobbyReadyChanged 함수를 호출하도록 이벤트를 바인딩.
+        PlayerState->OnLobbyReadyChanged.AddUniqueDynamic(
+            this, &ThisClass::HandleLobbyReadyChanged);
     }
 
-	// 로비의 모든 플레이어가 역할을 선택했는지 확인하고, 서버 이동 타이머를 업데이트.
+	// 로비의 모든 플레이어가 준비를 완료했는지 확인하고, 서버 이동 타이머를 업데이트.
     UpdateTravelCountdown();
 }
 
@@ -75,23 +75,23 @@ void ACILobbyGameMode::Logout(AController* Exiting)
     if (ExitingState)
     {
 		// 로비에서 나가는 플레이어의 이벤트 바인딩을 해제.
-        ExitingState->OnPreferredRoleChanged.RemoveDynamic(
-            this, &ThisClass::HandlePreferredRoleChanged);
+        ExitingState->OnLobbyReadyChanged.RemoveDynamic(
+            this, &ThisClass::HandleLobbyReadyChanged);
     }
 
     Super::Logout(Exiting);
 
-	// 로비에서 플레이어가 나갔을 때, 로비의 모든 플레이어가 역할을 선택했는지 확인하고, 서버 이동 타이머를 업데이트.
+	// 로비에서 플레이어가 나갔을 때, 로비의 모든 플레이어가 준비를 완료했는지 확인하고, 서버 이동 타이머를 업데이트.
     UpdateTravelCountdown(ExitingState);
 }
 
-void ACILobbyGameMode::HandlePreferredRoleChanged(ECIPlayerRole NewRole)
+void ACILobbyGameMode::HandleLobbyReadyChanged(bool bNewReady)
 {
-	// 플레이어의 역할이 변경되었을 때, 로비의 모든 플레이어가 역할을 선택했는지 확인하고, 서버 이동 타이머를 업데이트.
+	// 플레이어의 준비 상태가 변경되었을 때, 로비의 모든 플레이어가 준비를 완료했는지 확인하고, 서버 이동 타이머를 업데이트.
     UpdateTravelCountdown();
 }
 
-bool ACILobbyGameMode::HaveAllPlayersSelectedRole(const APlayerState* ExcludedPlayer) const
+bool ACILobbyGameMode::HaveAllPlayersReady(const APlayerState* ExcludedPlayer) const
 {
 	// GameState가 없을 경우, 동작하지 않도록 false를 반환.
     if (!GameState)
@@ -100,6 +100,7 @@ bool ACILobbyGameMode::HaveAllPlayersSelectedRole(const APlayerState* ExcludedPl
     }
 
     int32 PlayerCount = 0;
+    // 모든 PlayerState를 순회 하면서 준비가 됬는지 확인.
     for (APlayerState* PlayerState : GameState->PlayerArray)
     {
 		// 로비에서 나가는 플레이어를 제외하고, 유효하지 않거나 비활성화된 플레이어는 건너뛴다.
@@ -111,10 +112,8 @@ bool ACILobbyGameMode::HaveAllPlayersSelectedRole(const APlayerState* ExcludedPl
         ++PlayerCount;
         const ACIPlayerState* LobbyPlayer = Cast<ACIPlayerState>(PlayerState);
 
-		// 로비 플레이어가 유효하지 않거나, 역할을 선택하지 않은 경우, false를 반환.
-        if (!LobbyPlayer ||
-            (LobbyPlayer->PreferredRole != ECIPlayerRole::Police &&
-             LobbyPlayer->PreferredRole != ECIPlayerRole::Thief))
+		// 로비 플레이어가 유효하지 않거나, 준비를 완료하지 않은 경우, false를 반환.
+        if (!LobbyPlayer || !LobbyPlayer->bLobbyReady)
         {
             return false;
         }
@@ -122,6 +121,69 @@ bool ACILobbyGameMode::HaveAllPlayersSelectedRole(const APlayerState* ExcludedPl
 
 	// 로비에 플레이어가 2명 이상 존재하는 경우에만 true를 반환.
     return PlayerCount > 1;
+}
+
+void ACILobbyGameMode::AssignUnselectedRoles(const APlayerState* ExcludedPlayer)
+{
+    int32 PoliceCount = 0;
+    int32 ThiefCount = 0;
+    TArray<ACIPlayerState*> UnselectedPlayers;
+
+    for (APlayerState* PlayerState : GameState->PlayerArray)
+    {
+        // 해당 PlayerState가 유효하지 않거나, 로비에서 나간 플레이어 이거나, 비활성화된 플레이어 일 경우.
+        if (!IsValid(PlayerState) || PlayerState == ExcludedPlayer || PlayerState->IsInactive())
+        {
+            continue;
+        }
+
+        ACIPlayerState* CIPlayerState = Cast<ACIPlayerState>(PlayerState);
+        // CIPlayerState가 유효하지 않은 경우.
+        if (!CIPlayerState)
+        {
+            continue;
+        }
+
+        if (CIPlayerState->PreferredRole == ECIPlayerRole::Police)
+        {
+            // 해당 플레이어가 경찰을 선택했을 경우.
+            PoliceCount++;
+        }
+        else if (CIPlayerState->PreferredRole == ECIPlayerRole::Thief)
+        {
+            // 해당 플레이어가 도둑을 선택했을 경우.
+            ThiefCount++;
+        }
+        else
+        {
+            // 선택을 하지 않은 경우.
+            UnselectedPlayers.Add(CIPlayerState);
+        }
+    }
+
+    for (ACIPlayerState* Player : UnselectedPlayers)
+    {
+        // 경찰 수와 도둑 수를 확인하여 역할 미선택 플레이어에게 할당할 역할을 저장.
+        const ECIPlayerRole AssignedRole = PoliceCount < ThiefCount ? ECIPlayerRole::Police : ECIPlayerRole::Thief;
+
+        // 해당 플레이어의 역할을 서버에 업데이트.
+        Player->ServerSelectRole(AssignedRole);
+        Player->ForceNetUpdate();
+
+        if (AssignedRole == ECIPlayerRole::Police)
+        {
+            // 다음 역할 미선택 플레이어의 역할 배정을 위해 경찰 수 업데이트.
+            PoliceCount++;
+        }
+        else
+        {
+            // 다음 역할 미선택 플레이어의 역할 배정을 위해 도둑 수 업데이트.
+            ThiefCount++;
+        }
+
+        UE_LOG(LogTemp, Display, TEXT("[Lobby] Auto role: %s -> %s"),
+            *Player->GetPlayerName(), AssignedRole == ECIPlayerRole::Police ? TEXT("Police") : TEXT("Thief"));
+    }
 }
 
 void ACILobbyGameMode::UpdateTravelCountdown(const APlayerState* ExcludedPlayer)
@@ -135,7 +197,7 @@ void ACILobbyGameMode::UpdateTravelCountdown(const APlayerState* ExcludedPlayer)
 	// 게임 시작 타이머를 위한 WorldTimerManager 저장.
     FTimerManager& Timers = GetWorldTimerManager();
     // 준비가 끝나지 않은 경우.
-    if (!HaveAllPlayersSelectedRole(ExcludedPlayer))
+    if (!HaveAllPlayersReady(ExcludedPlayer))
     {
         // 게임 시작 타이머를 초기화.
         Timers.ClearTimer(TravelTimer);
@@ -154,6 +216,8 @@ void ACILobbyGameMode::UpdateTravelCountdown(const APlayerState* ExcludedPlayer)
 	// 게임 시작 타이머가 활성화되어 있지 않은 경우, 타이머 활성화.
     if (!Timers.IsTimerActive(TravelTimer))
     {
+        // 전원 준비가 완료되어 카운트다운을 새로 시작할 때만 미선택 역할을 채운다.
+        AssignUnselectedRoles(ExcludedPlayer);
 		// 게임 진행 상태를 Countdown으로 변경하고, 남은 시간을 10초로 설정.
         if (ACIGameStateBase* LobbyState = GetGameState<ACIGameStateBase>())
         {
@@ -164,16 +228,34 @@ void ACILobbyGameMode::UpdateTravelCountdown(const APlayerState* ExcludedPlayer)
 		// 게임 시작 타이머를 10초로 설정.
 		// 10초 후에 TravelToMuseum 함수를 호출하도록 타이머 설정.
         Timers.SetTimer(TravelTimer, this, &ThisClass::TravelToMuseum, 10.f, false);
-        UE_LOG(LogTemp, Display, TEXT("[Lobby] All players selected a role. Server travel in 10 seconds."));
+        UE_LOG(LogTemp, Display, TEXT("[Lobby] All players are ready. Server travel in 10 seconds."));
     }
 }
 
 void ACILobbyGameMode::TravelToMuseum()
 {
 	// 서버 이동이 이미 요청되었거나, 준비가 끝나지 않은 경우, 더 이상 진행하지 않는다.
-    if (bTravelRequested || !HaveAllPlayersSelectedRole())
+    if (bTravelRequested || !HaveAllPlayersReady())
     {
         return;
+    }
+
+    // 로비에서 결정된 역할을 실제 게임 역할로 확정하고, 맵 이동 시에도 유지한다.
+    for (APlayerState* PlayerState : GameState->PlayerArray)
+    {
+        if (!IsValid(PlayerState) || PlayerState->IsInactive())
+        {
+            continue;
+        }
+
+        if (ACIPlayerState* CIPlayerState = Cast<ACIPlayerState>(PlayerState))
+        {
+            // 로비 화면에서 선택한 역할을 확정하고 서버에 업데이트.
+            CIPlayerState->SetPlayerRole(CIPlayerState->PreferredRole);
+
+            UE_LOG(LogTemp, Display, TEXT("[Lobby] Final role: %s -> %s"),
+                *CIPlayerState->GetPlayerName(), *UEnum::GetValueAsString(CIPlayerState->PlayerRole));
+        }
     }
 
     bTravelRequested = true;
