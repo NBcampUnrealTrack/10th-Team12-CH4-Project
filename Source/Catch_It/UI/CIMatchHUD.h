@@ -4,6 +4,8 @@
 #include "CIMatchHUD.generated.h"
 
 class UUserWidget;
+class UCIMatchMenuWidget;
+class UInputComponent;
 class UTextBlock;
 class UWidgetSwitcher;
 
@@ -18,7 +20,20 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+    void CloseMatchMenu();
+
 private:
+    void OpenMatchMenu();
+    bool ShowMatchOverlay();
+
+    UPROPERTY(Transient)
+    TObjectPtr<UCIMatchMenuWidget> MatchMenu;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputComponent> MenuInput;
+
+    bool bResultShown = false;
+    bool bPreviousCursor = false;
     // 경기 화면에 띄울 위젯 클래스
     UPROPERTY(EditDefaultsOnly, Category = "HUD")
     TSubclassOf<UUserWidget> HUDWidgetClass;
