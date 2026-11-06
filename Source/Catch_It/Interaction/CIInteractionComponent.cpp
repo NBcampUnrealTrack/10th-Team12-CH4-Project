@@ -13,45 +13,10 @@ UCIInteractionComponent::UCIInteractionComponent()
 	SetIsReplicatedByDefault(true);
 }
 
-void UCIInteractionComponent::BeginPlay()
-{
-	Super::BeginPlay();
-
-	// InputComponent가 생길 때까지 0.2초마다 연결을 시도
-	if (bBindDebugFKey && GetNetMode() != NM_DedicatedServer)
-	{
-		GetWorld()->GetTimerManager().SetTimer(
-			DebugKeyTimer, this, &UCIInteractionComponent::TryBindDebugKey, 0.2f, true);
-	}
-}
-
-void UCIInteractionComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
-{
-	if (UWorld* World = GetWorld())
-	{
-		World->GetTimerManager().ClearTimer(DebugKeyTimer);
-	}
-	Super::EndPlay(EndPlayReason);
-}
-
 bool UCIInteractionComponent::IsLocallyControlledOwner() const
 {
 	const APawn* Pawn = Cast<APawn>(GetOwner());
 	return Pawn && Pawn->IsLocallyControlled();
-}
-
-void UCIInteractionComponent::TryBindDebugKey()
-{
-	// 내가 조종하는 캐릭터이고, InputComponent가 준비됐을 때만 연결
-	APawn* Pawn = Cast<APawn>(GetOwner());
-	if (!Pawn || !Pawn->IsLocallyControlled() || !Pawn->InputComponent)
-	{
-		return;
-	}
-
-	Pawn->InputComponent->BindKey(EKeys::F, IE_Pressed, this, &UCIInteractionComponent::TryInteract);
-	GetWorld()->GetTimerManager().ClearTimer(DebugKeyTimer); // 연결 완료, 타이머 종료
-	UE_LOG(LogTemp, Log, TEXT("[Interaction] debug F key bound on %s"), *GetNameSafe(Pawn));
 }
 
 void UCIInteractionComponent::TryInteract()
