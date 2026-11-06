@@ -47,6 +47,7 @@ public:
 protected:
     // 위젯 생성 시 버튼 연결과 설정 초기화를 함
     virtual void NativeConstruct() override;
+    virtual void NativeDestruct() override;
 
     // 위젯에 전달된 키보드 입력을 처리함
     virtual FReply NativeOnKeyDown(
@@ -55,6 +56,10 @@ protected:
     ) override;
 
 private:
+    // 설정창을 따로 띄워서 ESC 메뉴와 같은 설정을 쓰게 함
+    UPROPERTY(Transient)
+    TObjectPtr<UUserWidget> SettingsOverlay;
+
     // 현재 메뉴 페이지 번호
     int32 CurrentPage = 0;
     // 전체 음량. 0은 무음, 1은 최대 음량

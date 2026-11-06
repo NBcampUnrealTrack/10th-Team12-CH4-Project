@@ -14,6 +14,9 @@ class CATCH_IT_API UCIMatchMenuWidget : public UUserWidget
 
 public:
     void ShowMenu();
+
+    // 메인 메뉴에서는 설정창만 띄우고 닫을 때 원래 위젯으로 포커스 돌려줌
+    void ShowSettingsForMenu(UUserWidget* InReturnWidget);
     void ShowResult(bool bWon, const FText& Reason);
 
 protected:
@@ -44,6 +47,9 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UVerticalBox> Panel;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<UUserWidget> ReturnWidget;
 
     bool bSubpage = false;
     bool bResult = false;
