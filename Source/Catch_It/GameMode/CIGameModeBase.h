@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
@@ -43,7 +43,7 @@ protected:
 	void EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason); // 매치 종료 처리
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
-	double HidingDuration = 30.0; // 숨는 시간 
+	double HidingDuration = 25.0; // 숨는 시간 
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
 	double ChasingDuration = 180.0; // 추격 시간
