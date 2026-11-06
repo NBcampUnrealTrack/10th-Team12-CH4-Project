@@ -18,6 +18,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "UI/CatchMainMenuWidget.h"
 #include "UI/CIMatchHUD.h"
+#include "UI/CIDisplaySettingsWidget.h"
 
 #define LOCTEXT_NAMESPACE "CIMatchMenu"
 
@@ -40,7 +41,7 @@ TSharedRef<SWidget> UCIMatchMenuWidget::RebuildWidget()
         WidgetTree->RootWidget = Overlay;
 
         USizeBox* Width = WidgetTree->ConstructWidget<USizeBox>();
-        Width->SetWidthOverride(380.0f);
+        Width->SetWidthOverride(460.0f);
         Overlay->SetContent(Width);
 
         UBorder* Card = WidgetTree->ConstructWidget<UBorder>();
@@ -95,10 +96,16 @@ void UCIMatchMenuWidget::ShowMenu()
     SetKeyboardFocus();
 }
 
+void UCIMatchMenuWidget::ShowSettingsForMenu(UUserWidget* InReturnWidget)
+{
+    ReturnWidget = InReturnWidget;
+    ShowSettings();
+}
+
 void UCIMatchMenuWidget::ShowSettings()
 {
     bSubpage = true;
-    ShowPage(LOCTEXT("SettingsTitle", "사운드 설정"), LOCTEXT("VolumeLabel", "전체 음량"));
+    ShowPage(LOCTEXT("SettingsTitle", "설정"), LOCTEXT("VolumeLabel", "전체 음량"));
 
     // 메인 메뉴에서 쓰는 설정을 같이 읽고 저장함
     float Volume = 0.8f;
@@ -117,12 +124,22 @@ void UCIMatchMenuWidget::ShowSettings()
     Mute->SetIsChecked(bMuted);
     Mute->OnCheckStateChanged.AddDynamic(this, &ThisClass::SaveMute);
     Panel->AddChildToVerticalBox(Mute)->SetPadding(FMargin(0, 8));
+    UCIDisplaySettingsWidget* DisplaySettings = CreateWidget<UCIDisplaySettingsWidget>(
+        GetOwningPlayer(), UCIDisplaySettingsWidget::StaticClass());
+    Panel->AddChildToVerticalBox(DisplaySettings);
     AddButton(LOCTEXT("Back", "돌아가기"))->OnClicked.AddDynamic(this, &ThisClass::ShowMenuFromButton);
     SetKeyboardFocus();
 }
 
 void UCIMatchMenuWidget::ShowMenuFromButton()
 {
+    if (ReturnWidget.IsValid())
+    {
+        UUserWidget* Previous = ReturnWidget.Get();
+        RemoveFromParent();
+        Previous->SetKeyboardFocus();
+        return;
+    }
     ShowMenu();
 }
 
@@ -197,7 +214,7 @@ FReply UCIMatchMenuWidget::NativeOnPreviewKeyDown(const FGeometry& Geometry, con
         {
             if (bSubpage)
             {
-                ShowMenu();
+                ShowMenuFromButton();
             }
             else
             {

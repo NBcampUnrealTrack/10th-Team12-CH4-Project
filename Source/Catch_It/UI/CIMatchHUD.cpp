@@ -1,4 +1,11 @@
 #include "UI/CIMatchHUD.h"
+#include "UI/CIVaultWindow.h"
+#include "Components/CapsuleComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/Character.h"
+#include "InputAction.h"
+#include "UObject/UnrealType.h"
 
 #include "Blueprint/UserWidget.h"
 #include "Components/InputComponent.h"
@@ -21,6 +28,9 @@ ACIMatchHUD::ACIMatchHUD()
     static ConstructorHelpers::FClassFinder<UUserWidget> WidgetClass(
         TEXT("/Game/Chanho/UI/HUD/WBP_GameHUD"));
     HUDWidgetClass = WidgetClass.Class;
+    static ConstructorHelpers::FClassFinder<UUserWidget> PromptClass(
+        TEXT("/Game/Chanho/UI/HUD/WBP_InteractionPrompt"));
+    VaultPromptClass = PromptClass.Class;
 }
 
 void ACIMatchHUD::Tick(float DeltaSeconds)
@@ -59,6 +69,8 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
             HUDWidget->AddToPlayerScreen();
         }
     }
+
+    UpdateVaultPrompt();
 
     // 역할이 아직 안 넘어왔으면 기본값이 보이지 않게 숨김
     const ACIPlayerState* PlayerState = Controller->GetPlayerState<ACIPlayerState>();
@@ -116,6 +128,76 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
             FString::Printf(TEXT("%02d:%02d"), Seconds / 60, Seconds % 60)));
         LastDisplayedSeconds = Seconds;
     }
+}
+
+void ACIMatchHUD::UpdateVaultPrompt()
+{
+    if (VaultPrompt) VaultPrompt->SetVisibility(ESlateVisibility::Collapsed);
+
+    APlayerController* Controller = GetOwningPlayerController();
+    const ACIPlayerState* State = Controller ? Controller->GetPlayerState<ACIPlayerState>() : nullptr;
+    ACharacter* Character = Controller ? Cast<ACharacter>(Controller->GetPawn()) : nullptr;
+    if (!State || State->PlayerRole != ECIPlayerRole::Thief || !Character ||
+        MatchMenu || bResultShown || Controller->IsMoveInputIgnored()) return;
+
+    // 팀원 캐릭터에 지정된 액션을 읽기만 함. 입력이나 넘기 동작은 여기서 실행하지 않음
+    const FObjectProperty* ActionProperty = FindFProperty<FObjectProperty>(Character->GetClass(), TEXT("VaultAction"));
+    const UInputAction* Action = ActionProperty
+        ? Cast<UInputAction>(ActionProperty->GetObjectPropertyValue_InContainer(Character)) : nullptr;
+    const ULocalPlayer* LocalPlayer = Controller->GetLocalPlayer();
+    const UEnhancedInputLocalPlayerSubsystem* Input = LocalPlayer
+        ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
+    if (!Action || !Input) return;
+
+    // 키 이름을 고정하지 않고 현재 적용된 매핑에서 가져옴
+    const TArray<FKey> Keys = Input->QueryKeysMappedToAction(Action);
+    FKey DisplayKey;
+    for (const FKey& Key : Keys)
+    {
+        if (Key.IsValid() && !Key.IsGamepadKey()) { DisplayKey = Key; break; }
+    }
+    if (!DisplayKey.IsValid()) return;
+
+    // 허리 높이에서 앞쪽을 확인함. 중간에 다른 벽이 있으면 창문 안내가 뜨지 않음
+    const UCapsuleComponent* Capsule = Character->GetCapsuleComponent();
+    FVector Start = Character->GetActorLocation();
+    Start.Z -= Capsule->GetScaledCapsuleHalfHeight() - 45.0f;
+    FHitResult Hit;
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(VaultHUD), false, Character);
+    GetWorld()->SweepSingleByChannel(Hit, Start, Start + Character->GetActorForwardVector() * 175.0f,
+        FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(20.0f), Params);
+    const ACIVaultWindow* Window = Cast<ACIVaultWindow>(Hit.GetActor());
+    if (!Window || FMath::Abs(FVector::DotProduct(Window->GetActorRightVector(), Hit.ImpactNormal)) < 0.65f) return;
+
+    // 기존 창문의 착지 검사와 같이 반대편 공간이 막혔으면 안내도 숨김
+    const FVector Across = Window->GetActorRightVector();
+    const double Side = FVector::DotProduct(Character->GetActorLocation() - Window->GetActorLocation(), Across);
+    FVector Destination = Window->GetActorLocation() + Across * (Side >= 0.0 ? -125.0 : 125.0);
+    Destination.Z = Character->GetActorLocation().Z;
+    if (GetWorld()->OverlapBlockingTestByProfile(Destination, Capsule->GetComponentQuat(),
+        Capsule->GetCollisionProfileName(), Capsule->GetCollisionShape(), Params)) return;
+
+    if (!VaultPrompt && VaultPromptClass)
+    {
+        VaultPrompt = CreateWidget<UUserWidget>(Controller, VaultPromptClass);
+        if (VaultPrompt) VaultPrompt->AddToPlayerScreen(1);
+    }
+    if (!VaultPrompt) return;
+
+    UWidgetSwitcher* Switcher = Cast<UWidgetSwitcher>(VaultPrompt->GetWidgetFromName(TEXT("StateSwitcher")));
+    UWidget* SearchState = VaultPrompt->GetWidgetFromName(TEXT("State_Search"));
+    UTextBlock* KeyText = Cast<UTextBlock>(VaultPrompt->GetWidgetFromName(TEXT("Txt_Key_Search")));
+    UTextBlock* ActionText = Cast<UTextBlock>(VaultPrompt->GetWidgetFromName(TEXT("Txt_Action_Search")));
+    if (!Switcher || !SearchState || !KeyText || !ActionText) return;
+
+    Switcher->SetActiveWidget(SearchState);
+    // 한 글자용 키 영역에 긴 키 이름을 넣으면 겹쳐서 한 텍스트로 묶음
+    KeyText->SetVisibility(ESlateVisibility::Collapsed);
+    ActionText->SetAutoWrapText(false);
+    ActionText->SetText(FText::Format(
+        NSLOCTEXT("CIMatchHUD", "VaultPromptWithKey", "[{0}] 벽 넘기"), DisplayKey.GetDisplayName()));
+
+    VaultPrompt->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
 void ACIMatchHUD::OpenMatchMenu()
@@ -176,6 +258,11 @@ void ACIMatchHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
     if (HUDWidget)
     {
         HUDWidget->RemoveFromParent();
+    }
+    if (VaultPrompt)
+    {
+        VaultPrompt->RemoveFromParent();
+        VaultPrompt = nullptr;
     }
     bResultShown = false;
     CloseMatchMenu();
