@@ -22,5 +22,15 @@ protected:
 	void TryBindToGameState(); // GameState가 준비될 때까지 재시도
 
 	UFUNCTION()
-	void HandlePhaseChanged(ECIMatchPhase NewPhase); // 
+	void HandlePhaseChanged(ECIMatchPhase NewPhase); // 단계 바뀌면 호출
+
+	void SetLevelLightsEnabled(bool bEnable); // 레벨라이트 끄기/켜기
+
+	UPROPERTY(EditAnywhere, Category = "Lighting")
+	FName LevelLightTag = TEXT("LevelLight");
+
+	UPROPERTY()
+	TArray<TObjectPtr<ULightComponent>> LevelLights;
+
+	FTimerHandle BindRetryTimerHandle;
 };
