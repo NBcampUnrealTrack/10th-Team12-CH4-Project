@@ -125,8 +125,8 @@ bool ACILobbyGameMode::HaveAllPlayersReady(const APlayerState* ExcludedPlayer) c
 
 void ACILobbyGameMode::AssignUnselectedRoles(const APlayerState* ExcludedPlayer)
 {
-    int32 PoliceCount = 0;
-    int32 ThiefCount = 0;
+    int8 PoliceCount = 0;
+    int8 ThiefCount = 0;
     TArray<ACIPlayerState*> UnselectedPlayers;
 
     for (APlayerState* PlayerState : GameState->PlayerArray)
@@ -183,6 +183,56 @@ void ACILobbyGameMode::AssignUnselectedRoles(const APlayerState* ExcludedPlayer)
 
         UE_LOG(LogTemp, Display, TEXT("[Lobby] Auto role: %s -> %s"),
             *Player->GetPlayerName(), AssignedRole == ECIPlayerRole::Police ? TEXT("Police") : TEXT("Thief"));
+    }
+
+    // 총 플레이어 수 업데이트.
+    const int8 PlayerCount = PoliceCount + ThiefCount;
+    // 목표 경찰 수 업데이트.
+    const int8 TargetPoliceCount = PlayerCount / 2;
+
+    for (APlayerState* PlayerState : GameState->PlayerArray)
+    {
+        // 목표 인원에 도달하면 역할 조정을 종료.
+        if (PoliceCount == TargetPoliceCount)
+        {
+            break;
+        }
+
+        // 유효하지 않거나, 나가는 중이거나, 비활성화된 플레이어는 제외.
+        if (!IsValid(PlayerState) || PlayerState == ExcludedPlayer || PlayerState->IsInactive())
+        {
+            continue;
+        }
+
+        ACIPlayerState* CIPlayerState = Cast<ACIPlayerState>(PlayerState);
+        // CIPlayerState가 유효하지 않은 경우.
+        if (!CIPlayerState)
+        {
+            continue;
+        }
+
+        if (PoliceCount > TargetPoliceCount &&
+            CIPlayerState->PreferredRole == ECIPlayerRole::Police)
+        {
+            // 경찰이 목표보다 많으면 경찰 한 명을 도둑으로 변경.
+            CIPlayerState->ServerSelectRole(ECIPlayerRole::Thief);
+            PoliceCount--;
+            ThiefCount++;
+        }
+        else if (PoliceCount < TargetPoliceCount &&
+            CIPlayerState->PreferredRole == ECIPlayerRole::Thief)
+        {
+            // 경찰이 목표보다 적으면 도둑 한 명을 경찰로 변경.
+            CIPlayerState->ServerSelectRole(ECIPlayerRole::Police);
+            PoliceCount++;
+            ThiefCount--;
+        }
+        else
+        {
+            continue;
+        }
+
+        CIPlayerState->ForceNetUpdate();
     }
 }
 
