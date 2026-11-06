@@ -29,6 +29,23 @@ enum class EItemOwnerRole : uint8
 	Thief
 };
 
+
+// 아이템별 역할. 나중에 DataTable 조회로 바꿀 때 여기만 고치면 됨
+inline EItemOwnerRole GetItemOwnerRole(EItemType Item)
+{
+	switch (Item)
+	{
+	case EItemType::Taser:       return EItemOwnerRole::Police; 
+	case EItemType::Detector:    return EItemOwnerRole::Police;  
+	case EItemType::Trap:        return EItemOwnerRole::Thief;  
+	case EItemType::EnergyDrink: return EItemOwnerRole::Thief;  
+	case EItemType::SmokeBomb:   return EItemOwnerRole::Thief;   
+	case EItemType::Key:         return EItemOwnerRole::Thief;   
+	default:                     return EItemOwnerRole::Both;
+	}
+}
+
+
 	// 아이템 정보. DataTable로 넘기기
 	USTRUCT(BlueprintType)
 	struct FItemData : public FTableRowBase

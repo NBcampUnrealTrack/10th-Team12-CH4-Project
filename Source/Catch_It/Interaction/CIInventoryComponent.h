@@ -13,7 +13,8 @@ enum class EAcquireResult : uint8
 	Equipped,         // 자동장착(슬롯 비어있을때)
 	KeyAdded,         // 열쇠 개수(슬롯과 관계 X)
 	AwaitingReplace,  // 교체여부
-	Rejected          // 잘못된 요청
+	Rejected,         // 잘못된 요청
+	WrongRole         // 역할에 따라 가질 수 없는 아이템
 };
 
 UCLASS(ClassGroup = (Interaction), meta = (BlueprintSpawnableComponent))
@@ -26,7 +27,7 @@ public:
 
 	// 서버 전용. 가구에서 아이템을 발견했을 때 호출
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
-	EAcquireResult TryAcquireItem(EItemType NewItem);
+	EAcquireResult TryAcquireItem(EItemType NewItem, AActor* Source = nullptr);
 
 	// 서버 전용. 열쇠 개수를 늘림
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
@@ -74,6 +75,8 @@ protected:
 
 	// 서버 전용(복제 X): 플레이어의 교체 답을 기다리고 있는 새 아이템
 	EItemType PendingItem = EItemType::None;
+	
+	TWeakObjectPtr<AActor> PendingSource;
 
 	// CurrentItem 값이 클라이언트에 도착했을 때 호출
 	UFUNCTION()
@@ -83,7 +86,14 @@ protected:
 	UFUNCTION()
 	void OnRep_KeyCount();
 
+	// 테스트용
+	UPROPERTY(EditAnywhere, Category = "Inventory|Debug")
+	bool bIgnoreRoleForTest = false;
+
 private:
 	// 슬롯 값을 바꾸고 이벤트까지 한 번에 처리하는 내부 도우미 (서버에서 사용)
 	void SetCurrentItem(EItemType NewItem);
+
+	// 이 역할이 해당 아이템을 가질 수 있는가
+	bool IsItemAllowedForOwner(EItemType Item) const;
 };

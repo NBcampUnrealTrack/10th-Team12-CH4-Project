@@ -4,6 +4,8 @@
 #include "CIMatchHUD.generated.h"
 
 class UUserWidget;
+class UCIMatchMenuWidget;
+class UInputComponent;
 class UTextBlock;
 class UWidgetSwitcher;
 
@@ -18,7 +20,30 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+    void CloseMatchMenu();
+
 private:
+    // 내 입력 설정과 앞쪽 창문을 확인해서 벽 넘기 안내만 갱신함
+    void UpdateVaultPrompt();
+
+    UPROPERTY(Transient)
+    TObjectPtr<UUserWidget> VaultPrompt;
+
+    // 기존 상호작용 위젯을 재사용함. 수색 안내와는 별도 인스턴스임
+    UPROPERTY(Transient)
+    TSubclassOf<UUserWidget> VaultPromptClass;
+
+    void OpenMatchMenu();
+    bool ShowMatchOverlay();
+
+    UPROPERTY(Transient)
+    TObjectPtr<UCIMatchMenuWidget> MatchMenu;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputComponent> MenuInput;
+
+    bool bResultShown = false;
+    bool bPreviousCursor = false;
     // 경기 화면에 띄울 위젯 클래스
     UPROPERTY(EditDefaultsOnly, Category = "HUD")
     TSubclassOf<UUserWidget> HUDWidgetClass;

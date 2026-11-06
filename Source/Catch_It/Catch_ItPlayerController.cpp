@@ -1,6 +1,8 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
+// Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Catch_ItPlayerController.h"
+#include "Engine/World.h"
+#include "GameMode/CIGameModeBase.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -153,4 +155,10 @@ void ACatch_ItPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason
 	// 서버에 접속이 완료되기 전에 접속을 해제할 경우, TimerHandle을 Clear.
     GetWorldTimerManager().ClearTimer(MatchEntryCheckTimer);
     Super::EndPlay(EndPlayReason);
+void ACatch_ItPlayerController::ServerForfeitMatch_Implementation()
+{
+	if (ACIGameModeBase* Mode = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+	{
+		Mode->ReportForfeit(this);
+	}
 }

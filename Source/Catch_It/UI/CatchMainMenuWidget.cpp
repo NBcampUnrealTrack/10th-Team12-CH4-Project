@@ -1,4 +1,5 @@
 #include "UI/CatchMainMenuWidget.h"
+#include "UI/CIMatchMenuWidget.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
@@ -182,7 +183,20 @@ void UCatchMainMenuWidget::Rules()
 
 void UCatchMainMenuWidget::Options()
 {
-    ShowMenuPage(3);
+    if (SettingsOverlay && SettingsOverlay->IsInViewport()) return;
+    UCIMatchMenuWidget* Settings = CreateWidget<UCIMatchMenuWidget>(GetOwningPlayer(), UCIMatchMenuWidget::StaticClass());
+    if (!Settings) return;
+    SettingsOverlay = Settings;
+    // 메인 메뉴와 같은 뷰포트 레이어에 올려서 배경 뒤로 가려지지 않게 함
+    Settings->AddToViewport(50);
+    Settings->ShowSettingsForMenu(this);
+}
+
+void UCatchMainMenuWidget::NativeDestruct()
+{
+    if (SettingsOverlay) SettingsOverlay->RemoveFromParent();
+    SettingsOverlay = nullptr;
+    Super::NativeDestruct();
 }
 
 void UCatchMainMenuWidget::Credits()
