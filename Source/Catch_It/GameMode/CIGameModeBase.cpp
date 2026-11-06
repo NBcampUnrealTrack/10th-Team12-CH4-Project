@@ -139,7 +139,18 @@ void ACIGameModeBase::Logout(AController* Exiting)
 		}
 	}
 
-	Super::Logout(Exiting); // 엔진의 기본 퇴장 처리
+    // 기본 퇴장 처리 전에 참가 명단에서 제거함
+    if (CIGameState)
+    {
+        if (APlayerState* State = Exiting ? Exiting->GetPlayerState<APlayerState>() : nullptr)
+        {
+            CIGameState->RemoveMatchParticipant(State->GetPlayerId());
+        }
+    }
+
+    Super::Logout(Exiting);
+    // 대기 중인 참가자의 진입 완료 여부를 다시 확인함
+    TryStartHiding();
 }
 
 void ACIGameModeBase::EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason)
@@ -264,22 +275,9 @@ void ACIGameModeBase::TryStartHiding()
         !MatchState->HaveAllPlayersEnteredMatch()) return;
 
     // 숨기 시간의 기준은 서버. 기존 HUD는 복제된 종료 시각으로 남은 시간을 표시.
-    MatchState->SetPhase(ECIMatchPhase::Hiding, HidingDuration);
+    // 숨기 단계와 추격 전환 타이머를 같이 시작함
+    StartHiding();
     MatchState->ForceNetUpdate();
     UE_LOG(LogTemp, Display, TEXT("[MatchEntry] All %d participants entered. Hiding started for %.1f seconds."),
         MatchState->GetExpectedMatchPlayerCount(), HidingDuration);
-}
-
-void ACIGameModeBase::Logout(AController* Exiting)
-{
-    // 접속이 종료된 플레이어 때문에 나머지 참가자가 계속 기다리지 않도록 명단에서 제외.
-    if (ACIGameStateBase* MatchState = GetCIGameState())
-    {
-        if (APlayerState* State = Exiting ? Exiting->GetPlayerState<APlayerState>() : nullptr)
-        {
-            MatchState->RemoveMatchParticipant(State->GetPlayerId());
-        }
-    }
-    Super::Logout(Exiting);
-    TryStartHiding();
 }

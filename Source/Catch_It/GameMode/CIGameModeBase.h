@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
@@ -18,7 +18,6 @@ public:
 	
     virtual void InitGameState() override;
     virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
-    virtual void Logout(AController* Exiting) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 
     // 준비 완료 RPC를 받은 컨트롤러가 호출. 서버에서 유효성을 확인한다.
