@@ -46,3 +46,68 @@ void ACIGameStateBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ACIGameStateBase, WinnerRole);
 	DOREPLIFETIME(ACIGameStateBase, EndReason);
 }
+
+void ACIGameStateBase::InitializeMatchEntry(const TArray<int32>& PlayerIds)
+{
+	// 서버에서 기능을 수행.
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	// 예상 접속 플레이어 초기화.
+    ExpectedMatchPlayerIds.Empty();
+	// 접속 완료 플레이어 초기화.
+    EnteredMatchPlayerIds.Empty();
+
+    for (int32 PlayerId : PlayerIds)
+    {
+		// 예상 접속 플레이어 추가.
+        ExpectedMatchPlayerIds.Add(PlayerId);
+    }
+}
+
+bool ACIGameStateBase::IsExpectedMatchPlayer(int32 PlayerId) const
+{
+	// 인자 값 PlayerId가 목록에 있는지 확인.
+    return ExpectedMatchPlayerIds.Contains(PlayerId);
+}
+
+bool ACIGameStateBase::HasPlayerEnteredMatch(int32 PlayerId) const
+{
+	// 인자 값 PlayerId가 목록에 있는지 확인.
+    return EnteredMatchPlayerIds.Contains(PlayerId);
+}
+
+bool ACIGameStateBase::MarkPlayerEnteredMatch(int32 PlayerId)
+{
+	// 서버가 아닐 경우, 접속 목록에 없는 플레이어 일 경우, 이미 접속한 플레이어 일 경우를 확인.
+    if (!HasAuthority() || !IsExpectedMatchPlayer(PlayerId) || HasPlayerEnteredMatch(PlayerId))
+    {
+        return false;
+    }
+
+	// 접속 완료 플레이어 목록에 추가.
+    EnteredMatchPlayerIds.Add(PlayerId);
+    return true;
+}
+
+void ACIGameStateBase::RemoveMatchParticipant(int32 PlayerId)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	// 예상 접속 플레이어 목록에서 제거.
+    ExpectedMatchPlayerIds.Remove(PlayerId);
+	// 접속 완료 플레이어 목록에서 제거.
+    EnteredMatchPlayerIds.Remove(PlayerId);
+}
+
+bool ACIGameStateBase::HaveAllPlayersEnteredMatch() const
+{
+	// 예상 접속 플레이어 수와 접속 완료 플레이어 수를 확인.
+    return ExpectedMatchPlayerIds.Num() > 0 &&
+        EnteredMatchPlayerIds.Num() == ExpectedMatchPlayerIds.Num();
+}

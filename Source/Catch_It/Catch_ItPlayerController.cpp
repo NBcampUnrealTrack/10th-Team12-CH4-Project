@@ -3,6 +3,12 @@
 #include "Catch_ItPlayerController.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameMode/CIGameModeBase.h"
+#include "State/CIGameStateBase.h"
+#include "State/CIPlayerState.h"
+#include "TimerManager.h"
 
 
 ACatch_ItPlayerController::ACatch_ItPlayerController()
@@ -71,4 +77,80 @@ void ACatch_ItPlayerController::SetupInputComponent()
 			0
 		);
 	}
+}
+
+void ACatch_ItPlayerController::ClientBeginMatchEntryCheck_Implementation()
+{
+	// 클라이언트 본인 인지 확인.
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+    // BeginPlay 시점에는 폰이나 PlayerState 복제가 아직 끝나지 않았을 수 있다.
+    GetWorldTimerManager().SetTimer(MatchEntryCheckTimer, this,
+        &ThisClass::CheckLocalMatchEntry, 0.2f, true);
+}
+
+void ACatch_ItPlayerController::CheckLocalMatchEntry()
+{
+	// 플레이어 캐릭터 Pawn을 저장.
+    APawn* LocalPawn = GetPawn();
+
+	// 본인의 Controller가 아니거나, 아직 게임에 진입이 되지 않았는지 확인.
+	// 플레이어 캐릭터 Pawn이 유효하지 않거나, 플레이어 캐릭터 Pawn이 준비완료 되지 않았는지 확인.
+	// 플레이어 캐릭터 Pawn이 본인의 Pawn이 아닌지 확인.
+    if (!IsLocalController() || !HasActorBegunPlay() || !IsValid(LocalPawn) ||
+        !LocalPawn->HasActorBegunPlay() || LocalPawn->GetController() != this)
+    {
+        return;
+    }
+
+	const ACIPlayerState* State = GetPlayerState<ACIPlayerState>();
+	const ACIGameStateBase* MatchState = GetWorld()->GetGameState<ACIGameStateBase>();
+
+	// PlayerState와 GameState가 유효한지 확인.
+	// Player에게 역할이 적용 되어있는지 확인.
+	if (!IsValid(State) || !IsValid(MatchState) ||
+		(State->PlayerRole != ECIPlayerRole::Police && State->PlayerRole != ECIPlayerRole::Thief))
+	{
+		return;
+	}
+
+	// 서버에 접속 응답 시도.
+    ServerReportMatchEntry(LocalPawn);
+}
+
+void ACatch_ItPlayerController::ServerReportMatchEntry_Implementation(APawn* ReadyPawn)
+{
+	// 서버 접속이 완료 되지 않았을 경우.
+	if (!IsValid(ReadyPawn) || ReadyPawn != GetPawn() || ReadyPawn->GetController() != this)
+	{
+		return;
+	}
+
+    if (ACIGameModeBase* MatchMode = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+    {
+        if (MatchMode->NotifyPlayerEnteredMatch(this))
+        {
+			// 서버 접속 확인을 종료.
+            ClientConfirmMatchEntry(ReadyPawn);
+        }
+    }
+}
+
+void ACatch_ItPlayerController::ClientConfirmMatchEntry_Implementation(APawn* ReadyPawn)
+{
+    if (IsValid(ReadyPawn) && ReadyPawn == GetPawn())
+    {
+		// 접속 확인이 완료되면 서버 접속 TimerHandle을 Clear.
+        GetWorldTimerManager().ClearTimer(MatchEntryCheckTimer);
+    }
+}
+
+void ACatch_ItPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// 서버에 접속이 완료되기 전에 접속을 해제할 경우, TimerHandle을 Clear.
+    GetWorldTimerManager().ClearTimer(MatchEntryCheckTimer);
+    Super::EndPlay(EndPlayReason);
 }

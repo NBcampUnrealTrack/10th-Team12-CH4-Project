@@ -271,14 +271,14 @@ void ACILobbyGameMode::UpdateTravelCountdown(const APlayerState* ExcludedPlayer)
 		// 게임 진행 상태를 Countdown으로 변경하고, 남은 시간을 10초로 설정.
         if (ACIGameStateBase* LobbyState = GetGameState<ACIGameStateBase>())
         {
-            LobbyState->SetPhase(ECIMatchPhase::Countdown, 10.0);
+            LobbyState->SetPhase(ECIMatchPhase::Countdown, 5.f);
             LobbyState->ForceNetUpdate();
         }
 
 		// 게임 시작 타이머를 10초로 설정.
 		// 10초 후에 TravelToMuseum 함수를 호출하도록 타이머 설정.
-        Timers.SetTimer(TravelTimer, this, &ThisClass::TravelToMuseum, 10.f, false);
-        UE_LOG(LogTemp, Display, TEXT("[Lobby] All players are ready. Server travel in 10 seconds."));
+        Timers.SetTimer(TravelTimer, this, &ThisClass::TravelToMuseum, 5.f, false);
+        UE_LOG(LogTemp, Display, TEXT("[Lobby] All players are ready. Server travel in 5 seconds."));
     }
 }
 
@@ -289,6 +289,9 @@ void ACILobbyGameMode::TravelToMuseum()
     {
         return;
     }
+
+    // 참가자 ID는 Seamless Travel의 PlayerState 복사에서도 유지된다.
+    TArray<FString> MatchPlayerIds;
 
     // 로비에서 결정된 역할을 실제 게임 역할로 확정하고, 맵 이동 시에도 유지한다.
     for (APlayerState* PlayerState : GameState->PlayerArray)
@@ -302,6 +305,7 @@ void ACILobbyGameMode::TravelToMuseum()
         {
             // 로비 화면에서 선택한 역할을 확정하고 서버에 업데이트.
             CIPlayerState->SetPlayerRole(CIPlayerState->PreferredRole);
+            MatchPlayerIds.Add(FString::FromInt(CIPlayerState->GetPlayerId()));
 
             UE_LOG(LogTemp, Display, TEXT("[Lobby] Final role: %s -> %s"),
                 *CIPlayerState->GetPlayerName(), *UEnum::GetValueAsString(CIPlayerState->PlayerRole));
@@ -310,7 +314,11 @@ void ACILobbyGameMode::TravelToMuseum()
 
     bTravelRequested = true;
     UE_LOG(LogTemp, Display, TEXT("[Lobby] Traveling to /Game/Maps/L_CatchIt_HideAndChase_P01"));
-    if (!GetWorld()->ServerTravel(TEXT("/Game/Maps/L_CatchIt_HideAndChase_P01")))
+    // 새 GameState가 기다릴 참가자를 알 수 있도록 명단을 맵 이동 옵션에 포함.
+    const FString TravelURL = FString::Printf(
+        TEXT("/Game/Maps/L_CatchIt_HideAndChase_P01?MatchPlayers=%s"),
+        *FString::Join(MatchPlayerIds, TEXT(",")));
+    if (!GetWorld()->ServerTravel(TravelURL))
     {
         // 게임 시작 요청을 false로 변경.
         bTravelRequested = false;

@@ -17,7 +17,13 @@ class CATCH_IT_API ACIGameModeBase : public AGameModeBase
 public:
 	ACIGameModeBase();
 	
+    virtual void InitGameState() override;
+    virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
+    virtual void Logout(AController* Exiting) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
+
+    // 준비 완료 RPC를 받은 컨트롤러가 호출. 서버에서 유효성을 확인한다.
+    bool NotifyPlayerEnteredMatch(APlayerController* Player);
 
 	UFUNCTION(BlueprintCallable)
 	void ReportArrest(); // 경찰이 도둑을 체포했을 때 호출
@@ -38,4 +44,6 @@ protected:
 	double ChasingDuration = 180.0; // 추격 시간
 
 	FTimerHandle PhaseTimerHandle; // 단계 전환용 타이머
+private:
+    void TryStartHiding();
 };
