@@ -100,7 +100,9 @@ protected:
 
 public:
 
-	ACatch_ItCharacter();
+	ACatch_ItCharacter(
+		const FObjectInitializer& ObjectInitializer
+	);
 
 	virtual void BeginPlay() override;
 

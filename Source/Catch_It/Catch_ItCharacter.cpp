@@ -3,6 +3,9 @@
 
 #include "Catch_ItCharacter.h"
 
+#include "Interaction/CIInteractionComponent.h"
+
+#include "Movement/CICharacterMovementComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -12,12 +15,18 @@
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
 
+#include "Math/RotationMatrix.h"
 #include "Net/UnrealNetwork.h"
+#include "UObject/UObjectGlobals.h"
+
 #include "State/CIPlayerState.h"
 
-ACatch_ItCharacter::ACatch_ItCharacter()
+ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCICharacterMovementComponent>(
+			ACharacter::CharacterMovementComponentName
+		)
+	)
 {
-
 	// 플레이어 충돌 확인용 캡슐크기 설정하는 코드
 	GetCapsuleComponent()->InitCapsuleSize(42.0f, 96.0f);
 
@@ -29,6 +38,8 @@ ACatch_ItCharacter::ACatch_ItCharacter()
 	// 나중에 마우스 방향으로 캐릭터 회전 구현할 때는 false로 변경해야함 (반드시 기억해야한다!)
 	GetCharacterMovement()->bOrientRotationToMovement = false;
 
+	// Controller 회전 방향을 자동으로 사용하지 않는다.
+	GetCharacterMovement()->bUseControllerDesiredRotation = false;
 
 	//이동 방향으로 회전할 때의 회전 속도.
 	GetCharacterMovement()->RotationRate = FRotator(0.0f, 640.0f, 0.0f);
@@ -92,6 +103,24 @@ void ACatch_ItCharacter::BeginPlay()
 		ReplicatedFacingYaw = GetActorRotation().Yaw;
 	}
 	InitializePlayerRole();
+
+	if (Cast<UCICharacterMovementComponent>(
+		GetCharacterMovement()))
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Movement] CICharacterMovementComponent Active")
+		);
+	}
+	else
+	{
+		UE_LOG(
+			LogTemp,
+			Error,
+			TEXT("[Movement] Custom Movement Component Missing")
+		);
+	}
 }
 
 void ACatch_ItCharacter::PossessedBy(AController* NewController)
@@ -142,6 +171,15 @@ void ACatch_ItCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 				ETriggerEvent::Triggered,
 				this,
 				&ACatch_ItCharacter::Move
+			);
+		}
+		if (AttackAction)
+		{
+			EnhancedInputComponent->BindAction(
+				AttackAction,
+				ETriggerEvent::Started,
+				this,
+				&ACatch_ItCharacter::OnAttack
 			);
 		}
 		// Space Bar를 누르면 창문 넘기 입력 처리
@@ -265,12 +303,35 @@ void ACatch_ItCharacter::OnUseItem()
 
 void ACatch_ItCharacter::OnInteract()
 {
-	// 경찰과 도둑 모두 사용할 수 있는 공통 입력
-	// 실제 수색, 획득, 교체 등은 추후 연결한다.
+	// 경찰과 도둑이 공통으로 사용하는 F키 입력
 	UE_LOG(
 		LogTemp,
 		Warning,
-		TEXT("[INPUT] Interact - F")
+		TEXT("[INPUT] Interact - F Key Pressed")
+	);
+
+	// 현재 캐릭터에 등록된 상호작용 컴포넌트를 검색한다.
+	UCIInteractionComponent* Interaction =
+		FindComponentByClass<UCIInteractionComponent>();
+
+	// 상호작용 컴포넌트가 존재하지 않으면 실행하지 않는다.
+	if (!Interaction)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Interaction] CIInteractionComponent Not Found")
+		);
+
+		return;
+	}
+	// 실제 대상 탐색 및 상호작용 처리는 컴포넌트가 담당한다.
+	Interaction->TryInteract();
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Interaction] TryInteract Called")
 	);
 }
 
