@@ -21,6 +21,9 @@ public:
 	// 상호작용이 실제로 일어났을 때 할 일
 	virtual void Interact(AActor* Interactor) override;
 
+	// 서버 전용. 교체 질문이 끝났을 때 인벤토리가 호출
+	virtual void OnItemResolved(AActor* Taker, bool bAccepted);
+
 protected:
 	// 가구 외형 / 상호작용 감지용 콜리전
 	UPROPERTY(VisibleAnywhere, Category = "Furniture")
