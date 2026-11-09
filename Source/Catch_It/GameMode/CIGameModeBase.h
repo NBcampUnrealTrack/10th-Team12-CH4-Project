@@ -16,7 +16,6 @@ class CATCH_IT_API ACIGameModeBase : public AGameModeBase
 public:
 	ACIGameModeBase();
 	
-    virtual void InitGameState() override;
     virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 
@@ -49,7 +48,7 @@ protected:
 	void EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason); // 매치 종료 처리
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
-	double HidingDuration = 25.0; // 숨는 시간 
+	double HidingDuration = 30.0; // 숨는 시간 
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
 	double PreChaseDuration = 5.0; // 추격 직전 대기 시간
@@ -58,6 +57,7 @@ protected:
 	double ChasingDuration = 180.0; // 추격 시간
 
 	FTimerHandle PhaseTimerHandle; // 단계 전환용 타이머
+
 private:
     void TryStartHiding();
 };
