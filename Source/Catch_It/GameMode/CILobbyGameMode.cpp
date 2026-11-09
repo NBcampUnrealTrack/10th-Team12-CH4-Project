@@ -6,6 +6,7 @@
 #include "State/CIPlayerState.h"
 #include "State/CIGameStateBase.h"
 #include "Engine/World.h"
+#include "Instance/CIGameInstance.h"
 #include "GameFramework/PlayerController.h"
 #include "TimerManager.h"
 
@@ -290,10 +291,18 @@ void ACILobbyGameMode::TravelToMuseum()
         return;
     }
 
-    // 참가자 ID는 Seamless Travel의 PlayerState 복사에서도 유지된다.
-    TArray<FString> MatchPlayerIds;
+    UCIGameInstance* MatchInstance = GetGameInstance<UCIGameInstance>();
+    if (!MatchInstance)
+    {
+        // 접속 요청 플레이어 명단을 저장할 GameInstance가 없음을 알리고 레벨이동 정지.
+        UE_LOG(LogTemp, Error, TEXT("[MatchEntry] CIGameInstance is not configured; server travel cancelled."));
+        return;
+    }
 
-    // 로비에서 결정된 역할을 실제 게임 역할로 확정하고, 맵 이동 시에도 유지한다.
+    // 참가자 ID는 Seamless Travel의 PlayerState 복사에서도 유지.
+    TArray<int32> MatchPlayerIds;
+
+    // 로비에서 결정된 역할을 실제 게임 역할로 확정하고, 맵 이동 시에도 유지.
     for (APlayerState* PlayerState : GameState->PlayerArray)
     {
         if (!IsValid(PlayerState) || PlayerState->IsInactive())
@@ -305,21 +314,23 @@ void ACILobbyGameMode::TravelToMuseum()
         {
             // 로비 화면에서 선택한 역할을 확정하고 서버에 업데이트.
             CIPlayerState->SetPlayerRole(CIPlayerState->PreferredRole);
-            MatchPlayerIds.Add(FString::FromInt(CIPlayerState->GetPlayerId()));
+            MatchPlayerIds.Add(CIPlayerState->GetPlayerId());
 
             UE_LOG(LogTemp, Display, TEXT("[Lobby] Final role: %s -> %s"),
                 *CIPlayerState->GetPlayerName(), *UEnum::GetValueAsString(CIPlayerState->PlayerRole));
         }
     }
 
+    // 접속 요청 플레이어 목록을 GameInstance에 저장.
+    MatchInstance->InitializeMatchEntry(MatchPlayerIds);
+    // 중복 요청을 방지하기 위해 bTravelRequested를 True로 변경.
     bTravelRequested = true;
     UE_LOG(LogTemp, Display, TEXT("[Lobby] Traveling to /Game/Maps/L_CatchIt_HideAndChase_P01"));
-    // 새 GameState가 기다릴 참가자를 알 수 있도록 명단을 맵 이동 옵션에 포함.
-    const FString TravelURL = FString::Printf(
-        TEXT("/Game/Maps/L_CatchIt_HideAndChase_P01?MatchPlayers=%s"),
-        *FString::Join(MatchPlayerIds, TEXT(",")));
-    if (!GetWorld()->ServerTravel(TravelURL))
+
+    if (!GetWorld()->ServerTravel(TEXT("/Game/Maps/L_CatchIt_HideAndChase_P01")))
     {
+        // 이동할 레벨이 없을 경우, 접속 요청 플레이어 목록을 초기화.
+        MatchInstance->ResetMatchEntry();
         // 게임 시작 요청을 false로 변경.
         bTravelRequested = false;
         if (ACIGameStateBase* LobbyState = GetGameState<ACIGameStateBase>())

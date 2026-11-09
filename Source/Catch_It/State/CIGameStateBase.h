@@ -14,30 +14,6 @@ class CATCH_IT_API ACIGameStateBase : public AGameStateBase
 	GENERATED_BODY()
 	
 public:
-    // 접속 확인을 위한 준비 함수.
-    void InitializeMatchEntry(const TArray<int32>& PlayerIds);
-	// 예상 접속 플레이어 인지 확인하는 함수.
-    bool IsExpectedMatchPlayer(int32 PlayerId) const;
-	// 접속 완료 플레이어 인지 확인하는 함수.
-    bool HasPlayerEnteredMatch(int32 PlayerId) const;
-	// 방금 접속 완료했는지 확인하는 함수.
-    bool MarkPlayerEnteredMatch(int32 PlayerId);
-	// 게임에서 나간 플레이어를 처리하는 함수.
-    void RemoveMatchParticipant(int32 PlayerId);
-	// 모든 플레이어 접속 완료를 확인하는 함수.
-    bool HaveAllPlayersEnteredMatch() const;
-
-	// 예상 접속 플레이어 목록 Getter 함수.
-    int32 GetExpectedMatchPlayerCount() const
-	{
-		return ExpectedMatchPlayerIds.Num();
-	}
-	// 접속 완료 플레이어 목록 Getter 함수.
-    int32 GetEnteredMatchPlayerCount() const
-	{
-		return EnteredMatchPlayerIds.Num();
-	}
-
 	void SetPhase(ECIMatchPhase NewPhase, double Duration); // 단계 설정 함수
 
 	void SetMatchResult(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason); // 매치 결과 기록
@@ -65,9 +41,4 @@ protected:
 	void OnRep_Phase(); // 단계 바뀌었을때 호출
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override; // 어떤 변수를 복제할지 정하는 함수
-private:
-	// 예상 접속 플레이어 목록.
-    TSet<int32> ExpectedMatchPlayerIds;
-	// 접속 완료 플레이어 목록.
-    TSet<int32> EnteredMatchPlayerIds;
 };
