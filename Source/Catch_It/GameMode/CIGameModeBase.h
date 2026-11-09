@@ -16,9 +16,7 @@ class CATCH_IT_API ACIGameModeBase : public AGameModeBase
 public:
 	ACIGameModeBase();
 	
-    virtual void InitGameState() override;
     virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
-    virtual void Logout(AController* Exiting) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 
     // 준비 완료 RPC를 받은 컨트롤러가 호출. 서버에서 유효성을 확인한다.
@@ -44,17 +42,22 @@ protected:
 	virtual void Logout(AController* Exiting) override; // 플레이어가 나갔을 때 호출. 나간 플레이어 패배
 
 	void StartHiding();     // 숨는 시간 시작
+	void StartPreChase();   // 추격 직전 대기 시작
 	void StartChasing();    // 추격 시작
 
 	void EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason); // 매치 종료 처리
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
-	double HidingDuration = 25.0; // 숨는 시간 
+	double HidingDuration = 30.0; // 숨는 시간 
+
+	UPROPERTY(EditDefaultsOnly, Category = "Match")
+	double PreChaseDuration = 5.0; // 추격 직전 대기 시간
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
 	double ChasingDuration = 180.0; // 추격 시간
 
 	FTimerHandle PhaseTimerHandle; // 단계 전환용 타이머
+
 private:
     void TryStartHiding();
 };

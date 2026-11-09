@@ -1,4 +1,4 @@
-#include "GameMode/CIGameModeBase.h"
+﻿#include "GameMode/CIGameModeBase.h"
 #include "State/CIGameStateBase.h"
 #include "State/CIPlayerState.h"
 #include "UI/CIMatchHUD.h"
@@ -7,8 +7,7 @@
 #include "TimerManager.h"
 #include "Catch_ItPlayerController.h"
 #include "GameFramework/Pawn.h"
-#include "Kismet/GameplayStatics.h"
-#include "String/LexFromString.h"
+#include "Instance/CIGameInstance.h"
 
 #if WITH_EDITOR
 static TAutoConsoleVariable<int32> CVarCIHUDPreview(
@@ -51,7 +50,20 @@ void ACIGameModeBase::StartHiding()
 
 	CIGameState->SetPhase(ECIMatchPhase::Hiding, HidingDuration); // 숨는 시간 시작
 
-	GetWorldTimerManager().SetTimer(PhaseTimerHandle, this, &ACIGameModeBase::StartChasing, static_cast<float>(HidingDuration), false);  // 숨는 시간이 끝나면 StartChasing 호출
+	GetWorldTimerManager().SetTimer(PhaseTimerHandle, this, &ACIGameModeBase::StartPreChase, static_cast<float>(HidingDuration), false);  // 숨는 시간이 끝나면 StartPreChase 호출
+}
+
+void ACIGameModeBase::StartPreChase()
+{
+	ACIGameStateBase* CIGameState = GetCIGameState(); // 게임 스테이트 가져오기
+	if (!CIGameState) // 안돼있으면 리턴
+	{
+		return;
+	}
+
+	CIGameState->SetPhase(ECIMatchPhase::PreChase, PreChaseDuration); // 추격 직전 대기 시작
+
+	GetWorldTimerManager().SetTimer(PhaseTimerHandle, this, &ACIGameModeBase::StartChasing, static_cast<float>(PreChaseDuration), false); // 대기 시간이 끝나면 StartChasing 호출
 }
 
 void ACIGameModeBase::StartChasing()
@@ -115,7 +127,10 @@ void ACIGameModeBase::OnChaseTimeOver()
 void ACIGameModeBase::Logout(AController* Exiting)
 {
 	ACIGameStateBase* CIGameState = GetCIGameState();
-	const bool bInMatch = CIGameState && (CIGameState->Phase == ECIMatchPhase::Hiding || CIGameState->Phase == ECIMatchPhase::Chasing); // 지금 게임이 진행중인지.
+	const bool bInMatch = CIGameState && 
+		(CIGameState->Phase == ECIMatchPhase::Hiding || 
+	     CIGameState->Phase == ECIMatchPhase::PreChase || 
+		 CIGameState->Phase == ECIMatchPhase::Chasing); // 지금 게임이 진행중인지.
 
 	if (bInMatch && Exiting)
 	{
@@ -139,7 +154,18 @@ void ACIGameModeBase::Logout(AController* Exiting)
 		}
 	}
 
-	Super::Logout(Exiting); // 엔진의 기본 퇴장 처리
+    // 게임 종료한 플레이어를 목록에서 제거.
+    if (UCIGameInstance* MatchInstance = GetGameInstance<UCIGameInstance>())
+    {
+        if (APlayerState* State = Exiting ? Exiting->GetPlayerState<APlayerState>() : nullptr)
+        {
+            MatchInstance->RemoveMatchParticipant(State->GetPlayerId());
+        }
+    }
+
+    Super::Logout(Exiting);
+    // 대기 중인 참가자의 진입 완료 여부를 다시 확인.
+    TryStartHiding();
 }
 
 void ACIGameModeBase::EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason)
@@ -188,39 +214,21 @@ void ACIGameModeBase::PostLogin(APlayerController* NewPlayer)
 #endif
 }
 
-void ACIGameModeBase::InitGameState()
-{
-    Super::InitGameState();
-
-    // GameState는 맵마다 새로 생성되므로 로비가 이동 옵션으로 보낸 명단을 복원.
-    const FString PlayerIdsOption = UGameplayStatics::ParseOption(OptionsString, TEXT("MatchPlayers"));
-    TArray<FString> IdStrings;
-    PlayerIdsOption.ParseIntoArray(IdStrings, TEXT(","), true);
-    TArray<int32> PlayerIds;
-    for (const FString& IdString : IdStrings)
-    {
-        int32 PlayerId = INDEX_NONE;
-        if (LexTryParseString(PlayerId, *IdString) && PlayerId >= 0)
-        {
-            PlayerIds.AddUnique(PlayerId);
-        }
-    }
-
-    if (ACIGameStateBase* MatchState = GetCIGameState())
-    {
-        MatchState->InitializeMatchEntry(PlayerIds);
-        UE_LOG(LogTemp, Display, TEXT("[MatchEntry] Waiting for %d lobby participants."), PlayerIds.Num());
-    }
-}
-
 void ACIGameModeBase::HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer)
 {
     // 기본 폰 생성과 Seamless Travel의 플레이어 초기화를 먼저 진행.
     Super::HandleStartingNewPlayer_Implementation(NewPlayer);
 
+    UCIGameInstance* MatchInstance = GetGameInstance<UCIGameInstance>();
     ACIGameStateBase* MatchState = GetCIGameState();
     ACIPlayerState* State = NewPlayer ? NewPlayer->GetPlayerState<ACIPlayerState>() : nullptr;
-    if (!MatchState || !State || !MatchState->IsExpectedMatchPlayer(State->GetPlayerId())) return;
+
+	// GameInstance, GameState, PlayerState가 유효한지 확인.
+	// 이미 플레이어가 접속 요청 플레이어 목록에 있는지 확인.
+	if (!MatchInstance || !MatchState || !State || !MatchInstance->IsExpectedMatchPlayer(State->GetPlayerId()))
+	{
+		return;
+	}
 
     if (ACatch_ItPlayerController* Controller = Cast<ACatch_ItPlayerController>(NewPlayer))
     {
@@ -235,10 +243,12 @@ void ACIGameModeBase::HandleStartingNewPlayer_Implementation(APlayerController* 
 
 bool ACIGameModeBase::NotifyPlayerEnteredMatch(APlayerController* Player)
 {
+    UCIGameInstance* MatchInstance = GetGameInstance<UCIGameInstance>();
     ACIGameStateBase* MatchState = GetCIGameState();
     ACIPlayerState* State = Player ? Player->GetPlayerState<ACIPlayerState>() : nullptr;
-    if (!MatchState || !IsValid(State) || State->IsInactive() ||
-        !MatchState->IsExpectedMatchPlayer(State->GetPlayerId()) ||
+
+    if (!MatchInstance || !MatchState || !IsValid(State) || State->IsInactive() ||
+        !MatchInstance->IsExpectedMatchPlayer(State->GetPlayerId()) ||
         !Player->HasClientLoadedCurrentWorld() || !IsValid(Player->GetPawn()) ||
         (State->PlayerRole != ECIPlayerRole::Police && State->PlayerRole != ECIPlayerRole::Thief))
     {
@@ -246,12 +256,18 @@ bool ACIGameModeBase::NotifyPlayerEnteredMatch(APlayerController* Player)
     }
 
     // 지연된 중복 알림에도 확인 응답을 보내되 인원수와 타이머는 다시 갱신하지 않는다.
-    if (MatchState->HasPlayerEnteredMatch(State->GetPlayerId())) return true;
-    if (MatchState->Phase != ECIMatchPhase::WaitingForPlayers) return false;
+	if (MatchInstance->HasPlayerEnteredMatch(State->GetPlayerId()))
+	{
+		return true;
+	}
+	if (MatchState->Phase != ECIMatchPhase::WaitingForPlayers)
+	{
+		return false;
+	}
 
-    MatchState->MarkPlayerEnteredMatch(State->GetPlayerId());
+    MatchInstance->MarkPlayerEnteredMatch(State->GetPlayerId());
     UE_LOG(LogTemp, Display, TEXT("[MatchEntry] Entered %d/%d: %s (PlayerId=%d)"),
-        MatchState->GetEnteredMatchPlayerCount(), MatchState->GetExpectedMatchPlayerCount(),
+        MatchInstance->GetEnteredMatchPlayerCount(), MatchInstance->GetExpectedMatchPlayerCount(),
         *State->GetPlayerName(), State->GetPlayerId());
     TryStartHiding();
     return true;
@@ -259,27 +275,19 @@ bool ACIGameModeBase::NotifyPlayerEnteredMatch(APlayerController* Player)
 
 void ACIGameModeBase::TryStartHiding()
 {
+    UCIGameInstance* MatchInstance = GetGameInstance<UCIGameInstance>();
     ACIGameStateBase* MatchState = GetCIGameState();
-    if (!MatchState || MatchState->Phase != ECIMatchPhase::WaitingForPlayers ||
-        !MatchState->HaveAllPlayersEnteredMatch()) return;
+	//
+	if (!MatchInstance || !MatchState || MatchState->Phase != ECIMatchPhase::WaitingForPlayers ||
+		!MatchInstance->HaveAllPlayersEnteredMatch())
+	{
+		return;
+	}
 
     // 숨기 시간의 기준은 서버. 기존 HUD는 복제된 종료 시각으로 남은 시간을 표시.
-    MatchState->SetPhase(ECIMatchPhase::Hiding, HidingDuration);
+    // 숨기 단계와 추격 전환 타이머를 같이 시작함
+    StartHiding();
     MatchState->ForceNetUpdate();
     UE_LOG(LogTemp, Display, TEXT("[MatchEntry] All %d participants entered. Hiding started for %.1f seconds."),
-        MatchState->GetExpectedMatchPlayerCount(), HidingDuration);
-}
-
-void ACIGameModeBase::Logout(AController* Exiting)
-{
-    // 접속이 종료된 플레이어 때문에 나머지 참가자가 계속 기다리지 않도록 명단에서 제외.
-    if (ACIGameStateBase* MatchState = GetCIGameState())
-    {
-        if (APlayerState* State = Exiting ? Exiting->GetPlayerState<APlayerState>() : nullptr)
-        {
-            MatchState->RemoveMatchParticipant(State->GetPlayerId());
-        }
-    }
-    Super::Logout(Exiting);
-    TryStartHiding();
+        MatchInstance->GetExpectedMatchPlayerCount(), HidingDuration);
 }

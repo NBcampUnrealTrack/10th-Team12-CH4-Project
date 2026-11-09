@@ -1,4 +1,4 @@
-﻿#include "CISearchFurniture.h"
+#include "CISearchFurniture.h"
 #include "CIInventoryComponent.h"
 #include "Net/UnrealNetwork.h"
 
@@ -57,11 +57,7 @@ void ACISearchFurniture::OnRep_Searched()
 	UE_LOG(LogTemp, Log, TEXT("[Furniture][%s] %s searched = %d"),
 		GetNetMode() == NM_DedicatedServer ? TEXT("Server") : TEXT("Client"), *GetName(), bSearched ? 1 : 0);
 
-	// 테스트를 위한 임시 연출: 화면이 있는 쪽에서만 크기를 절반으로 줄임
-	if (bSearched && GetNetMode() != NM_DedicatedServer)
-	{
-		SetActorScale3D(GetActorScale3D() * 0.5f);
-	}
+	// 수색 완료 여부만 갱신함. 메시 크기와 충돌은 서버/클라이언트 모두 그대로 유지함
 }
 
 void ACISearchFurniture::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

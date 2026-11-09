@@ -155,6 +155,8 @@ void ACatch_ItPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason
 	// 서버에 접속이 완료되기 전에 접속을 해제할 경우, TimerHandle을 Clear.
     GetWorldTimerManager().ClearTimer(MatchEntryCheckTimer);
     Super::EndPlay(EndPlayReason);
+}
+
 void ACatch_ItPlayerController::ServerForfeitMatch_Implementation()
 {
 	if (ACIGameModeBase* Mode = GetWorld()->GetAuthGameMode<ACIGameModeBase>())

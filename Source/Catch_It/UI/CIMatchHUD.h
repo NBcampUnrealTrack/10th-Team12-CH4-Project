@@ -23,13 +23,16 @@ public:
     void CloseMatchMenu();
 
 private:
-    // 내 입력 설정과 앞쪽 창문을 확인해서 벽 넘기 안내만 갱신함
+    // 수색/은신 안내를 먼저 확인하고, 대상이 없으면 벽 넘기 안내 확인함
     void UpdateVaultPrompt();
+    // 팀원 컴포넌트와 같은 거리와 채널로 수색/은신 대상을 찾음
+    bool UpdateFurniturePrompt();
+    void ShowContextPrompt(const FText& Key, const FText& Action);
 
     UPROPERTY(Transient)
     TObjectPtr<UUserWidget> VaultPrompt;
 
-    // 기존 상호작용 위젯을 재사용함. 수색 안내와는 별도 인스턴스임
+    // 수색/은신/벽 넘기에서 같은 상호작용 위젯을 재사용함
     UPROPERTY(Transient)
     TSubclassOf<UUserWidget> VaultPromptClass;
 
