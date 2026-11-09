@@ -1,5 +1,10 @@
 #include "UI/CIMatchHUD.h"
 #include "UI/CIVaultWindow.h"
+#include "Interaction/CIInteractionComponent.h"
+#include "Interaction/CIInteractable.h"
+#include "Interaction/CISearchFurniture.h"
+#include "Interaction/CIHidingFurniture.h"
+#include "Engine/OverlapResult.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
@@ -133,6 +138,7 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
 void ACIMatchHUD::UpdateVaultPrompt()
 {
     if (VaultPrompt) VaultPrompt->SetVisibility(ESlateVisibility::Collapsed);
+    if (UpdateFurniturePrompt()) return;
 
     APlayerController* Controller = GetOwningPlayerController();
     const ACIPlayerState* State = Controller ? Controller->GetPlayerState<ACIPlayerState>() : nullptr;
@@ -177,9 +183,78 @@ void ACIMatchHUD::UpdateVaultPrompt()
     if (GetWorld()->OverlapBlockingTestByProfile(Destination, Capsule->GetComponentQuat(),
         Capsule->GetCollisionProfileName(), Capsule->GetCollisionShape(), Params)) return;
 
+    ShowContextPrompt(DisplayKey.GetDisplayName(), NSLOCTEXT("CIMatchHUD", "VaultAction", "벽 넘기"));
+}
+
+bool ACIMatchHUD::UpdateFurniturePrompt()
+{
+    APlayerController* Controller = GetOwningPlayerController();
+    APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+    const ACIPlayerState* State = Controller ? Controller->GetPlayerState<ACIPlayerState>() : nullptr;
+    const UCIInteractionComponent* Interaction = Pawn ? Pawn->FindComponentByClass<UCIInteractionComponent>() : nullptr;
+    if (!Pawn || !State || State->PlayerRole == ECIPlayerRole::None || !Interaction || MatchMenu || bResultShown) return false;
+
+    // 원본 컴포넌트의 설정을 읽기만 함. 실제 F 입력과 RPC는 팀원 코드가 처리함
+    const FFloatProperty* RangeProperty = FindFProperty<FFloatProperty>(Interaction->GetClass(), TEXT("InteractRange"));
+    const FByteProperty* ChannelProperty = FindFProperty<FByteProperty>(Interaction->GetClass(), TEXT("InteractChannel"));
+    if (!RangeProperty || !ChannelProperty) return false;
+    const float Range = RangeProperty->GetPropertyValue_InContainer(Interaction);
+    const ECollisionChannel Channel = static_cast<ECollisionChannel>(ChannelProperty->GetPropertyValue_InContainer(Interaction));
+    TArray<FOverlapResult> Overlaps;
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(FurnitureHUD), false, Pawn);
+    GetWorld()->OverlapMultiByChannel(Overlaps, Pawn->GetActorLocation(), FQuat::Identity,
+        Channel, FCollisionShape::MakeSphere(Range), Params);
+
+    // 서버가 고르는 방식과 같이, CanInteract가 true인 대상 중 중심이 가장 가까운 것을 고름
+    AActor* Best = nullptr;
+    double BestDistance = TNumericLimits<double>::Max();
+    for (const FOverlapResult& Result : Overlaps)
+    {
+        AActor* Candidate = Result.GetActor();
+        const ICIInteractable* Interactable = Cast<ICIInteractable>(Candidate);
+        if (!IsValid(Candidate) || !Interactable || !Interactable->CanInteract(Pawn)) continue;
+        const double Distance = FVector::DistSquared(Pawn->GetActorLocation(), Candidate->GetActorLocation());
+        if (Distance < BestDistance) { BestDistance = Distance; Best = Candidate; }
+    }
+
+    FText ActionText;
+    if (const ACIHidingFurniture* Hiding = Cast<ACIHidingFurniture>(Best))
+    {
+        // 본인이 숨은 경우에만 나오기로 표시함. 경찰에게 안에 누가 있는지는 알려주지 않음
+        const FObjectProperty* HiderProperty = FindFProperty<FObjectProperty>(Hiding->GetClass(), TEXT("HiddenActor"));
+        const bool bInside = HiderProperty && HiderProperty->GetObjectPropertyValue_InContainer(Hiding) == Pawn;
+        if (Controller->IsMoveInputIgnored() && !bInside) return false;
+        ActionText = bInside ? NSLOCTEXT("CIMatchHUD", "LeaveHiding", "나오기")
+            : State->PlayerRole == ECIPlayerRole::Police ? NSLOCTEXT("CIMatchHUD", "CheckHiding", "확인")
+            : NSLOCTEXT("CIMatchHUD", "EnterHiding", "은신");
+    }
+    else if (Cast<ACISearchFurniture>(Best) && !Controller->IsMoveInputIgnored())
+    {
+        ActionText = NSLOCTEXT("CIMatchHUD", "SearchFurniture", "수색");
+    }
+    else return false;
+
+    const FObjectProperty* ActionProperty = FindFProperty<FObjectProperty>(Pawn->GetClass(), TEXT("InteractAction"));
+    const UInputAction* InputAction = ActionProperty ? Cast<UInputAction>(ActionProperty->GetObjectPropertyValue_InContainer(Pawn)) : nullptr;
+    const ULocalPlayer* LocalPlayer = Controller->GetLocalPlayer();
+    const UEnhancedInputLocalPlayerSubsystem* Input = LocalPlayer ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
+    if (!Input || !InputAction) return false;
+    for (const FKey& Key : Input->QueryKeysMappedToAction(InputAction))
+    {
+        if (Key.IsValid() && !Key.IsGamepadKey())
+        {
+            ShowContextPrompt(Key.GetDisplayName(), ActionText);
+            return true;
+        }
+    }
+    return false;
+}
+
+void ACIMatchHUD::ShowContextPrompt(const FText& Key, const FText& Action)
+{
     if (!VaultPrompt && VaultPromptClass)
     {
-        VaultPrompt = CreateWidget<UUserWidget>(Controller, VaultPromptClass);
+        VaultPrompt = CreateWidget<UUserWidget>(GetOwningPlayerController(), VaultPromptClass);
         if (VaultPrompt) VaultPrompt->AddToPlayerScreen(1);
     }
     if (!VaultPrompt) return;
@@ -191,12 +266,10 @@ void ACIMatchHUD::UpdateVaultPrompt()
     if (!Switcher || !SearchState || !KeyText || !ActionText) return;
 
     Switcher->SetActiveWidget(SearchState);
-    // 한 글자용 키 영역에 긴 키 이름을 넣으면 겹쳐서 한 텍스트로 묶음
+    // 키와 동작을 한 텍스트로 묶어서 긴 키 이름도 겹치지 않게 함
     KeyText->SetVisibility(ESlateVisibility::Collapsed);
     ActionText->SetAutoWrapText(false);
-    ActionText->SetText(FText::Format(
-        NSLOCTEXT("CIMatchHUD", "VaultPromptWithKey", "[{0}] 벽 넘기"), DisplayKey.GetDisplayName()));
-
+    ActionText->SetText(FText::Format(NSLOCTEXT("CIMatchHUD", "ContextAction", "[{0}] {1}"), Key, Action));
     VaultPrompt->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
