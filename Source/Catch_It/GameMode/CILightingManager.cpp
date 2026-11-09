@@ -1,6 +1,6 @@
 ﻿#include "GameMode/CILightingManager.h"
 #include "State/CIGameStateBase.h"
-#include "Components/LightComponent.h"
+#include "Components/LightComponentBase.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
@@ -22,10 +22,10 @@ void ACILightingManager::BeginPlay()
 	// 각 액터에 붙은 라이트 컴포넌트를 목록에 저장
 	for (AActor* Actor : TaggedActors)
 	{
-		TArray<ULightComponent*> LightComponents; // 라이트 컴포넌트 배열
-		Actor->GetComponents<ULightComponent>(LightComponents);
+		TArray<ULightComponentBase*> LightComponents; // 라이트 컴포넌트 배열
+		Actor->GetComponents<ULightComponentBase>(LightComponents);
 
-		for (ULightComponent* Light : LightComponents)
+		for (ULightComponentBase* Light : LightComponents)
 		{
 			LevelLights.Add(Light);
 		}
@@ -56,7 +56,7 @@ void ACILightingManager::HandlePhaseChanged(ECIMatchPhase NewPhase)
 
 void ACILightingManager::SetLevelLightsEnabled(bool bEnabled)
 {
-	for (ULightComponent* Light : LevelLights)
+	for (ULightComponentBase* Light : LevelLights)
 	{
 		if (IsValid(Light)) // 라이트가 제거됐을 수 있으니 확인
 		{

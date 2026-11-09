@@ -1,4 +1,4 @@
-#include "GameMode/CIGameModeBase.h"
+﻿#include "GameMode/CIGameModeBase.h"
 #include "State/CIGameStateBase.h"
 #include "State/CIPlayerState.h"
 #include "UI/CIMatchHUD.h"
@@ -51,7 +51,20 @@ void ACIGameModeBase::StartHiding()
 
 	CIGameState->SetPhase(ECIMatchPhase::Hiding, HidingDuration); // 숨는 시간 시작
 
-	GetWorldTimerManager().SetTimer(PhaseTimerHandle, this, &ACIGameModeBase::StartChasing, static_cast<float>(HidingDuration), false);  // 숨는 시간이 끝나면 StartChasing 호출
+	GetWorldTimerManager().SetTimer(PhaseTimerHandle, this, &ACIGameModeBase::StartPreChase, static_cast<float>(HidingDuration), false);  // 숨는 시간이 끝나면 StartPreChase 호출
+}
+
+void ACIGameModeBase::StartPreChase()
+{
+	ACIGameStateBase* CIGameState = GetCIGameState(); // 게임 스테이트 가져오기
+	if (!CIGameState) // 안돼있으면 리턴
+	{
+		return;
+	}
+
+	CIGameState->SetPhase(ECIMatchPhase::PreChase, PreChaseDuration); // 추격 직전 대기 시작
+
+	GetWorldTimerManager().SetTimer(PhaseTimerHandle, this, &ACIGameModeBase::StartChasing, static_cast<float>(PreChaseDuration), false); // 대기 시간이 끝나면 StartChasing 호출
 }
 
 void ACIGameModeBase::StartChasing()
@@ -115,7 +128,10 @@ void ACIGameModeBase::OnChaseTimeOver()
 void ACIGameModeBase::Logout(AController* Exiting)
 {
 	ACIGameStateBase* CIGameState = GetCIGameState();
-	const bool bInMatch = CIGameState && (CIGameState->Phase == ECIMatchPhase::Hiding || CIGameState->Phase == ECIMatchPhase::Chasing); // 지금 게임이 진행중인지.
+	const bool bInMatch = CIGameState && 
+		(CIGameState->Phase == ECIMatchPhase::Hiding || 
+	     CIGameState->Phase == ECIMatchPhase::PreChase || 
+		 CIGameState->Phase == ECIMatchPhase::Chasing); // 지금 게임이 진행중인지.
 
 	if (bInMatch && Exiting)
 	{
