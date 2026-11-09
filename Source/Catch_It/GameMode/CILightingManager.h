@@ -6,7 +6,7 @@
 #include "CILightingManager.generated.h"
 
 
-class ULightComponent;
+class ULightComponentBase;
 
 UCLASS()
 class CATCH_IT_API ACILightingManager : public AActor
@@ -24,13 +24,13 @@ protected:
 	UFUNCTION()
 	void HandlePhaseChanged(ECIMatchPhase NewPhase); // 단계 바뀌면 호출
 
-	void SetLevelLightsEnabled(bool bEnable); // 레벨라이트 끄기/켜기
+	void SetLevelLightsEnabled(bool bEnabled); // 레벨라이트 끄기/켜기
 
 	UPROPERTY(EditAnywhere, Category = "Lighting")
 	FName LevelLightTag = TEXT("LevelLight");
 
 	UPROPERTY()
-	TArray<TObjectPtr<ULightComponent>> LevelLights;
+	TArray<TObjectPtr<ULightComponentBase>> LevelLights;
 
 	FTimerHandle BindRetryTimerHandle;
 };

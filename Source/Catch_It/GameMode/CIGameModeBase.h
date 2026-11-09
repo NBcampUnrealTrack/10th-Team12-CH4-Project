@@ -42,12 +42,16 @@ protected:
 	virtual void Logout(AController* Exiting) override; // 플레이어가 나갔을 때 호출. 나간 플레이어 패배
 
 	void StartHiding();     // 숨는 시간 시작
+	void StartPreChase();   // 추격 직전 대기 시작
 	void StartChasing();    // 추격 시작
 
 	void EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason); // 매치 종료 처리
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
 	double HidingDuration = 30.0; // 숨는 시간 
+
+	UPROPERTY(EditDefaultsOnly, Category = "Match")
+	double PreChaseDuration = 5.0; // 추격 직전 대기 시간
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
 	double ChasingDuration = 180.0; // 추격 시간
