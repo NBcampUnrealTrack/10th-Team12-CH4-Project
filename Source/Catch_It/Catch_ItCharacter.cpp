@@ -346,8 +346,8 @@ void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 		return;
 	}
 
-	// 캐릭터가 1초에 회전할 수 있는 최대 각도
-	constexpr float TurnSpeed = 540.0f;
+	// 마우스 방향에 빠르게 반응하면서 자연스러운 회전 유지
+	constexpr float TurnSpeed = 1800.0f;
 
 	// 캐릭터 중심과 마우스 사이의 최소 월드 거리 (cm)
 	constexpr float MinAimDistance = 3.0f;
