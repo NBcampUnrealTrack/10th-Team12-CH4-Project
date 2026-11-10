@@ -2,6 +2,8 @@
 //아ㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏ
 
 #include "Catch_ItCharacter.h"
+#include "EngineUtils.h"
+#include "UI/CIVaultWindow.h"
 
 #include "Interaction/CIInteractionComponent.h"
 
@@ -274,20 +276,151 @@ void ACatch_ItCharacter::OnAttack()
 	}
 }
 
+
 void ACatch_ItCharacter::OnVault()
 {
-	// 도둑이 아닌 플레이어는 창문을 넘을 수 없다.
-	if (CurrentPlayerRole != ECIPlayerRole::Thief)
+	// 자신이 조종하는 캐릭터에서만 입력 요청을 처리한다.
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	// 경찰의 요청은 서버에서 거부된다.
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Vault] Spacebar Pressed")
+	);
+
+	// 클라이언트에서 Dedicated Server로 창문 넘기 요청
+	ServerTryVault();
+}
+
+void ACatch_ItCharacter::ServerTryVault_Implementation()
+{
+	// 서버에서만 실행한다.
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	// 서버의 최종 역할 확인
+	const ACIPlayerState* State =
+		GetPlayerState<ACIPlayerState>();
+
+	if (!State || State->PlayerRole != ECIPlayerRole::Thief)
 	{
 		UE_LOG(
 			LogTemp,
 			Warning,
-			TEXT("[INPUT] Vault Blocked - Not Thief")
+			TEXT("[Vault] Server Rejected - Not Thief")
 		);
 
 		return;
 	}
+
+
+	// 연속 창문 넘기 제한
+	const float CurrentTime =
+		GetWorld()->GetTimeSeconds();
+
+	if (
+		CurrentTime - LastSuccessfulVaultTime
+		< VaultCooldownSeconds
+		)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Vault] Server Rejected - Cooldown")
+		);
+
+		return;
+	}
+
+
+	// 주변 창문 검색
+	ACIVaultWindow* BestWindow = nullptr;
+
+	// 가장 가까운 창문을 찾기 위한 거리
+	float BestDistanceSquared =
+		TNumericLimits<float>::Max();
+
+	// 현재 서버 월드에 존재하는 CIVaultWindow 검색
+	for (
+		TActorIterator<ACIVaultWindow> It(GetWorld());
+		It;
+		++It
+		)
+	{
+		ACIVaultWindow* Window = *It;
+
+		if (!IsValid(Window))
+		{
+			continue;
+		}
+
+		// 해당 창문을 사용할 수 있는 거리에 있는지 확인
+		if (!Window->IsWithinVaultRange(this))
+		{
+			continue;
+		}
+
+		// 가까운 창문을 우선 선택한다.
+		const float DistanceSquared =
+			FVector::DistSquared2D(
+				GetActorLocation(),
+				Window->GetActorLocation()
+			);
+
+		if (DistanceSquared < BestDistanceSquared)
+		{
+			BestDistanceSquared = DistanceSquared;
+			BestWindow = Window;
+		}
+	}
+
+	// 사용할 창문이 없는 경우
+	if (!BestWindow)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Vault] Server Rejected - No Window Nearby")
+		);
+
+		return;
+	}
+
+
+	// 창문 넘기 실행
+	// 실제 넘기 가능 여부는 CIVaultWindow에서 검증한다.
+	const bool bVaultSucceeded =
+		BestWindow->TryVault(this);
+
+	if (!bVaultSucceeded)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Vault] Server Rejected - Vault Failed")
+		);
+
+		return;
+	}
+
+
+	// 성공 후 쿨다운 적용
+	LastSuccessfulVaultTime = CurrentTime;
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Vault] Server Approved - %s"),
+		*BestWindow->GetName()
+	);
 }
+
 
 void ACatch_ItCharacter::OnUseItem()
 {
