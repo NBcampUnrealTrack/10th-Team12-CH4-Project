@@ -4,6 +4,8 @@
 #include "CIFurniture.h"
 #include "State/CIPlayerState.h"
 #include "GameFramework/Pawn.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 
 // 로그에 누가 출력했는지(서버/클라이언트)를 함께 찍어줌
 static const TCHAR* GetNetRoleText(const UActorComponent* Comp)
@@ -20,6 +22,16 @@ UCIInventoryComponent::UCIInventoryComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 	SetIsReplicatedByDefault(true);
+}
+
+void UCIInventoryComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// 컴포넌트가 사라질 때 대기 중인 타이머도 정리
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ReplaceTimer);
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 bool UCIInventoryComponent::IsItemAllowedForOwner(EItemType Item) const
@@ -77,6 +89,13 @@ EAcquireResult UCIInventoryComponent::TryAcquireItem(EItemType NewItem, AActor* 
 		return EAcquireResult::Rejected;
 	}
 
+	// 같은 아이템을 이미 들고 있으면 교체도 습득도 불가. 주인에게만 알림
+	if (CurrentItem == NewItem)
+	{
+		ClientNotifyAlreadyHave(NewItem);
+		return EAcquireResult::AlreadyHave;
+	}
+
 	// 슬롯이 비어 있을시 자동 장착
 	if (CurrentItem == EItemType::None)
 	{
@@ -89,6 +108,17 @@ EAcquireResult UCIInventoryComponent::TryAcquireItem(EItemType NewItem, AActor* 
 	PendingSource = Source;
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] replace pending: %s -> %s"),
 		GetNetRoleText(this), *UEnum::GetValueAsString(CurrentItem), *UEnum::GetValueAsString(NewItem));
+
+	// 주인 클라이언트에 교체 질문을 띄우라고 알림
+	ClientRequestReplace(NewItem, CurrentItem);
+
+	// 시간 제한 타이머 시작. 답이 없으면 OnReplaceTimeout이 자동 거절
+	if (ReplaceTimeout > 0.f)
+	{
+		GetWorld()->GetTimerManager().SetTimer(
+			ReplaceTimer, this, &UCIInventoryComponent::OnReplaceTimeout, ReplaceTimeout, false);
+	}
+
 	return EAcquireResult::AwaitingReplace;
 }
 
@@ -105,6 +135,34 @@ void UCIInventoryComponent::AddKey(int32 Amount)
 	OnRep_KeyCount();
 }
 
+void UCIInventoryComponent::ClientRequestReplace_Implementation(EItemType NewItem, EItemType OldItem)
+{
+	// 본인 클라이언트에서 실행됨 -> UI가 구독 중인 이벤트로 교체 질문을 전달
+	OnReplaceRequested.Broadcast(NewItem, OldItem);
+
+	// 테스트로그
+	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] replace requested: %s -> %s"),
+		GetNetRoleText(this), *UEnum::GetValueAsString(OldItem), *UEnum::GetValueAsString(NewItem));
+}
+
+void UCIInventoryComponent::ClientCancelReplace_Implementation()
+{
+	// 본인 클라이언트에서 실행됨 -> UI가 팝업을 닫도록 알림
+	OnReplaceCancelled.Broadcast();
+
+	// 테스트 로그
+	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] replace cancelled (timeout)"), GetNetRoleText(this));
+}
+
+void UCIInventoryComponent::OnReplaceTimeout()
+{
+	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] replace timed out -> declined"), GetNetRoleText(this));
+
+	// 플레이어 화면의 팝업을 닫도록 알리고, 거절로 처리 (가구 잠금도 이때 풀림)
+	ClientCancelReplace();
+	ServerRespondReplace_Implementation(false);
+}
+
 void UCIInventoryComponent::ServerRespondReplace_Implementation(bool bAccept)
 {
 	// 대기 중인 질문이 없으면 무시(서버)
@@ -113,6 +171,13 @@ void UCIInventoryComponent::ServerRespondReplace_Implementation(bool bAccept)
 		UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] respond ignored: nothing pending"), GetNetRoleText(this));
 		return;
 	}
+
+	// 시간 제한 타이머 정리
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ReplaceTimer);
+	}
+
 	// 임시 보관 중이던 아이템과 출처 가구를 꺼내고 대기 상태 해제
 	const EItemType NewItem = PendingItem;
 	AActor* Source = PendingSource.Get();
@@ -172,12 +237,24 @@ void UCIInventoryComponent::OnRep_CurrentItem()
 {
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] %s item = %s"),
 		GetNetRoleText(this), *GetNameSafe(GetOwner()), *UEnum::GetValueAsString(CurrentItem));
+	// HUD 아이템 칸 갱신용 이벤트
+	OnItemChanged.Broadcast(CurrentItem);
 }
  
 void UCIInventoryComponent::OnRep_KeyCount()
 {
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] %s keys = %d"),
 		GetNetRoleText(this), *GetNameSafe(GetOwner()), KeyCount);
+	// HUD 열쇠 표시 갱신용 이벤트
+	OnKeyCountChanged.Broadcast(KeyCount);
+}
+
+void UCIInventoryComponent::ClientNotifyAlreadyHave_Implementation(EItemType Item)
+{
+	// 이 컴포넌트 주인의 클라이언트에서 실행됨. UI가 이 델리게이트를 받아 메시지를 띄움
+	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] already have %s"),
+		GetNetRoleText(this), *UEnum::GetValueAsString(Item));
+	OnAlreadyHave.Broadcast(Item);
 }
 
 void UCIInventoryComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
