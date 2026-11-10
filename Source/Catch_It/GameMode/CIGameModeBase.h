@@ -23,13 +23,13 @@ public:
     bool NotifyPlayerEnteredMatch(APlayerController* Player);
 
 	UFUNCTION(BlueprintCallable)
-	void StartMatch();
+	void StartMatch();	// 게임이 시작될 때, 호출
 
 	UFUNCTION(BlueprintCallable)
-	void ReportArrest(); // 경찰이 도둑을 체포했을 때 호출
+	void ReportArrest(); // 경찰이 도둑을 체포했을 때, 호출
 
 	UFUNCTION(BlueprintCallable)
-	void ReportEscape(); // 도둑이 탈출했을 때 호출
+	void ReportEscape(); // 도둑이 탈출했을 때, 호출
 
 	// 진행 중인 경기에서만 포기 처리
 	void ReportForfeit(APlayerController* Player);
@@ -59,5 +59,6 @@ protected:
 	FTimerHandle PhaseTimerHandle; // 단계 전환용 타이머
 
 private:
+	// 도둑 준비 시간을 시작하는 함수.
     void TryStartHiding();
 };
