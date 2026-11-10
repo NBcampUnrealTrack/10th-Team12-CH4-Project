@@ -1,7 +1,8 @@
-﻿#include "GameMode/CIGameModeBase.h"
+#include "GameMode/CIGameModeBase.h"
 #include "State/CIGameStateBase.h"
 #include "State/CIPlayerState.h"
 #include "UI/CIMatchHUD.h"
+#include "UI/CIFurnitureLayoutManager.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "TimerManager.h"
@@ -48,6 +49,14 @@ void ACIGameModeBase::StartHiding()
 		return;
 	}
 
+    // 두 화면에 가구가 준비되기 전에는 준비 타이머를 시작하지 않음
+    if (CIGameState->Phase != ECIMatchPhase::WaitingForPlayers) return;
+    if (!ACIFurnitureLayoutManager::AreAllPlayersReady(GetWorld()))
+    {
+        GetWorldTimerManager().SetTimer(FurnitureReadyTimer, this, &ACIGameModeBase::StartHiding, 0.1f, false);
+        return;
+    }
+    GetWorldTimerManager().ClearTimer(FurnitureReadyTimer);
 	CIGameState->SetPhase(ECIMatchPhase::Hiding, HidingDuration); // 숨는 시간 시작
 
 	GetWorldTimerManager().SetTimer(PhaseTimerHandle, this, &ACIGameModeBase::StartPreChase, static_cast<float>(HidingDuration), false);  // 숨는 시간이 끝나면 StartPreChase 호출
@@ -247,7 +256,8 @@ bool ACIGameModeBase::NotifyPlayerEnteredMatch(APlayerController* Player)
     ACIGameStateBase* MatchState = GetCIGameState();
     ACIPlayerState* State = Player ? Player->GetPlayerState<ACIPlayerState>() : nullptr;
 
-    if (!MatchInstance || !MatchState || !IsValid(State) || State->IsInactive() ||
+    if (!ACIFurnitureLayoutManager::IsPlayerReady(Player) ||
+        !MatchInstance || !MatchState || !IsValid(State) || State->IsInactive() ||
         !MatchInstance->IsExpectedMatchPlayer(State->GetPlayerId()) ||
         !Player->HasClientLoadedCurrentWorld() || !IsValid(Player->GetPawn()) ||
         (State->PlayerRole != ECIPlayerRole::Police && State->PlayerRole != ECIPlayerRole::Thief))

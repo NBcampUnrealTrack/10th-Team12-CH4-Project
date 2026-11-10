@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
@@ -60,4 +60,6 @@ protected:
 
 private:
     void TryStartHiding();
+    // 배치 수신이 끝나기 전 직접 시작 요청이 오면 잠깐 기다림
+    FTimerHandle FurnitureReadyTimer;
 };
