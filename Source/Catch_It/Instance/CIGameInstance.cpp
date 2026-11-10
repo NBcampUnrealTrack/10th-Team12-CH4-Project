@@ -1,4 +1,7 @@
-﻿#include "Instance/CIGameInstance.h"
+﻿// CIGameInstance.cpp
+
+
+#include "Instance/CIGameInstance.h"
 #include "Engine/World.h"
 
 bool UCIGameInstance::CanManageMatchEntry() const

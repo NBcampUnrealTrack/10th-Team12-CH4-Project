@@ -241,6 +241,7 @@ void ACIGameModeBase::HandleStartingNewPlayer_Implementation(APlayerController* 
 
     if (ACatch_ItPlayerController* Controller = Cast<ACatch_ItPlayerController>(NewPlayer))
     {
+		// 본 게임에 접속 확인을 요청.
         Controller->ClientBeginMatchEntryCheck();
     }
     else
@@ -255,7 +256,10 @@ bool ACIGameModeBase::NotifyPlayerEnteredMatch(APlayerController* Player)
     UCIGameInstance* MatchInstance = GetGameInstance<UCIGameInstance>();
     ACIGameStateBase* MatchState = GetCIGameState();
     ACIPlayerState* State = Player ? Player->GetPlayerState<ACIPlayerState>() : nullptr;
-
+	// Instance, State, CIPlayerState가 유효한지 확인.
+	// 관전 플레이어 인지, 이미 접속 요청이 되어있는 플레이어인지 확인.
+	// 레벨에 로딩이 되어 있고 플레이어 Pawn이 유효한지 확인.
+	// 플레이어에 역할이 정상적으로 배정 되어있는지 확인.
     if (!ACIFurnitureLayoutManager::IsPlayerReady(Player) ||
         !MatchInstance || !MatchState || !IsValid(State) || State->IsInactive() ||
         !MatchInstance->IsExpectedMatchPlayer(State->GetPlayerId()) ||
@@ -265,20 +269,24 @@ bool ACIGameModeBase::NotifyPlayerEnteredMatch(APlayerController* Player)
         return false;
     }
 
-    // 지연된 중복 알림에도 확인 응답을 보내되 인원수와 타이머는 다시 갱신하지 않는다.
+    // 이미 접속 완료 플레이어 목록에 있는 플레이어 True 반환.
 	if (MatchInstance->HasPlayerEnteredMatch(State->GetPlayerId()))
 	{
 		return true;
 	}
+	// 현재 게임 진행 상태가 도둑 준비 시간이 아닐 때, False 반환.
 	if (MatchState->Phase != ECIMatchPhase::WaitingForPlayers)
 	{
 		return false;
 	}
-
+	// 접속 완료 된 플레이어를 접속 완료 플레이어 목록에 추가.
     MatchInstance->MarkPlayerEnteredMatch(State->GetPlayerId());
+
     UE_LOG(LogTemp, Display, TEXT("[MatchEntry] Entered %d/%d: %s (PlayerId=%d)"),
         MatchInstance->GetEnteredMatchPlayerCount(), MatchInstance->GetExpectedMatchPlayerCount(),
         *State->GetPlayerName(), State->GetPlayerId());
+
+	// 다음 게임 진행 상태로 변경 가능한지 확인.
     TryStartHiding();
     return true;
 }
@@ -287,7 +295,9 @@ void ACIGameModeBase::TryStartHiding()
 {
     UCIGameInstance* MatchInstance = GetGameInstance<UCIGameInstance>();
     ACIGameStateBase* MatchState = GetCIGameState();
-	//
+	// GameInstance, GameState가 유효한지 확인.
+	// 게임 진행 상황이 도둑 준비 시간인지 확인.
+	// 모든 플레이어가 접속을 완료하였는지 확인.
 	if (!MatchInstance || !MatchState || MatchState->Phase != ECIMatchPhase::WaitingForPlayers ||
 		!MatchInstance->HaveAllPlayersEnteredMatch())
 	{
@@ -297,6 +307,7 @@ void ACIGameModeBase::TryStartHiding()
     // 숨기 시간의 기준은 서버. 기존 HUD는 복제된 종료 시각으로 남은 시간을 표시.
     // 숨기 단계와 추격 전환 타이머를 같이 시작함
     StartHiding();
+
     MatchState->ForceNetUpdate();
     UE_LOG(LogTemp, Display, TEXT("[MatchEntry] All %d participants entered. Hiding started for %.1f seconds."),
         MatchInstance->GetExpectedMatchPlayerCount(), HidingDuration);
