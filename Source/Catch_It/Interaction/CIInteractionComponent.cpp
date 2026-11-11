@@ -1,5 +1,6 @@
 ﻿#include "CIInteractionComponent.h"
 #include "CIInteractable.h"
+#include "CIInventoryComponent.h"
 #include "Engine/OverlapResult.h"
 #include "GameFramework/Pawn.h"
 #include "Components/InputComponent.h"
@@ -37,6 +38,14 @@ void UCIInteractionComponent::ServerInteract_Implementation()
 	AActor* Owner = GetOwner();
 	if (!IsValid(Owner))
 	{
+		return;
+	}
+
+	// 발견한 아이템이 있으면 이번 F 입력은 새 수색 대신 교체로 처리함
+	if (UCIInventoryComponent* Inventory = Owner->FindComponentByClass<UCIInventoryComponent>();
+		Inventory && Inventory->HasPendingReplacement())
+	{
+		Inventory->ServerRespondReplace(true);
 		return;
 	}
 
@@ -80,4 +89,19 @@ void UCIInteractionComponent::ServerInteract_Implementation()
 
 	UE_LOG(LogTemp, Log, TEXT("[Interaction][Server] %s -> Interact(%s)"), *GetNameSafe(Owner), *GetNameSafe(BestActor));
 	BestInteractable->Interact(Owner);
+}
+
+bool UCIInteractionComponent::IsActorInInteractRange(const AActor* Target) const
+{
+	const AActor* Owner = GetOwner();
+	if (!IsValid(Owner) || !IsValid(Target) || !GetWorld()) return false;
+	// 중심 거리만 재면 큰 가구 앞에서도 취소될 수 있어서 수색과 같은 겹침 검사를 씀
+	TArray<FOverlapResult> Overlaps;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(ReplaceItemRange), false, Owner);
+	GetWorld()->OverlapMultiByChannel(Overlaps, Owner->GetActorLocation(), FQuat::Identity,
+		InteractChannel, FCollisionShape::MakeSphere(InteractRange), Params);
+	return Overlaps.ContainsByPredicate([Target](const FOverlapResult& Result)
+	{
+		return Result.GetActor() == Target;
+	});
 }

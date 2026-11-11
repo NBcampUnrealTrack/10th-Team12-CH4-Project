@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
@@ -20,10 +20,10 @@ enum class EAcquireResult : uint8
 	AlreadyHave   // 이미 같은 아이템을 들고 있음
 };
 
-// 본인 클라이언트에서 발생. 교체 질문 팝업을 띄움
+// 본인 클라이언트에서 발생함. 발견한 아이템의 F 교체 안내용
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnReplaceRequested, EItemType, NewItem, EItemType, OldItem);
 
-// 본인 클라이언트에서 발생. 시간 초과로 질문이 취소됨. 팝업을 닫음
+// 교체가 끝나거나 취소됐을 때 본인 안내를 숨김
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnReplaceCancelled);
 
 // 슬롯의 아이템이 바뀌었을 때 발생. HUD의 아이템 칸 갱신용. 서버와 본인 클라이언트에서 발생
@@ -48,7 +48,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	void AddKey(int32 Amount = 1);
 
-	// 교체 질문에 대한 답을 서버에 보냄. UI의 예/아니오 버튼에서 호출.
+	// F키로 교체하거나 가구를 떠났을 때 서버에서 처리함
 	UFUNCTION(BlueprintCallable, Server, Reliable, Category = "Inventory")
 	void ServerRespondReplace(bool bAccept);
 
@@ -76,11 +76,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	bool HasKeys(int32 Required) const { return KeyCount >= Required; }
 
-	// 본인 클라이언트에서 발생. 교체 질문 팝업을 띄움
+	// 서버의 F 상호작용에서 교체 대기 여부를 확인함
+	bool HasPendingReplacement() const { return PendingItem != EItemType::None; }
+	// 본인 HUD는 발견한 아이템과 가구만 읽음
+	bool IsAwaitingReplacement() const { return bAwaitingReplacement; }
+	AActor* GetReplacementSource() const { return LocalReplacementSource.Get(); }
+	EItemType GetReplacementItem() const { return LocalReplacementItem; }
+
+	// 본인 클라이언트에서 발생함. 발견한 아이템의 F 교체 안내용
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FOnReplaceRequested OnReplaceRequested;
 
-	// 본인 클라이언트에서 발생. 시간 초과로 질문이 취소됨. 팝업을 닫음
+	// 교체가 끝나거나 취소됐을 때 본인 안내를 숨김
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FOnReplaceCancelled OnReplaceCancelled;
 
@@ -98,7 +105,7 @@ public:
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	// 교체 질문에 답이 없을 때 자동 거절까지 기다리는 시간(초). 0 이하면 시간 제한 없음.
+	// 출처 없는 테스트 지급의 대기 시간임. 실제 가구는 떠날 때 취소함
 	UPROPERTY(EditAnywhere, Category = "Inventory")
 	float ReplaceTimeout = 10.f;
 
@@ -123,11 +130,11 @@ protected:
 	UFUNCTION()
 	void OnRep_KeyCount();
 
-	// 서버 -> 본인 클라이언트: 교체 질문을 UI에 띄우라고 알림
+	// 서버에서 본인 HUD에 발견한 아이템과 가구를 알려줌
 	UFUNCTION(Client, Reliable)
-	void ClientRequestReplace(EItemType NewItem, EItemType OldItem);
+	void ClientRequestReplace(EItemType NewItem, EItemType OldItem, AActor* Source);
 
-	// 서버 -> 본인 클라이언트: 질문이 취소됐으니 팝업을 닫으라고 알림
+	// 교체 완료나 취소 후 본인 안내를 지움
 	UFUNCTION(Client, Reliable)
 	void ClientCancelReplace();
 
@@ -136,6 +143,15 @@ protected:
 	bool bIgnoreRoleForTest = false;
 
 private:
+	// 가구에서 멀어지거나 가구가 없어지면 서버에서도 대기를 취소함
+	void CheckReplacementRange();
+	bool IsReplacementSourceInRange() const;
+	FTimerHandle ReplacementRangeTimer;
+	bool bReplacementHasSource = false;
+	bool bAwaitingReplacement = false;
+	TWeakObjectPtr<AActor> LocalReplacementSource;
+	EItemType LocalReplacementItem = EItemType::None;
+
 	// 슬롯 값을 바꾸고 이벤트까지 한 번에 처리하는 내부 도우미 (서버에서 사용)
 	void SetCurrentItem(EItemType NewItem);
 
