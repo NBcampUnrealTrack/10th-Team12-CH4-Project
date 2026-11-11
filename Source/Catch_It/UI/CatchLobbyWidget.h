@@ -33,6 +33,9 @@ private:
     // 플레이어가 Ready 버튼을 눌렀을 때, 호출되는 함수.
     UFUNCTION()
     void OnClickReady();
+    // 플레이어가 로비로 나가기 버튼을 눌렀을 때, 호출되는 함수.
+    UFUNCTION()
+    void OnClickLeaveLobby();
 
 	// 플레이어가 선택한 역할을 서버에 전달하는 함수.
     void SelectRole(ECIPlayerRole Role);
@@ -78,6 +81,9 @@ private:
     // 버튼의 준비 완료 표시를 갱신할 라벨.
     UPROPERTY(meta = (BindWidget))
     TObjectPtr<UTextBlock> ReadyButtonLabel;
+    // MainMenu로 나가는 버튼.
+    UPROPERTY(meta = (BindWidget))
+    TObjectPtr<UButton> LeaveLobbyButton;
 
 	// 서버 연결 상태를 표시하는 텍스트 블록. (선택적 바인딩)
     UPROPERTY(Transient, meta = (BindWidgetOptional))

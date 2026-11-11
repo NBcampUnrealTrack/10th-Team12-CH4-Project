@@ -16,6 +16,7 @@
 #include "State/CIGameStateBase.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
+#include "Engine/GameInstance.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 
 namespace CatchLobbyWidgetPrivate
@@ -54,6 +55,11 @@ void UCatchLobbyWidget::NativeConstruct()
         // Ready 버튼의 클릭 이벤트에 OnClickReady 함수를 바인딩.
         ReadyButton->OnClicked.AddUniqueDynamic(this, &ThisClass::OnClickReady);
     }
+    if (LeaveLobbyButton)
+    {
+        // LeaveLobby 버튼의 클릭 이벤트에 OnClickLeaveLobby 함수를 바인딩.
+        LeaveLobbyButton->OnClicked.AddUniqueDynamic(this, &ThisClass::OnClickLeaveLobby);
+    }
 
     LastRoster.Empty();
 
@@ -86,6 +92,11 @@ void UCatchLobbyWidget::NativeDestruct()
         // Ready 버튼의 클릭 이벤트를 제거하여 메모리 누수를 방지.
         ReadyButton->OnClicked.RemoveDynamic(this, &ThisClass::OnClickReady);
     }
+    if (LeaveLobbyButton)
+    {
+        // LeaveLobby 버튼의 클릭 이벤트를 제거하여 메모리 누수를 방지.
+        LeaveLobbyButton->OnClicked.RemoveDynamic(this, &ThisClass::OnClickLeaveLobby);
+    }
 
     Super::NativeDestruct();
 }
@@ -115,6 +126,14 @@ void UCatchLobbyWidget::OnClickReady()
             // 플레이어의 준비 상태를 서버에 업데이트.
             PlayerState->ServerSetLobbyReady(false);
         }
+    }
+}
+void UCatchLobbyWidget::OnClickLeaveLobby()
+{
+    if (UGameInstance* Instance = GetGameInstance())
+    {
+        // 서버에서 접속을 종료하고 MainMenu로 이동하는 함수.
+        Instance->ReturnToMainMenu();
     }
 }
 
@@ -150,12 +169,16 @@ void UCatchLobbyWidget::RefreshLobby()
     {
         ThiefButton->SetIsEnabled(bPlayerInfoReady && !CIPlayerState->bLobbyReady);
     }
+    if (LeaveLobbyButton)
+    {
+        LeaveLobbyButton->SetIsEnabled(bPlayerInfoReady && !CIPlayerState->bLobbyReady);
+    }
+
     if (ReadyButton)
     {
         // 서버가 준비 완료를 확인하면 중복 클릭을 막는다.
         ReadyButton->SetIsEnabled(bPlayerInfoReady);
     }
-
     if (ReadyButtonLabel)
     {
 		// 플레이어가 준비 버튼을 눌렀을 경우, Ready 버튼의 문자를 "준비 완료"로 변경.
