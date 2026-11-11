@@ -25,10 +25,16 @@
 
 #include "State/CIPlayerState.h"
 
+
+// =====================================================
+// 01. Constructor
+// =====================================================
+
+
 ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCICharacterMovementComponent>(
-			ACharacter::CharacterMovementComponentName
-		)
+		ACharacter::CharacterMovementComponentName
+	)
 	)
 {
 	// 플레이어 충돌 확인용 캡슐크기 설정하는 코드
@@ -55,7 +61,7 @@ ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializ
 	// Dedicated Server에서 캐릭터 상태가 다른 Client에게 복제되도록 설정
 	bReplicates = true;
 	SetReplicateMovement(true);
-	
+
 	//Spring Arm 생성
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
@@ -94,12 +100,20 @@ ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializ
 }
 
 
+// =====================================================
+// 02. Engine lifecycle / inputs / replication
+// =====================================================
+
+
 void ACatch_ItCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
 	// 게임 시작 시 현재 캐릭터의 방향을 마지막으로 서버에 전송한 방향으로 저장한다.
 	LastSentFacingYaw = GetActorRotation().Yaw;
+
+	// 공격할 때 사용할 마지막 유효 마우스 목표 방향을 초기화한다.
+	LastValidMouseAimYaw = LastSentFacingYaw;
 
 	//현재 캐릭터의 초기 방향을 Replication 변수에도 저장한다.
 	if (HasAuthority())
@@ -127,13 +141,15 @@ void ACatch_ItCharacter::BeginPlay()
 	}
 }
 
+
 void ACatch_ItCharacter::PossessedBy(AController* NewController)
 {
 	Super::PossessedBy(NewController);
-	
+
 	// PlayerController에 Possess된 이후 역할 정보를 연결한다.
 	InitializePlayerRole();
 }
+
 
 void ACatch_ItCharacter::OnRep_PlayerState()
 {
@@ -143,14 +159,15 @@ void ACatch_ItCharacter::OnRep_PlayerState()
 	InitializePlayerRole();
 }
 
+
 void ACatch_ItCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-		//다른 플레이어 캐릭터는 내 마우스 커서를 기준으로 회전하면(ㅈ되겠죠)안 되기 때문에 IsLocallyControlled()를 확인합시다~
-		if (IsLocallyControlled())
-		{
-			UpdateMouseFacing(DeltaSeconds);
-		}
+	//다른 플레이어 캐릭터는 내 마우스 커서를 기준으로 회전하면(ㅈ되겠죠)안 되기 때문에 IsLocallyControlled()를 확인합시다~
+	if (IsLocallyControlled())
+	{
+		UpdateMouseFacing(DeltaSeconds);
+	}
 }
 
 
@@ -165,58 +182,80 @@ void ACatch_ItCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	{
 		return;
 	}
-		 // IA_Move가 입력되는 동안 Move() 함수를 실행하고요
-		 // W / A / S / D를 누르고 있는 동안
-		 // ETriggerEvent::Triggered가 지속적으로 발생하는지 확인해야함
-		if (MoveAction)
-		{
-			EnhancedInputComponent->BindAction(
-				MoveAction,
-				ETriggerEvent::Triggered,
-				this,
-				&ACatch_ItCharacter::Move
-			);
-		}
-		if (AttackAction)
-		{
-			EnhancedInputComponent->BindAction(
-				AttackAction,
-				ETriggerEvent::Started,
-				this,
-				&ACatch_ItCharacter::OnAttack
-			);
-		}
-		// Space Bar를 누르면 창문 넘기 입력 처리
-		if (VaultAction)
-		{
-			EnhancedInputComponent->BindAction(
-				VaultAction,
-				ETriggerEvent::Started,
-				this,
-				&ACatch_ItCharacter::OnVault
-			);
-		}
-		// Left Ctrl을 누르면 아이템 사용 입력 처리
-		if (UseItemAction)
-		{
-			EnhancedInputComponent->BindAction(
-				UseItemAction,
-				ETriggerEvent::Started,
-				this,
-				&ACatch_ItCharacter::OnUseItem
-			);
-		}
-		// F키를 누르면 상호작용 입력 처리
-		if (InteractAction)
-		{
-			EnhancedInputComponent->BindAction(
-				InteractAction,
-				ETriggerEvent::Started,
-				this,
-				&ACatch_ItCharacter::OnInteract
-			);
-		}
+	// IA_Move가 입력되는 동안 Move() 함수를 실행하고요
+	// W / A / S / D를 누르고 있는 동안
+	// ETriggerEvent::Triggered가 지속적으로 발생하는지 확인해야함
+	if (MoveAction)
+	{
+		EnhancedInputComponent->BindAction(
+			MoveAction,
+			ETriggerEvent::Triggered,
+			this,
+			&ACatch_ItCharacter::Move
+		);
+	}
+	if (AttackAction)
+	{
+		EnhancedInputComponent->BindAction(
+			AttackAction,
+			ETriggerEvent::Started,
+			this,
+			&ACatch_ItCharacter::OnAttack
+		);
+	}
+	// Space Bar를 누르면 창문 넘기 입력 처리
+	if (VaultAction)
+	{
+		EnhancedInputComponent->BindAction(
+			VaultAction,
+			ETriggerEvent::Started,
+			this,
+			&ACatch_ItCharacter::OnVault
+		);
+	}
+	// Left Ctrl을 누르면 아이템 사용 입력 처리
+	if (UseItemAction)
+	{
+		EnhancedInputComponent->BindAction(
+			UseItemAction,
+			ETriggerEvent::Started,
+			this,
+			&ACatch_ItCharacter::OnUseItem
+		);
+	}
+	// F키를 누르면 상호작용 입력 처리
+	if (InteractAction)
+	{
+		EnhancedInputComponent->BindAction(
+			InteractAction,
+			ETriggerEvent::Started,
+			this,
+			&ACatch_ItCharacter::OnInteract
+		);
+	}
 }
+
+
+void ACatch_ItCharacter::GetLifetimeReplicatedProps(
+	TArray<FLifetimeProperty>& OutLifetimeProps
+) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+
+	// 서버가 가지고 있는 캐릭터의 바라보는 방향을 다른 Client들에게 Replication한다.
+	DOREPLIFETIME_CONDITION(
+		ACatch_ItCharacter,
+		ReplicatedFacingYaw,
+		COND_SkipOwner
+	);
+}
+
+
+// =====================================================
+// 03. WASD movement
+// =====================================================
+
 
 void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 {
@@ -263,23 +302,593 @@ void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 	}
 }
 
-void ACatch_ItCharacter::OnAttack()
+
+// =====================================================
+// 04. Mouse facing / network rotation
+// =====================================================
+
+
+void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 {
-	// 자신이 조종하는 캐릭터만 입력을 처리한다.
-	if (!IsLocallyControlled())
+	APlayerController* PlayerController =
+		Cast<APlayerController>(GetController());
+
+	if (!PlayerController)
 	{
 		return;
 	}
 
-	UE_LOG(
-		LogTemp,
-		Log,
-		TEXT("[Attack] Left Mouse Button Pressed")
+	// 마우스 방향에 빠르게 반응하면서 자연스러운 회전 유지
+	constexpr float TurnSpeed = 1800.0f;
+
+	// 캐릭터 중심과 마우스 사이의 최소 월드 거리 (cm)
+	constexpr float MinAimDistance = 3.0f;
+
+
+
+	FVector MouseWorldLocation;
+	FVector MouseWorldDirection;
+
+	const bool bDeprojectSuccess =
+		PlayerController->DeprojectMousePositionToWorld(
+			MouseWorldLocation,
+			MouseWorldDirection
+		);
+
+	if (!bDeprojectSuccess)
+	{
+		return;
+	}
+
+	if (FMath::IsNearlyZero(MouseWorldDirection.Z))
+	{
+		return;
+	}
+
+	const float CharacterZ = GetActorLocation().Z;
+
+	const float Distance =
+		(CharacterZ - MouseWorldLocation.Z)
+		/ MouseWorldDirection.Z;
+
+	if (Distance < 0.0f)
+	{
+		return;
+	}
+
+	const FVector MouseWorldPoint =
+		MouseWorldLocation
+		+ MouseWorldDirection * Distance;
+
+	FVector FacingDirection =
+		MouseWorldPoint - GetActorLocation();
+
+	FacingDirection.Z = 0.0f;
+
+	// 회전을 중단하여 불안정한 방향 전환을 방지한다.
+	if (FacingDirection.SizeSquared() <
+		FMath::Square(MinAimDistance))
+	{
+		return;
+	}
+
+	// 마우스가 위치한 방향
+	const float TargetYaw =
+		FacingDirection.Rotation().Yaw;
+
+	// 공격은 몸 회전 속도와 무관하게 이 목표 방향을 사용한다.
+	LastValidMouseAimYaw = TargetYaw;
+
+	// 현재 캐릭터가 바라보는 방향
+	const float CurrentYaw =
+		GetActorRotation().Yaw;
+
+	const float DeltaYaw =
+		FMath::FindDeltaAngleDegrees(
+			CurrentYaw,
+			TargetYaw
+		);
+
+	// 이번 프레임에서 회전 가능한 최대 각도
+	const float MaxRotationStep =
+		TurnSpeed * FMath::Max(DeltaSeconds, 0.0f);
+
+	// 목표 각도까지 한 번에 회전하지 않도록 제한
+	const float RotationStep =
+		FMath::Clamp(
+			DeltaYaw,
+			-MaxRotationStep,
+			MaxRotationStep
+		);
+
+	// 현재 각도에서 조금씩 목표 각도로 이동
+	const float SmoothedYaw =
+		FRotator::NormalizeAxis(
+			CurrentYaw + RotationStep
+		);
+
+	// 실제 캐릭터 회전 적용
+	ApplyFacingYaw(SmoothedYaw);
+
+	// 기존 회전 동기화 방식 유지
+	FacingSyncElapsedTime += DeltaSeconds;
+
+	const float AngleDifference =
+		FMath::Abs(
+			FMath::FindDeltaAngleDegrees(
+				LastSentFacingYaw,
+				SmoothedYaw
+			)
+		);
+
+	if (
+		FacingSyncElapsedTime >= FacingSyncInterval
+		&& AngleDifference >= FacingSyncMinAngle
+		)
+	{
+		FacingSyncElapsedTime = 0.0f;
+
+		LastSentFacingYaw = SmoothedYaw;
+
+		// 즉시 목표 각도를 보내는 것이 아니라
+		// 부드럽게 회전한 현재 각도를 서버에 전송한다.
+		ServerSetFacingYaw(SmoothedYaw);
+	}
+}
+
+
+void ACatch_ItCharacter::ApplyFacingYaw(float NewFacingYaw)
+{
+	// Yaw 값을 정상적인 각도 범위로 정리
+	const float NormalizedYaw =
+		FRotator::NormalizeAxis(NewFacingYaw);
+
+
+	// Top Down 캐릭터이므로 Pitch와 Roll은 사용하지 않고 Yaw만 적용한다.
+	SetActorRotation(
+		FRotator(
+			0.0f,
+			NormalizedYaw,
+			0.0f
+		)
+	);
+}
+
+
+void ACatch_ItCharacter::ServerSetFacingYaw_Implementation(
+	float NewFacingYaw
+)
+
+{
+	// 비정상적인 숫자가 들어오면 서버에서 무시 (근데 뭐가 비정상적인 숫자인지는 아직 모르겠음....)
+	if (!FMath::IsFinite(NewFacingYaw))
+	{
+		return;
+	}
+
+
+	// 서버에서 사용할 Yaw 값을 정상 범위로 정리
+	const float NormalizedYaw =
+		FRotator::NormalizeAxis(NewFacingYaw);
+
+
+	// Dedicated Server가 현재 캐릭터의 바라보는 방향 값을 저장한다.
+	ReplicatedFacingYaw = NormalizedYaw;
+
+
+	// 서버에 존재하는 캐릭터 Actor도
+	// 같은 방향으로 회전시킨다.
+	// 추후 공격이나 상호작용 판정을 서버에서 할 때
+	// 캐릭터가 어느 방향을 보고 있는지 서버도 알아야 한다.
+	ApplyFacingYaw(NormalizedYaw);
+}
+
+
+void ACatch_ItCharacter::OnRep_FacingYaw()
+{
+	// 직접 조종하는 캐릭터는 이미 회전 중이고.... 그걸 서버의 다른 캐릭터에게 적용시켜주면 된다.
+	if (!IsLocallyControlled())
+	{
+		ApplyFacingYaw(ReplicatedFacingYaw);
+	}
+}
+
+
+// =====================================================
+// 05. Player role
+// =====================================================
+
+
+void ACatch_ItCharacter::InitializePlayerRole()
+{
+
+	// 현재 Character가 가지고 있는 PlayerState를 팀원이 만든 ACIPlayerState로 가져온다.
+	ACIPlayerState* CIPlayerState =
+		GetPlayerState<ACIPlayerState>();
+
+
+	// PlayerState가 아직 준비되지 않았다면 종료
+	if (!CIPlayerState)
+	{
+		return;
+	}
+
+	// PlayerRole이 변경되면 HandlePlayerRoleChanged()가 호출되도록 Delegate 연결
+	CIPlayerState->OnPlayerRoleChanged.AddUniqueDynamic(
+		this,
+		&ACatch_ItCharacter::HandlePlayerRoleChanged
 	);
 
-	// 실제 공격 가능 여부는 서버에서 최종 판정한다.
-	ServerTryAttack();
+	// 이미 역할이 결정되어 있는 경우를 위해 현재 PlayerRole도 즉시 한 번 적용한다.
+	HandlePlayerRoleChanged(CIPlayerState->PlayerRole);
 }
+
+
+void ACatch_ItCharacter::HandlePlayerRoleChanged(
+	ECIPlayerRole NewRole
+)
+{
+	CurrentPlayerRole = NewRole;
+
+	// 역할 정보가 Character까지 정상적으로 전달되었는지 Output Log에서 확인하기 위한 로그.
+	switch (CurrentPlayerRole)
+	{
+	case ECIPlayerRole::Police:
+
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Character Role] %s -> Police"),
+			*GetName()
+		);
+
+		break;
+
+
+	case ECIPlayerRole::Thief:
+
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Character Role] %s -> Thief"),
+			*GetName()
+		);
+
+		break;
+
+
+	default:
+
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Character Role] %s -> None"),
+			*GetName()
+		);
+
+		break;
+	}
+}
+
+
+// =====================================================
+// 06. Police melee attack
+// =====================================================
+
+
+void ACatch_ItCharacter::OnAttack()
+{
+	// 자신이 조종하는 캐릭터만 입력 처리
+	if (!IsLocallyControlled() || !GetWorld())
+	{
+		return;
+	}
+
+	// 첫 번째 클릭이 실제로 Character까지 도착했는지 확인하는 로그
+	UE_LOG(LogTemp, Warning, TEXT("[Attack] LMB INPUT RECEIVED"));
+
+	// 경찰 역할만 근접공격을 사용할 수 있다.
+	if (CurrentPlayerRole != ECIPlayerRole::Police)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Attack] Local Rejected - Not Police"));
+		return;
+	}
+
+	// 로컬에서도 공격 연출이 쿨다운 중에 반복되지 않도록 제한한다.
+	const float CurrentTime = GetWorld()->GetTimeSeconds();
+	if (CurrentTime - LastLocalPoliceAttackTime < PoliceAttackCooldown)
+	{
+		UE_LOG(LogTemp, Verbose, TEXT("[Attack] Local Cooldown"));
+		return;
+	}
+
+	// 마우스 좌표 계산에 실패했을 때 사용할 기본 방향
+	// 기본 방향은 캐릭터 몸의 회전이 아닌 마지막으로 유효했던 마우스 목표 방향이다.
+	float AttackAimYaw = LastValidMouseAimYaw;
+
+	APlayerController* PC =
+		Cast<APlayerController>(GetController());
+
+	if (PC)
+	{
+		FVector MouseWorldLocation;
+		FVector MouseWorldDirection;
+
+		// 화면상의 마우스 위치를 월드 공간의 선으로 변환
+		if (PC->DeprojectMousePositionToWorld(
+			MouseWorldLocation,
+			MouseWorldDirection))
+		{
+			// 캐릭터 높이의 수평면과 광선의 교차점 계산
+			if (FMath::Abs(MouseWorldDirection.Z) >
+				KINDA_SMALL_NUMBER)
+			{
+				const float RayDistance =
+					(GetActorLocation().Z - MouseWorldLocation.Z)
+					/ MouseWorldDirection.Z;
+
+				if (RayDistance > 0.0f)
+				{
+					const FVector MouseWorldPoint =
+						MouseWorldLocation
+						+ MouseWorldDirection * RayDistance;
+
+					FVector AimDirection =
+						MouseWorldPoint - GetActorLocation();
+
+					AimDirection.Z = 0.0f;
+
+					// 마우스가 캐릭터 중심에 너무 가까우면
+					// 기존 방향을 사용한다.
+					// 이때 기존 방향은 마지막 유효 마우스 방향이다.
+					if (AimDirection.SizeSquared() >
+						FMath::Square(3.0f))
+					{
+						AttackAimYaw =
+							AimDirection.Rotation().Yaw;
+
+						LastValidMouseAimYaw = AttackAimYaw;
+					}
+				}
+			}
+		}
+	}
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Attack] Click Detected - AimYaw: %.1f"),
+		AttackAimYaw
+	);
+
+	// 캐릭터의 회전 완료를 기다리지 않고 공격 요청
+	// 클릭한 그 프레임에 먼저 로컬 공격 연출을 실행한다.
+	LastLocalPoliceAttackTime = CurrentTime;
+	ShowPoliceAttackVisual(AttackAimYaw);
+	ServerTryAttack(AttackAimYaw);
+}
+
+
+void ACatch_ItCharacter::ServerTryAttack_Implementation(float AttackAimYaw)
+{
+	// 서버 확인
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	// 클라이언트에서 전달한 공격 각도가 유효한지 확인
+	if (!FMath::IsFinite(AttackAimYaw))
+	{
+		return;
+	}
+
+	// 경찰 역할 확인
+	const ACIPlayerState* State =
+		GetPlayerState<ACIPlayerState>();
+
+	if (!State || State->PlayerRole != ECIPlayerRole::Police)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Attack] Rejected - Not Police")
+		);
+
+		return;
+	}
+
+	// 공격 쿨다운 검사
+	const float CurrentTime =
+		GetWorld()->GetTimeSeconds();
+
+	if (CurrentTime - LastPoliceAttackTime < PoliceAttackCooldown)
+	{
+		return;
+	}
+
+	// 공격 시점을 서버에서 기록한다.
+	LastPoliceAttackTime = CurrentTime;
+
+	// 공격 방향 계산
+	// 기존 마우스 방향 회전 시스템에서
+	// 서버에 적용된 캐릭터 정면 방향을 사용한다.
+	// 위 두 줄은 이전 코드의 설명이고, 현재 판정은 아래 AttackAimYaw를 사용한다.
+	// 서버에서 현재 바라보는 방향이 아니라
+	// 클릭한 순간 전달된 마우스 방향으로 공격한다.
+	const FVector AttackDirection =
+		FRotator(
+			0.0f,
+			FRotator::NormalizeAxis(AttackAimYaw),
+			0.0f
+		).Vector();
+
+	if (AttackDirection.IsNearlyZero())
+	{
+		return;
+	}
+
+	// 캐릭터 캡슐 중심을 공격 시작점으로 사용한다.
+	const FVector Start = GetActorLocation();
+
+	const FVector End =
+		Start + AttackDirection * PoliceAttackDistance;
+
+	// 공격 시각 효과 전송
+	// 공격 범위에 적이 없어도 공격 동작은 재생한다.
+	MulticastPlayPoliceAttack(AttackAimYaw);
+	// 공격 충돌 판정
+	FHitResult HitResult;
+
+	// 자기 자신은 충돌 검사에서 제외한다.
+	FCollisionQueryParams Params(
+		SCENE_QUERY_STAT(PoliceAttack),
+		false,
+		this
+	);
+
+	Params.AddIgnoredActor(this);
+
+	// 공격 범위를 구체 형태로 검사한다.
+	const FCollisionShape AttackShape =
+		FCollisionShape::MakeSphere(PoliceAttackRadius);
+
+	const bool bHit = GetWorld()->SweepSingleByChannel(
+		HitResult,
+		Start,
+		End,
+		FQuat::Identity,
+		ECC_Pawn,
+		AttackShape,
+		Params
+	);
+
+	// 공격 적중 확인
+	if (!bHit)
+	{
+		UE_LOG(
+			LogTemp,
+			Log,
+			TEXT("[Attack] Miss - No Target")
+		);
+
+		return;
+	}
+
+	// 충돌한 대상이 Catch_It 캐릭터인지 확인한다.
+	ACatch_ItCharacter* HitCharacter =
+		Cast<ACatch_ItCharacter>(HitResult.GetActor());
+
+	if (!IsValid(HitCharacter) || HitCharacter == this)
+	{
+		UE_LOG(
+			LogTemp,
+			Log,
+			TEXT("[Attack] Blocked - Not Character")
+		);
+
+		return;
+	}
+
+	// 공격 대상 역할 확인
+	const ACIPlayerState* TargetState =
+		HitCharacter->GetPlayerState<ACIPlayerState>();
+
+	if (!TargetState ||
+		TargetState->PlayerRole != ECIPlayerRole::Thief)
+	{
+		UE_LOG(
+			LogTemp,
+			Log,
+			TEXT("[Attack] Blocked - Target Not Thief")
+		);
+
+		return;
+	}
+
+	// 공격 성공
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Attack] HIT! Police=%s / Thief=%s"),
+		*GetName(),
+		*HitCharacter->GetName()
+	);
+
+
+	// 실제 게임 규칙이 확정되면
+	// 이 위치에서 해당 시스템을 호출한다.
+}
+
+
+void ACatch_ItCharacter::ShowPoliceAttackVisual(float AttackAimYaw)
+{
+	// Dedicated Server에는 화면이 없으므로 클라이언트에서만 연출한다.
+	if (!GetWorld() || GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	const FVector Start = GetActorLocation();
+
+	// 서버 공격 판정과 같은 방향으로 표시
+	const FVector AttackDirection =
+		FRotator(
+			0.0f,
+			FRotator::NormalizeAxis(AttackAimYaw),
+			0.0f
+		).Vector();
+
+	const FVector End =
+		Start + AttackDirection * PoliceAttackDistance;
+
+	// 공격 방향을 노란색 선으로 표시
+	DrawDebugLine(
+		GetWorld(),
+		Start,
+		End,
+		FColor::Yellow,
+		false,
+		0.2f,
+		0,
+		3.0f
+	);
+
+	// 공격 끝 지점의 범위를 구체로 표시
+	DrawDebugSphere(
+		GetWorld(),
+		End,
+		PoliceAttackRadius,
+		12,
+		FColor::Orange,
+		false,
+		0.2f,
+		0,
+		2.0f
+	);
+
+	// Blueprint에서 공격 애니메이션을 연결할 수 있다.
+	BP_PlayPoliceAttackVisual();
+}
+
+
+void ACatch_ItCharacter::MulticastPlayPoliceAttack_Implementation(float AttackAimYaw)
+{
+	// 공격한 로컬 플레이어는 이미 클릭 순간에 연출을 표시했다.
+	// 소유 클라이언트의 중복 표시를 막는다.
+	if (IsLocallyControlled())
+	{
+		return;
+	}
+
+	// 다른 클라이언트에서 서버가 승인한 공격을 재생한다.
+	ShowPoliceAttackVisual(AttackAimYaw);
+}
+
+
+// =====================================================
+// 07. Thief window vault
+// =====================================================
 
 
 void ACatch_ItCharacter::OnVault()
@@ -300,6 +909,7 @@ void ACatch_ItCharacter::OnVault()
 	// 클라이언트에서 Dedicated Server로 창문 넘기 요청
 	ServerTryVault();
 }
+
 
 void ACatch_ItCharacter::ServerTryVault_Implementation()
 {
@@ -427,6 +1037,11 @@ void ACatch_ItCharacter::ServerTryVault_Implementation()
 }
 
 
+// =====================================================
+// 08. Item and interaction
+// =====================================================
+
+
 void ACatch_ItCharacter::OnUseItem()
 {
 	// 경찰과 도둑 모두 사용할 수 있는 공통 입력
@@ -471,456 +1086,4 @@ void ACatch_ItCharacter::OnInteract()
 		Warning,
 		TEXT("[Interaction] TryInteract Called")
 	);
-}
-
-
-void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
-{
-	APlayerController* PlayerController =
-		Cast<APlayerController>(GetController());
-
-	if (!PlayerController)
-	{
-		return;
-	}
-
-	// 마우스 방향에 빠르게 반응하면서 자연스러운 회전 유지
-	constexpr float TurnSpeed = 1800.0f;
-
-	// 캐릭터 중심과 마우스 사이의 최소 월드 거리 (cm)
-	constexpr float MinAimDistance = 3.0f;
-
-	
-
-	FVector MouseWorldLocation;
-	FVector MouseWorldDirection;
-
-	const bool bDeprojectSuccess =
-		PlayerController->DeprojectMousePositionToWorld(
-			MouseWorldLocation,
-			MouseWorldDirection
-		);
-
-	if (!bDeprojectSuccess)
-	{
-		return;
-	}
-
-	if (FMath::IsNearlyZero(MouseWorldDirection.Z))
-	{
-		return;
-	}
-
-	const float CharacterZ = GetActorLocation().Z;
-
-	const float Distance =
-		(CharacterZ - MouseWorldLocation.Z)
-		/ MouseWorldDirection.Z;
-
-	if (Distance < 0.0f)
-	{
-		return;
-	}
-
-	const FVector MouseWorldPoint =
-		MouseWorldLocation
-		+ MouseWorldDirection * Distance;
-
-	FVector FacingDirection =
-		MouseWorldPoint - GetActorLocation();
-
-	FacingDirection.Z = 0.0f;
-
-	// 회전을 중단하여 불안정한 방향 전환을 방지한다.
-	if (FacingDirection.SizeSquared() <
-		FMath::Square(MinAimDistance))
-	{
-		return;
-	}
-
-	// 마우스가 위치한 방향
-	const float TargetYaw =
-		FacingDirection.Rotation().Yaw;
-
-	// 현재 캐릭터가 바라보는 방향
-	const float CurrentYaw =
-		GetActorRotation().Yaw;
-
-	const float DeltaYaw =
-		FMath::FindDeltaAngleDegrees(
-			CurrentYaw,
-			TargetYaw
-		);
-
-	// 이번 프레임에서 회전 가능한 최대 각도
-	const float MaxRotationStep =
-		TurnSpeed * FMath::Max(DeltaSeconds, 0.0f);
-
-	// 목표 각도까지 한 번에 회전하지 않도록 제한
-	const float RotationStep =
-		FMath::Clamp(
-			DeltaYaw,
-			-MaxRotationStep,
-			MaxRotationStep
-		);
-
-	// 현재 각도에서 조금씩 목표 각도로 이동
-	const float SmoothedYaw =
-		FRotator::NormalizeAxis(
-			CurrentYaw + RotationStep
-		);
-
-	// 실제 캐릭터 회전 적용
-	ApplyFacingYaw(SmoothedYaw);
-
-	// 기존 회전 동기화 방식 유지
-	FacingSyncElapsedTime += DeltaSeconds;
-
-	const float AngleDifference =
-		FMath::Abs(
-			FMath::FindDeltaAngleDegrees(
-				LastSentFacingYaw,
-				SmoothedYaw
-			)
-		);
-
-	if (
-		FacingSyncElapsedTime >= FacingSyncInterval
-		&& AngleDifference >= FacingSyncMinAngle
-		)
-	{
-		FacingSyncElapsedTime = 0.0f;
-
-		LastSentFacingYaw = SmoothedYaw;
-
-		// 즉시 목표 각도를 보내는 것이 아니라
-		// 부드럽게 회전한 현재 각도를 서버에 전송한다.
-		ServerSetFacingYaw(SmoothedYaw);
-	}
-}
-
-
-void ACatch_ItCharacter::ApplyFacingYaw(float NewFacingYaw)
-{
-	// Yaw 값을 정상적인 각도 범위로 정리
-	const float NormalizedYaw =
-		FRotator::NormalizeAxis(NewFacingYaw);
-
-
-	// Top Down 캐릭터이므로 Pitch와 Roll은 사용하지 않고 Yaw만 적용한다.
-	SetActorRotation(
-		FRotator(
-			0.0f,
-			NormalizedYaw,
-			0.0f
-		)
-	);
-}
-
-void ACatch_ItCharacter::ServerSetFacingYaw_Implementation(
-	float NewFacingYaw
-)
-
-{
-	// 비정상적인 숫자가 들어오면 서버에서 무시 (근데 뭐가 비정상적인 숫자인지는 아직 모르겠음....)
-	if (!FMath::IsFinite(NewFacingYaw))
-	{
-		return;
-	}
-
-
-	// 서버에서 사용할 Yaw 값을 정상 범위로 정리
-	const float NormalizedYaw =
-		FRotator::NormalizeAxis(NewFacingYaw);
-
-
-	// Dedicated Server가 현재 캐릭터의 바라보는 방향 값을 저장한다.
-	ReplicatedFacingYaw = NormalizedYaw;
-
-
-	// 서버에 존재하는 캐릭터 Actor도
-	// 같은 방향으로 회전시킨다.
-	// 추후 공격이나 상호작용 판정을 서버에서 할 때
-	// 캐릭터가 어느 방향을 보고 있는지 서버도 알아야 한다.
-	ApplyFacingYaw(NormalizedYaw);
-}
-
-void ACatch_ItCharacter::OnRep_FacingYaw()
-{
-	// 직접 조종하는 캐릭터는 이미 회전 중이고.... 그걸 서버의 다른 캐릭터에게 적용시켜주면 된다.
-	if (!IsLocallyControlled())
-	{
-		ApplyFacingYaw(ReplicatedFacingYaw);
-	}
-}
-
-void ACatch_ItCharacter::InitializePlayerRole()
-{
-	
-	// 현재 Character가 가지고 있는 PlayerState를 팀원이 만든 ACIPlayerState로 가져온다.
-	ACIPlayerState* CIPlayerState =
-		GetPlayerState<ACIPlayerState>();
-
-
-	// PlayerState가 아직 준비되지 않았다면 종료
-	if (!CIPlayerState)
-	{
-		return;
-	}
-
-	// PlayerRole이 변경되면 HandlePlayerRoleChanged()가 호출되도록 Delegate 연결
-	CIPlayerState->OnPlayerRoleChanged.AddUniqueDynamic(
-		this,
-		&ACatch_ItCharacter::HandlePlayerRoleChanged
-	);
-
-	// 이미 역할이 결정되어 있는 경우를 위해 현재 PlayerRole도 즉시 한 번 적용한다.
-	HandlePlayerRoleChanged(CIPlayerState->PlayerRole);
-}
-
-void ACatch_ItCharacter::HandlePlayerRoleChanged(
-	ECIPlayerRole NewRole
-)
-{
-	CurrentPlayerRole = NewRole;
-
-	// 역할 정보가 Character까지 정상적으로 전달되었는지 Output Log에서 확인하기 위한 로그.
-	switch (CurrentPlayerRole)
-	{
-	case ECIPlayerRole::Police:
-
-		UE_LOG(
-			LogTemp,
-			Warning,
-			TEXT("[Character Role] %s -> Police"),
-			*GetName()
-		);
-
-		break;
-
-
-	case ECIPlayerRole::Thief:
-
-		UE_LOG(
-			LogTemp,
-			Warning,
-			TEXT("[Character Role] %s -> Thief"),
-			*GetName()
-		);
-
-		break;
-
-
-	default:
-
-		UE_LOG(
-			LogTemp,
-			Warning,
-			TEXT("[Character Role] %s -> None"),
-			*GetName()
-		);
-
-		break;
-	}
-}
-
-void ACatch_ItCharacter::GetLifetimeReplicatedProps(
-	TArray<FLifetimeProperty>& OutLifetimeProps
-) const
-{
-	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-
-
-	// 서버가 가지고 있는 캐릭터의 바라보는 방향을 다른 Client들에게 Replication한다.
-	DOREPLIFETIME_CONDITION(
-		ACatch_ItCharacter,
-		ReplicatedFacingYaw,
-		COND_SkipOwner
-	);
-}
-
-
-void ACatch_ItCharacter::ServerTryAttack_Implementation()
-{
-
-	// 서버 확인
-	if (!HasAuthority() || !GetWorld())
-	{
-		return;
-	}
-
-	// 경찰 역할 확인
-	const ACIPlayerState* State =
-		GetPlayerState<ACIPlayerState>();
-
-	if (!State || State->PlayerRole != ECIPlayerRole::Police)
-	{
-		UE_LOG(
-			LogTemp,
-			Warning,
-			TEXT("[Attack] Rejected - Not Police")
-		);
-
-		return;
-	}
-	
-	// 공격 쿨다운 검사
-	const float CurrentTime =
-		GetWorld()->GetTimeSeconds();
-
-	if (CurrentTime - LastPoliceAttackTime < PoliceAttackCooldown)
-	{
-		return;
-	}
-
-	// 공격 시점을 서버에서 기록한다.
-	LastPoliceAttackTime = CurrentTime;
-
-	// 공격 방향 계산
-	// 기존 마우스 방향 회전 시스템에서
-	// 서버에 적용된 캐릭터 정면 방향을 사용한다.
-	const FVector AttackDirection =
-		GetActorForwardVector().GetSafeNormal2D();
-
-	if (AttackDirection.IsNearlyZero())
-	{
-		return;
-	}
-
-	// 캐릭터 캡슐 중심을 공격 시작점으로 사용한다.
-	const FVector Start = GetActorLocation();
-
-	const FVector End =
-		Start + AttackDirection * PoliceAttackDistance;
-
-	// 공격 시각 효과 전송
-	// 공격 범위에 적이 없어도 공격 동작은 재생한다.
-	MulticastPlayPoliceAttack();
-
-	// 공격 충돌 판정
-	FHitResult HitResult;
-
-	// 자기 자신은 충돌 검사에서 제외한다.
-	FCollisionQueryParams Params(
-		SCENE_QUERY_STAT(PoliceAttack),
-		false,
-		this
-	);
-
-	Params.AddIgnoredActor(this);
-
-	// 공격 범위를 구체 형태로 검사한다.
-	const FCollisionShape AttackShape =
-		FCollisionShape::MakeSphere(PoliceAttackRadius);
-
-	const bool bHit = GetWorld()->SweepSingleByChannel(
-		HitResult,
-		Start,
-		End,
-		FQuat::Identity,
-		ECC_Pawn,
-		AttackShape,
-		Params
-	);
-	
-	// 공격 적중 확인
-	if (!bHit)
-	{
-		UE_LOG(
-			LogTemp,
-			Log,
-			TEXT("[Attack] Miss - No Target")
-		);
-
-		return;
-	}
-
-	// 충돌한 대상이 Catch_It 캐릭터인지 확인한다.
-	ACatch_ItCharacter* HitCharacter =
-		Cast<ACatch_ItCharacter>(HitResult.GetActor());
-
-	if (!IsValid(HitCharacter) || HitCharacter == this)
-	{
-		UE_LOG(
-			LogTemp,
-			Log,
-			TEXT("[Attack] Blocked - Not Character")
-		);
-
-		return;
-	}
-
-	// 공격 대상 역할 확인
-	const ACIPlayerState* TargetState =
-		HitCharacter->GetPlayerState<ACIPlayerState>();
-
-	if (!TargetState ||
-		TargetState->PlayerRole != ECIPlayerRole::Thief)
-	{
-		UE_LOG(
-			LogTemp,
-			Log,
-			TEXT("[Attack] Blocked - Target Not Thief")
-		);
-
-		return;
-	}
-
-	// 공격 성공
-	UE_LOG(
-		LogTemp,
-		Warning,
-		TEXT("[Attack] HIT! Police=%s / Thief=%s"),
-		*GetName(),
-		*HitCharacter->GetName()
-	);
-
-
-	// 실제 게임 규칙이 확정되면
-	// 이 위치에서 해당 시스템을 호출한다.
-}
-
-
-void ACatch_ItCharacter::MulticastPlayPoliceAttack_Implementation()
-{
-	if (!GetWorld())
-	{
-		return;
-	}
-
-	const FVector Start = GetActorLocation();
-
-	const FVector AttackDirection =
-		GetActorForwardVector().GetSafeNormal2D();
-
-	const FVector End =
-		Start + AttackDirection * PoliceAttackDistance;
-
-	// 공격 방향을 노란색 선으로 표시
-	DrawDebugLine(
-		GetWorld(),
-		Start,
-		End,
-		FColor::Yellow,
-		false,
-		0.2f,
-		0,
-		3.0f
-	);
-
-	// 공격 끝 지점의 범위를 구체로 표시
-	DrawDebugSphere(
-		GetWorld(),
-		End,
-		PoliceAttackRadius,
-		12,
-		FColor::Orange,
-		false,
-		0.2f,
-		0,
-		2.0f
-	);
-
-	// Blueprint에서 공격 애니메이션을 연결할 수 있다.
-	BP_PlayPoliceAttackVisual();
 }
