@@ -140,7 +140,22 @@ protected:
 	void OnRep_FacingYaw();
 
 	void OnAttack();
+
+	// Spacebar 입력을 처리한다.
 	void OnVault();
+	// 클라이언트가 창문 넘기를 요청한다.
+	// 서버에서 실제 역할, 거리, 착지 가능 여부를 확인한다.
+	UFUNCTION(Server, Reliable)
+	void ServerTryVault();
+
+	// 창문 넘기 성공 후 연속 실행을 제한하는 시간 (초)
+	UPROPERTY(EditDefaultsOnly, Category = "Vault",
+		meta = (ClampMin = "0.0"))
+	float VaultCooldownSeconds = 0.4f;
+
+	// 서버에서 마지막으로 창문 넘기에 성공한 시간
+	float LastSuccessfulVaultTime = -1000.0f;
+
 	void OnUseItem();
 	void OnInteract();
 

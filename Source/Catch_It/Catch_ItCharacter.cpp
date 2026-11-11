@@ -2,6 +2,8 @@
 //아ㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏ
 
 #include "Catch_ItCharacter.h"
+#include "EngineUtils.h"
+#include "UI/CIVaultWindow.h"
 
 #include "Interaction/CIInteractionComponent.h"
 
@@ -274,20 +276,151 @@ void ACatch_ItCharacter::OnAttack()
 	}
 }
 
+
 void ACatch_ItCharacter::OnVault()
 {
-	// 도둑이 아닌 플레이어는 창문을 넘을 수 없다.
-	if (CurrentPlayerRole != ECIPlayerRole::Thief)
+	// 자신이 조종하는 캐릭터에서만 입력 요청을 처리한다.
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	// 경찰의 요청은 서버에서 거부된다.
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Vault] Spacebar Pressed")
+	);
+
+	// 클라이언트에서 Dedicated Server로 창문 넘기 요청
+	ServerTryVault();
+}
+
+void ACatch_ItCharacter::ServerTryVault_Implementation()
+{
+	// 서버에서만 실행한다.
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	// 서버의 최종 역할 확인
+	const ACIPlayerState* State =
+		GetPlayerState<ACIPlayerState>();
+
+	if (!State || State->PlayerRole != ECIPlayerRole::Thief)
 	{
 		UE_LOG(
 			LogTemp,
 			Warning,
-			TEXT("[INPUT] Vault Blocked - Not Thief")
+			TEXT("[Vault] Server Rejected - Not Thief")
 		);
 
 		return;
 	}
+
+
+	// 연속 창문 넘기 제한
+	const float CurrentTime =
+		GetWorld()->GetTimeSeconds();
+
+	if (
+		CurrentTime - LastSuccessfulVaultTime
+		< VaultCooldownSeconds
+		)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Vault] Server Rejected - Cooldown")
+		);
+
+		return;
+	}
+
+
+	// 주변 창문 검색
+	ACIVaultWindow* BestWindow = nullptr;
+
+	// 가장 가까운 창문을 찾기 위한 거리
+	float BestDistanceSquared =
+		TNumericLimits<float>::Max();
+
+	// 현재 서버 월드에 존재하는 CIVaultWindow 검색
+	for (
+		TActorIterator<ACIVaultWindow> It(GetWorld());
+		It;
+		++It
+		)
+	{
+		ACIVaultWindow* Window = *It;
+
+		if (!IsValid(Window))
+		{
+			continue;
+		}
+
+		// 해당 창문을 사용할 수 있는 거리에 있는지 확인
+		if (!Window->IsWithinVaultRange(this))
+		{
+			continue;
+		}
+
+		// 가까운 창문을 우선 선택한다.
+		const float DistanceSquared =
+			FVector::DistSquared2D(
+				GetActorLocation(),
+				Window->GetActorLocation()
+			);
+
+		if (DistanceSquared < BestDistanceSquared)
+		{
+			BestDistanceSquared = DistanceSquared;
+			BestWindow = Window;
+		}
+	}
+
+	// 사용할 창문이 없는 경우
+	if (!BestWindow)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Vault] Server Rejected - No Window Nearby")
+		);
+
+		return;
+	}
+
+
+	// 창문 넘기 실행
+	// 실제 넘기 가능 여부는 CIVaultWindow에서 검증한다.
+	const bool bVaultSucceeded =
+		BestWindow->TryVault(this);
+
+	if (!bVaultSucceeded)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Vault] Server Rejected - Vault Failed")
+		);
+
+		return;
+	}
+
+
+	// 성공 후 쿨다운 적용
+	LastSuccessfulVaultTime = CurrentTime;
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Vault] Server Approved - %s"),
+		*BestWindow->GetName()
+	);
 }
+
 
 void ACatch_ItCharacter::OnUseItem()
 {
@@ -335,10 +468,9 @@ void ACatch_ItCharacter::OnInteract()
 	);
 }
 
+
 void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 {
-	// 현재 Character를 조종하고 있는 PlayerController를 가져온다.
-	// 마우스 위치 정보는 PlayerController가 관리한다.
 	APlayerController* PlayerController =
 		Cast<APlayerController>(GetController());
 
@@ -347,121 +479,121 @@ void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 		return;
 	}
 
+	// 마우스 방향에 빠르게 반응하면서 자연스러운 회전 유지
+	constexpr float TurnSpeed = 1800.0f;
 
-	// 마우스 화면 위치를 월드 공간으로 변환했을 때
-	// Ray가 시작되는 월드 위치
+	// 캐릭터 중심과 마우스 사이의 최소 월드 거리 (cm)
+	constexpr float MinAimDistance = 3.0f;
+
+	
+
 	FVector MouseWorldLocation;
-
-
-	// 마우스 위치에서 월드 방향으로 향하는 Ray의 방향
 	FVector MouseWorldDirection;
 
-
-	// 현재 마우스의 화면 위치를
-	// 월드 공간의 위치 + 방향으로 변환한다.
 	const bool bDeprojectSuccess =
 		PlayerController->DeprojectMousePositionToWorld(
 			MouseWorldLocation,
 			MouseWorldDirection
 		);
 
-
-	// 마우스 좌표 변환 실패 시 회전 처리 중단
 	if (!bDeprojectSuccess)
 	{
 		return;
 	}
 
-
-	// 마우스 Ray가 지면과 거의 평행하면
-	// 캐릭터 높이의 평면과 교차점을 계산할 수 없다.
 	if (FMath::IsNearlyZero(MouseWorldDirection.Z))
 	{
 		return;
 	}
 
+	const float CharacterZ = GetActorLocation().Z;
 
-	// 현재 캐릭터의 Z 높이
-	const float CharacterZ =
-		GetActorLocation().Z;
-
-
-	// 마우스 Ray가 캐릭터와 같은 높이까지
-	// 얼마나 이동해야 하는지 계산한다.
 	const float Distance =
 		(CharacterZ - MouseWorldLocation.Z)
 		/ MouseWorldDirection.Z;
 
-
-	// 교차점이 카메라 뒤쪽이라면 잘못된 방향이므로 무시
 	if (Distance < 0.0f)
 	{
 		return;
 	}
 
-
-	// 마우스가 가리키는 월드 위치 계산
 	const FVector MouseWorldPoint =
 		MouseWorldLocation
 		+ MouseWorldDirection * Distance;
 
-
-	// 캐릭터에서 마우스 위치로 향하는 방향 계산
 	FVector FacingDirection =
 		MouseWorldPoint - GetActorLocation();
 
-
-	// 캐릭터는 좌우 회전만 사용하므로 높이 값 제거
 	FacingDirection.Z = 0.0f;
 
-
-	// 마우스가 캐릭터와 거의 같은 위치라면 방향 계산 불가
-	if (FacingDirection.IsNearlyZero())
+	// 회전을 중단하여 불안정한 방향 전환을 방지한다.
+	if (FacingDirection.SizeSquared() <
+		FMath::Square(MinAimDistance))
 	{
 		return;
 	}
 
-
-	// 방향 벡터를 Yaw 회전값으로 변환
-	const float NewFacingYaw =
+	// 마우스가 위치한 방향
+	const float TargetYaw =
 		FacingDirection.Rotation().Yaw;
 
+	// 현재 캐릭터가 바라보는 방향
+	const float CurrentYaw =
+		GetActorRotation().Yaw;
 
-	// 내 화면에서는 서버 응답을 기다리지 않고 즉시 회전
-	ApplyFacingYaw(NewFacingYaw);
+	const float DeltaYaw =
+		FMath::FindDeltaAngleDegrees(
+			CurrentYaw,
+			TargetYaw
+		);
 
+	// 이번 프레임에서 회전 가능한 최대 각도
+	const float MaxRotationStep =
+		TurnSpeed * FMath::Max(DeltaSeconds, 0.0f);
 
-	// 서버에 너무 자주 RPC를 보내지 않도록
-	// 마지막 전송 이후 경과 시간을 누적한다.
+	// 목표 각도까지 한 번에 회전하지 않도록 제한
+	const float RotationStep =
+		FMath::Clamp(
+			DeltaYaw,
+			-MaxRotationStep,
+			MaxRotationStep
+		);
+
+	// 현재 각도에서 조금씩 목표 각도로 이동
+	const float SmoothedYaw =
+		FRotator::NormalizeAxis(
+			CurrentYaw + RotationStep
+		);
+
+	// 실제 캐릭터 회전 적용
+	ApplyFacingYaw(SmoothedYaw);
+
+	// 기존 회전 동기화 방식 유지
 	FacingSyncElapsedTime += DeltaSeconds;
 
-
-	// 마지막으로 서버에 보낸 방향과
-	// 현재 방향의 각도 차이를 계산
 	const float AngleDifference =
 		FMath::Abs(
 			FMath::FindDeltaAngleDegrees(
 				LastSentFacingYaw,
-				NewFacingYaw
+				SmoothedYaw
 			)
 		);
 
-	// 실제 방향이 충분히 변경되었을 때만 서버로 전송
-	if (FacingSyncElapsedTime >= FacingSyncInterval
-		&& AngleDifference >= FacingSyncMinAngle)
+	if (
+		FacingSyncElapsedTime >= FacingSyncInterval
+		&& AngleDifference >= FacingSyncMinAngle
+		)
 	{
-		// 타이머 초기화
 		FacingSyncElapsedTime = 0.0f;
 
+		LastSentFacingYaw = SmoothedYaw;
 
-		// 마지막으로 보낸 방향 저장
-		LastSentFacingYaw = NewFacingYaw;
-
-
-		// Client -> Dedicated Server
-		ServerSetFacingYaw(NewFacingYaw);
+		// 즉시 목표 각도를 보내는 것이 아니라
+		// 부드럽게 회전한 현재 각도를 서버에 전송한다.
+		ServerSetFacingYaw(SmoothedYaw);
 	}
 }
+
 
 void ACatch_ItCharacter::ApplyFacingYaw(float NewFacingYaw)
 {
