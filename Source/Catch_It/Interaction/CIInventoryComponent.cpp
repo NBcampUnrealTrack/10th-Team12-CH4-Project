@@ -7,6 +7,7 @@
 #include "GameFramework/Pawn.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
+#include "GameMode/CIGameModeBase.h"
 
 // 로그에 누가 출력했는지(서버/클라이언트)를 함께 찍어줌
 static const TCHAR* GetNetRoleText(const UActorComponent* Comp)
@@ -147,7 +148,7 @@ void UCIInventoryComponent::AddKey(int32 Amount)
 	{
 		for (int32 i = 0; i < Amount; ++i)
 		{
-		//	GM->ReportKeyCollected();
+			GM->ReportKeyCollected();
 		}
 	}
 }
