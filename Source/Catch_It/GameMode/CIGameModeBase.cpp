@@ -107,14 +107,33 @@ void ACIGameModeBase::ReportEscape()
 		return;
 	}
 
+	if (!CIGameState->HasEnoughKeys()) // 열쇠가 부족하면 탈출 불가
+	{
+		return;
+	}
+
 	EndMatch(ECIPlayerRole::Thief, ECIMatchEndReason::Escaped); // 도둑 승
+}
+
+void ACIGameModeBase::ReportKeyCollected()
+{
+	ACIGameStateBase* CIGameState = GetCIGameState();
+	if (!CIGameState || CIGameState->Phase != ECIMatchPhase::Chasing) // 추격 중이 아니면 리턴
+	{
+		return;
+	}
+
+	CIGameState->AddCollectedKey(); // 열쇠 1개 추가
 }
 
 void ACIGameModeBase::ReportForfeit(APlayerController* Player)
 {
 	const ACIGameStateBase* State = GetCIGameState();
 	const ACIPlayerState* PlayerState = Player ? Player->GetPlayerState<ACIPlayerState>() : nullptr;
-	if (!State || !PlayerState || (State->Phase != ECIMatchPhase::Hiding && State->Phase != ECIMatchPhase::Chasing))
+	if (!State || !PlayerState || 
+		(State->Phase != ECIMatchPhase::Hiding && 
+		 State->Phase != ECIMatchPhase::PreChase &&
+		 State->Phase != ECIMatchPhase::Chasing))
 	{
 		return;
 	}
