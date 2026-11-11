@@ -6,6 +6,8 @@
 #include "UI/CIVaultWindow.h"
 
 #include "Interaction/CIInteractionComponent.h"
+#include "Engine/World.h"
+#include "DrawDebugHelpers.h"
 
 #include "Movement/CICharacterMovementComponent.h"
 #include "Camera/CameraComponent.h"
@@ -263,17 +265,20 @@ void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 
 void ACatch_ItCharacter::OnAttack()
 {
-	// 경찰이 아닌 플레이어는 공격할 수 없다.
-	if (CurrentPlayerRole != ECIPlayerRole::Police)
+	// 자신이 조종하는 캐릭터만 입력을 처리한다.
+	if (!IsLocallyControlled())
 	{
-		UE_LOG(
-			LogTemp,
-			Warning,
-			TEXT("[INPUT] Attack Blocked - Not Police")
-		);
-
 		return;
 	}
+
+	UE_LOG(
+		LogTemp,
+		Log,
+		TEXT("[Attack] Left Mouse Button Pressed")
+	);
+
+	// 실제 공격 가능 여부는 서버에서 최종 판정한다.
+	ServerTryAttack();
 }
 
 
@@ -732,4 +737,190 @@ void ACatch_ItCharacter::GetLifetimeReplicatedProps(
 		ReplicatedFacingYaw,
 		COND_SkipOwner
 	);
+}
+
+
+void ACatch_ItCharacter::ServerTryAttack_Implementation()
+{
+
+	// 서버 확인
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	// 경찰 역할 확인
+	const ACIPlayerState* State =
+		GetPlayerState<ACIPlayerState>();
+
+	if (!State || State->PlayerRole != ECIPlayerRole::Police)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Attack] Rejected - Not Police")
+		);
+
+		return;
+	}
+	
+	// 공격 쿨다운 검사
+	const float CurrentTime =
+		GetWorld()->GetTimeSeconds();
+
+	if (CurrentTime - LastPoliceAttackTime < PoliceAttackCooldown)
+	{
+		return;
+	}
+
+	// 공격 시점을 서버에서 기록한다.
+	LastPoliceAttackTime = CurrentTime;
+
+	// 공격 방향 계산
+	// 기존 마우스 방향 회전 시스템에서
+	// 서버에 적용된 캐릭터 정면 방향을 사용한다.
+	const FVector AttackDirection =
+		GetActorForwardVector().GetSafeNormal2D();
+
+	if (AttackDirection.IsNearlyZero())
+	{
+		return;
+	}
+
+	// 캐릭터 캡슐 중심을 공격 시작점으로 사용한다.
+	const FVector Start = GetActorLocation();
+
+	const FVector End =
+		Start + AttackDirection * PoliceAttackDistance;
+
+	// 공격 시각 효과 전송
+	// 공격 범위에 적이 없어도 공격 동작은 재생한다.
+	MulticastPlayPoliceAttack();
+
+	// 공격 충돌 판정
+	FHitResult HitResult;
+
+	// 자기 자신은 충돌 검사에서 제외한다.
+	FCollisionQueryParams Params(
+		SCENE_QUERY_STAT(PoliceAttack),
+		false,
+		this
+	);
+
+	Params.AddIgnoredActor(this);
+
+	// 공격 범위를 구체 형태로 검사한다.
+	const FCollisionShape AttackShape =
+		FCollisionShape::MakeSphere(PoliceAttackRadius);
+
+	const bool bHit = GetWorld()->SweepSingleByChannel(
+		HitResult,
+		Start,
+		End,
+		FQuat::Identity,
+		ECC_Pawn,
+		AttackShape,
+		Params
+	);
+	
+	// 공격 적중 확인
+	if (!bHit)
+	{
+		UE_LOG(
+			LogTemp,
+			Log,
+			TEXT("[Attack] Miss - No Target")
+		);
+
+		return;
+	}
+
+	// 충돌한 대상이 Catch_It 캐릭터인지 확인한다.
+	ACatch_ItCharacter* HitCharacter =
+		Cast<ACatch_ItCharacter>(HitResult.GetActor());
+
+	if (!IsValid(HitCharacter) || HitCharacter == this)
+	{
+		UE_LOG(
+			LogTemp,
+			Log,
+			TEXT("[Attack] Blocked - Not Character")
+		);
+
+		return;
+	}
+
+	// 공격 대상 역할 확인
+	const ACIPlayerState* TargetState =
+		HitCharacter->GetPlayerState<ACIPlayerState>();
+
+	if (!TargetState ||
+		TargetState->PlayerRole != ECIPlayerRole::Thief)
+	{
+		UE_LOG(
+			LogTemp,
+			Log,
+			TEXT("[Attack] Blocked - Target Not Thief")
+		);
+
+		return;
+	}
+
+	// 공격 성공
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Attack] HIT! Police=%s / Thief=%s"),
+		*GetName(),
+		*HitCharacter->GetName()
+	);
+
+
+	// 실제 게임 규칙이 확정되면
+	// 이 위치에서 해당 시스템을 호출한다.
+}
+
+
+void ACatch_ItCharacter::MulticastPlayPoliceAttack_Implementation()
+{
+	if (!GetWorld())
+	{
+		return;
+	}
+
+	const FVector Start = GetActorLocation();
+
+	const FVector AttackDirection =
+		GetActorForwardVector().GetSafeNormal2D();
+
+	const FVector End =
+		Start + AttackDirection * PoliceAttackDistance;
+
+	// 공격 방향을 노란색 선으로 표시
+	DrawDebugLine(
+		GetWorld(),
+		Start,
+		End,
+		FColor::Yellow,
+		false,
+		0.2f,
+		0,
+		3.0f
+	);
+
+	// 공격 끝 지점의 범위를 구체로 표시
+	DrawDebugSphere(
+		GetWorld(),
+		End,
+		PoliceAttackRadius,
+		12,
+		FColor::Orange,
+		false,
+		0.2f,
+		0,
+		2.0f
+	);
+
+	// Blueprint에서 공격 애니메이션을 연결할 수 있다.
+	BP_PlayPoliceAttackVisual();
 }

@@ -170,5 +170,37 @@ public:
 		return CameraBoom;
 	}
 
+protected:
 
+	// 경찰 공격에 관한 내용
+	// 클라이언트에서 서버로 공격 요청
+	UFUNCTION(Server, Reliable)
+	void ServerTryAttack();
+
+	// 서버에서 승인한 공격 동작을 모든 관련 클라이언트에 전달
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPlayPoliceAttack();
+
+	// 공격 애니메이션 또는 이펙트를 Blueprint에서 연결하기 위한 이벤트
+	UFUNCTION(BlueprintImplementableEvent, Category = "Police|Attack")
+	void BP_PlayPoliceAttackVisual();
+
+
+	// 공격이 뻗어나가는 거리 (cm)
+	UPROPERTY(EditDefaultsOnly, Category = "Police|Attack",
+		meta = (ClampMin = "10.0"))
+	float PoliceAttackDistance = 120.0f;
+
+	// 공격 판정 구체의 반경 (cm)
+	UPROPERTY(EditDefaultsOnly, Category = "Police|Attack",
+		meta = (ClampMin = "1.0"))
+	float PoliceAttackRadius = 30.0f;
+
+	// 공격 간 최소 시간 간격 (초)
+	UPROPERTY(EditDefaultsOnly, Category = "Police|Attack",
+		meta = (ClampMin = "0.0"))
+	float PoliceAttackCooldown = 0.25f;
+
+	// 마지막 공격 시간 (서버에서 관리)
+	float LastPoliceAttackTime = -1000.0f;
 };
