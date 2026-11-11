@@ -141,6 +141,15 @@ void UCIInventoryComponent::AddKey(int32 Amount)
 
 	KeyCount += Amount;
 	OnRep_KeyCount();
+
+	// 게임모드에 열쇠 획득을 알림. 열쇠 하나당 한 번씩 호출 (서버. 로비 등 다른 게임모드에서는 nullptr)
+	if (ACIGameModeBase* GM = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+	{
+		for (int32 i = 0; i < Amount; ++i)
+		{
+		//	GM->ReportKeyCollected();
+		}
+	}
 }
 
 void UCIInventoryComponent::ClientRequestReplace_Implementation(EItemType NewItem, EItemType OldItem, AActor* Source)
@@ -271,14 +280,16 @@ void UCIInventoryComponent::OnRep_CurrentItem()
 {
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] %s item = %s"),
 		GetNetRoleText(this), *GetNameSafe(GetOwner()), *UEnum::GetValueAsString(CurrentItem));
+
 	// HUD 아이템 칸 갱신용 이벤트
 	OnItemChanged.Broadcast(CurrentItem);
 }
- 
+
 void UCIInventoryComponent::OnRep_KeyCount()
 {
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] %s keys = %d"),
 		GetNetRoleText(this), *GetNameSafe(GetOwner()), KeyCount);
+
 	// HUD 열쇠 표시 갱신용 이벤트
 	OnKeyCountChanged.Broadcast(KeyCount);
 }

@@ -33,6 +33,9 @@ protected:
 	// 캐릭터를 숨김: true, 원래대로 되돌림: false
 	void ApplyHiddenState(AActor* Who, bool bHide);
 
+	//. 숨어 있던 도둑을 체포 처리
+	void ArrestHider(AActor* Police);
+
 private:
 	// 마지막으로 숨김을 적용해 둔 캐릭터
 	TWeakObjectPtr<AActor> AppliedHider;

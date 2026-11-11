@@ -3,6 +3,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
+#include "GameMode/CIGameModeBase.h"
 
 // 캐릭터의 PlayerState에서 역할을 읽음
 static bool HasRole(const AActor* Actor, ECIPlayerRole Role)
@@ -77,6 +78,24 @@ void ACIHidingFurniture::Interact(AActor* Interactor)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[Hiding][Server] %s searched %s -> FOUND %s"),
 			*GetNameSafe(Interactor), *GetName(), *GetNameSafe(HiddenActor));
+
+		// 숨어 있던 사람이 도둑이면 즉시 체포
+		if (bIgnoreRoleForTest || HasRole(HiddenActor, ECIPlayerRole::Thief))
+		{
+			ArrestHider(Interactor);
+		}
+	}
+}
+
+void ACIHidingFurniture::ArrestHider(AActor* Police)
+{
+	UE_LOG(LogTemp, Log, TEXT("[Hiding][Server] %s arrested %s at %s"),
+		*GetNameSafe(Police), *GetNameSafe(HiddenActor), *GetName());
+
+	// 추격 중인지 확인과 중복 처리 방지는 GameMode의 ReportArrest/EndMatch가 함
+	if (ACIGameModeBase* GM = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+	{
+		GM->ReportArrest();
 	}
 }
 
