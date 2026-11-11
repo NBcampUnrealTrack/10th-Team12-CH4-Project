@@ -1,4 +1,4 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+﻿// Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Catch_ItPlayerController.h"
 #include "Engine/World.h"
@@ -31,8 +31,20 @@ void ACatch_ItPlayerController::BeginPlay()
 	}
 
 	// 메인 메뉴에서 UI Only로 설정되어 있던 입력 모드를 게임 플레이용 Game Only 모드로 되돌린다.
-	FInputModeGameOnly GameInputMode;
 
+	// [수정] Game Only + 마우스 커서 표시 조합에서
+	// 좌클릭 입력이 누락될 가능성이 있어 Game and UI 모드로 변경한다.
+	FInputModeGameAndUI GameInputMode;
+
+	// 마우스를 클릭하는 동안에도 커서가 숨겨지지 않도록 한다.
+	GameInputMode.SetHideCursorDuringCapture(false);
+
+	// 탑다운 게임이므로 마우스 이동 범위를 강제로 잠그지 않는다.
+	GameInputMode.SetLockMouseToViewportBehavior(
+		EMouseLockMode::DoNotLock
+	);
+
+	// 변경한 입력 모드를 적용한다.
 	SetInputMode(GameInputMode);
 
 	// 마우스 커서 위치를 이용해 캐릭터가 바라보는 방향을 계산하기 때문에 Game Only 상태에서도 마우스 커서는 계속 표시한다.
@@ -40,6 +52,12 @@ void ACatch_ItPlayerController::BeginPlay()
 
 	SetIgnoreMoveInput(false);
 	SetIgnoreLookInput(false);
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[PlayerController] Game and UI Input Mode Applied")
+	);
 }
 
 void ACatch_ItPlayerController::SetupInputComponent()

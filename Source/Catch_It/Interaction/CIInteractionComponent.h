@@ -16,6 +16,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	void TryInteract();
 
+	// 수색할 때 쓰는 범위 안에 이 액터가 있는지 확인함
+	bool IsActorInInteractRange(const AActor* Target) const;
+
 protected:
 
 

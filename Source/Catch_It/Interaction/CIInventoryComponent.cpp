@@ -2,8 +2,11 @@
 #include "Net/UnrealNetwork.h"
 #include "GameFramework/Actor.h"
 #include "CIFurniture.h"
+#include "CIInteractionComponent.h"
 #include "State/CIPlayerState.h"
 #include "GameFramework/Pawn.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 
 // 로그에 누가 출력했는지(서버/클라이언트)를 함께 찍어줌
 static const TCHAR* GetNetRoleText(const UActorComponent* Comp)
@@ -20,6 +23,17 @@ UCIInventoryComponent::UCIInventoryComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 	SetIsReplicatedByDefault(true);
+}
+
+void UCIInventoryComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// 컴포넌트가 사라질 때 대기 중인 타이머도 정리
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ReplaceTimer);
+		World->GetTimerManager().ClearTimer(ReplacementRangeTimer);
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 bool UCIInventoryComponent::IsItemAllowedForOwner(EItemType Item) const
@@ -77,6 +91,13 @@ EAcquireResult UCIInventoryComponent::TryAcquireItem(EItemType NewItem, AActor* 
 		return EAcquireResult::Rejected;
 	}
 
+	// 같은 아이템을 이미 들고 있으면 교체도 습득도 불가. 주인에게만 알림
+	if (CurrentItem == NewItem)
+	{
+		ClientNotifyAlreadyHave(NewItem);
+		return EAcquireResult::AlreadyHave;
+	}
+
 	// 슬롯이 비어 있을시 자동 장착
 	if (CurrentItem == EItemType::None)
 	{
@@ -87,8 +108,25 @@ EAcquireResult UCIInventoryComponent::TryAcquireItem(EItemType NewItem, AActor* 
 	// 슬롯이 차 있으면 교체 답을 기다림. 아이템이 나온 가구도 함께 기억
 	PendingItem = NewItem;
 	PendingSource = Source;
+	bReplacementHasSource = IsValid(Source);
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] replace pending: %s -> %s"),
 		GetNetRoleText(this), *UEnum::GetValueAsString(CurrentItem), *UEnum::GetValueAsString(NewItem));
+
+	// 주인 클라이언트에 교체 질문을 띄우라고 알림
+	ClientRequestReplace(NewItem, CurrentItem, Source);
+
+	// 가구 앞에서는 F를 누르거나 떠날 때까지 기다림. 출처 없는 디버그 지급만 기존 제한 시간을 씀
+	if (bReplacementHasSource)
+	{
+		GetWorld()->GetTimerManager().SetTimer(ReplacementRangeTimer, this,
+			&UCIInventoryComponent::CheckReplacementRange, .1f, true);
+	}
+	else if (ReplaceTimeout > 0.f)
+	{
+		GetWorld()->GetTimerManager().SetTimer(
+			ReplaceTimer, this, &UCIInventoryComponent::OnReplaceTimeout, ReplaceTimeout, false);
+	}
+
 	return EAcquireResult::AwaitingReplace;
 }
 
@@ -105,6 +143,55 @@ void UCIInventoryComponent::AddKey(int32 Amount)
 	OnRep_KeyCount();
 }
 
+void UCIInventoryComponent::ClientRequestReplace_Implementation(EItemType NewItem, EItemType OldItem, AActor* Source)
+{
+	// 키 입력은 그대로 두고 HUD에 교체할 아이템만 알려줌
+	bAwaitingReplacement = true;
+	LocalReplacementSource = Source;
+	LocalReplacementItem = NewItem;
+	OnReplaceRequested.Broadcast(NewItem, OldItem);
+
+	// 테스트로그
+	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] replace requested: %s -> %s"),
+		GetNetRoleText(this), *UEnum::GetValueAsString(OldItem), *UEnum::GetValueAsString(NewItem));
+}
+
+void UCIInventoryComponent::ClientCancelReplace_Implementation()
+{
+	// 교체 완료나 취소를 받으면 F 안내도 지움
+	bAwaitingReplacement = false;
+	LocalReplacementSource.Reset();
+	LocalReplacementItem = EItemType::None;
+	OnReplaceCancelled.Broadcast();
+
+	// 테스트 로그
+	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] replace prompt cleared"), GetNetRoleText(this));
+}
+
+void UCIInventoryComponent::OnReplaceTimeout()
+{
+	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] replace timed out -> declined"), GetNetRoleText(this));
+
+	// 플레이어 화면의 팝업을 닫도록 알리고, 거절로 처리 (가구 잠금도 이때 풀림)
+	ServerRespondReplace_Implementation(false);
+}
+
+bool UCIInventoryComponent::IsReplacementSourceInRange() const
+{
+	if (!bReplacementHasSource) return true;
+	const AActor* Owner = GetOwner();
+	const UCIInteractionComponent* Interaction = Owner ? Owner->FindComponentByClass<UCIInteractionComponent>() : nullptr;
+	return Interaction && Interaction->IsActorInInteractRange(PendingSource.Get());
+}
+
+void UCIInventoryComponent::CheckReplacementRange()
+{
+	if (PendingItem != EItemType::None && !IsReplacementSourceInRange())
+	{
+		ServerRespondReplace_Implementation(false);
+	}
+}
+
 void UCIInventoryComponent::ServerRespondReplace_Implementation(bool bAccept)
 {
 	// 대기 중인 질문이 없으면 무시(서버)
@@ -113,11 +200,22 @@ void UCIInventoryComponent::ServerRespondReplace_Implementation(bool bAccept)
 		UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] respond ignored: nothing pending"), GetNetRoleText(this));
 		return;
 	}
+
+	// 시간 제한 타이머 정리
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ReplaceTimer);
+		World->GetTimerManager().ClearTimer(ReplacementRangeTimer);
+	}
+	// 멀어진 뒤 늦게 도착한 F 요청으로 아이템을 얻지 못하게 서버에서도 다시 확인함
+	bAccept = bAccept && IsReplacementSourceInRange() && IsItemAllowedForOwner(PendingItem);
+
 	// 임시 보관 중이던 아이템과 출처 가구를 꺼내고 대기 상태 해제
 	const EItemType NewItem = PendingItem;
 	AActor* Source = PendingSource.Get();
 	PendingItem = EItemType::None;
 	PendingSource.Reset();
+	bReplacementHasSource = false;
 
 	// 수락 시 기존 아이템을 새 아이템으로 교체
 	if (bAccept)
@@ -133,6 +231,7 @@ void UCIInventoryComponent::ServerRespondReplace_Implementation(bool bAccept)
 	{
 		Furniture->OnItemResolved(GetOwner(), bAccept);
 	}
+	ClientCancelReplace();
 }
 
 void UCIInventoryComponent::ServerUseItem_Implementation(FVector_NetQuantizeNormal AimDirection)
@@ -172,12 +271,24 @@ void UCIInventoryComponent::OnRep_CurrentItem()
 {
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] %s item = %s"),
 		GetNetRoleText(this), *GetNameSafe(GetOwner()), *UEnum::GetValueAsString(CurrentItem));
+	// HUD 아이템 칸 갱신용 이벤트
+	OnItemChanged.Broadcast(CurrentItem);
 }
  
 void UCIInventoryComponent::OnRep_KeyCount()
 {
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] %s keys = %d"),
 		GetNetRoleText(this), *GetNameSafe(GetOwner()), KeyCount);
+	// HUD 열쇠 표시 갱신용 이벤트
+	OnKeyCountChanged.Broadcast(KeyCount);
+}
+
+void UCIInventoryComponent::ClientNotifyAlreadyHave_Implementation(EItemType Item)
+{
+	// 이 컴포넌트 주인의 클라이언트에서 실행됨. UI가 이 델리게이트를 받아 메시지를 띄움
+	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] already have %s"),
+		GetNetRoleText(this), *UEnum::GetValueAsString(Item));
+	OnAlreadyHave.Broadcast(Item);
 }
 
 void UCIInventoryComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
