@@ -1,6 +1,7 @@
-﻿#include "CIInteractionComponent.h"
+#include "CIInteractionComponent.h"
 #include "CIInteractable.h"
 #include "CIInventoryComponent.h"
+#include "CISearchFurniture.h"
 #include "Engine/OverlapResult.h"
 #include "GameFramework/Pawn.h"
 #include "Components/InputComponent.h"
@@ -56,7 +57,7 @@ void UCIInteractionComponent::ServerInteract_Implementation()
 		Overlaps, Owner->GetActorLocation(), FQuat::Identity, InteractChannel,
 		FCollisionShape::MakeSphere(InteractRange), Params);
 
-	// 상호작용 가능한 대상 중 가장 가까운 것을 고름
+	// 상호작용 대상과 이미 확인한 수색 가구 중 가장 가까운 것을 고름
 	AActor* BestActor = nullptr;
 	ICIInteractable* BestInteractable = nullptr;
 	float BestDistSq = TNumericLimits<float>::Max();
@@ -67,7 +68,10 @@ void UCIInteractionComponent::ServerInteract_Implementation()
 
 		// ICIInteractable을 구현한 액터인지 확인 (구현되지 않았을 시 nullptr)
 		ICIInteractable* Interactable = Cast<ICIInteractable>(Candidate);
-		if (!Interactable || !Interactable->CanInteract(Owner))
+		const ACISearchFurniture* Search = Cast<ACISearchFurniture>(Candidate);
+		// 완료 가구도 거리 비교에 넣어야 옆의 다른 가구가 F 입력을 가로채지 않음
+		const bool bAlreadySearched = Search && Search->WasSearchedBy(Owner);
+		if (!Interactable || (!bAlreadySearched && !Interactable->CanInteract(Owner)))
 		{
 			continue;
 		}
@@ -84,6 +88,14 @@ void UCIInteractionComponent::ServerInteract_Implementation()
 	if (!BestInteractable)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[Interaction][Server] nothing to interact with in range"));
+		return;
+	}
+
+	// 서버가 고른 바로 그 가구의 개인 수색 기록으로 안내함
+	if (const ACISearchFurniture* Search = Cast<ACISearchFurniture>(BestActor);
+		Search && Search->WasSearchedBy(Owner))
+	{
+		ClientNotifyAlreadySearched();
 		return;
 	}
 
@@ -104,4 +116,11 @@ bool UCIInteractionComponent::IsActorInInteractRange(const AActor* Target) const
 	{
 		return Result.GetActor() == Target;
 	});
+}
+
+void UCIInteractionComponent::ClientNotifyAlreadySearched_Implementation()
+{
+	UE_LOG(LogTemp, Log, TEXT("[InteractionUI] Already searched notice: %s"), *GetNameSafe(GetOwner()));
+	// 서버 판정은 끝난 상태임. 여기서는 HUD가 구독한 알림 이벤트만 호출함
+	OnAlreadySearched.Broadcast();
 }

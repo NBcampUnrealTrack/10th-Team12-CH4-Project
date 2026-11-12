@@ -1,4 +1,5 @@
 #include "CIPushDoor.h"
+#include "UI/CIGameAudio.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
@@ -60,8 +61,16 @@ void ACIPushDoor::HandleDoorHit(UPrimitiveComponent* HitComponent, AActor* Other
 
 void ACIPushDoor::SetDoorState(int8 NewState)
 {
+    const int8 PreviousState = DoorState;
     DoorState = NewState;
     OnRep_DoorState();
+    // RepNotify에서는 소리를 내지 않음. 서버와 클라이언트에서 두 번 나는 걸 막음
+    // 열림은 움직이기 시작할 때, 닫힘은 충돌까지 복구된 뒤 한 번만 재생함
+    if (FMath::Abs(NewState) == 1 && PreviousState != NewState)
+        MulticastPlayDoorSound(true);
+    // 닫는 중에는 재생하지 않음. 문턱 때문에 다시 열리면 닫힘 소리가 나면 안 됨
+    else if (NewState == 0 && PreviousState != 0)
+        MulticastPlayDoorSound(false);
     ForceNetUpdate();
 }
 
@@ -154,3 +163,9 @@ void ACIPushDoor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 }
 
 
+
+void ACIPushDoor::MulticastPlayDoorSound_Implementation(bool bOpening)
+{
+    // 문짝 중심에서 재생해서 양쪽 방에 같은 위치로 들리게 함
+    UCIGameAudio::PlayDoorAtLocation(this, DoorLeaf->Bounds.Origin, bOpening);
+}

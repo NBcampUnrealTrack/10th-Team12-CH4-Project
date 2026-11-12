@@ -1,4 +1,5 @@
-#include "UI/CatchMainMenuWidget.h"
+﻿#include "UI/CatchMainMenuWidget.h"
+#include "UI/CIGameAudio.h"
 #include "UI/CIMatchMenuWidget.h"
 
 #include "Blueprint/WidgetTree.h"
@@ -71,6 +72,12 @@ void UCatchMainMenuWidget::NativeConstruct()
     }
 
 #undef BIND
+
+    // 기존 위젯의 모든 메뉴 버튼에 같은 클릭음을 적용함
+    WidgetTree->ForEachWidget([](UWidget* Widget)
+    {
+        UCIGameAudio::SetButtonClickSound(Cast<UButton>(Widget));
+    });
 
     // 이전에 저장한 전체 음량과 음소거 상태를 불러옴
     GConfig->GetFloat(

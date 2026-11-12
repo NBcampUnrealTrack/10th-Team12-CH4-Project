@@ -1,4 +1,5 @@
-#include "UI/CIDisplaySettingsWidget.h"
+﻿#include "UI/CIDisplaySettingsWidget.h"
+#include "UI/CIGameAudio.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
@@ -45,6 +46,7 @@ TSharedRef<SWidget> UCIDisplaySettingsWidget::RebuildWidget()
         auto AddButton = [this, Layout](const FText& Caption)
         {
             UButton* Button = WidgetTree->ConstructWidget<UButton>();
+            UCIGameAudio::SetButtonClickSound(Button);
             Button->SetBackgroundColor(FLinearColor(0.21f, 0.34f, 0.50f));
             UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>();
             Text->SetText(Caption);

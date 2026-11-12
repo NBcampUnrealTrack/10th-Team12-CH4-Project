@@ -1,4 +1,5 @@
-#include "UI/CIRandomExitPoint.h"
+﻿#include "UI/CIRandomExitPoint.h"
+#include "State/CIGameStateBase.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -11,6 +12,12 @@ ACIRandomExitPoint::ACIRandomExitPoint()
     bReplicates = true;
     bAlwaysRelevant = true;
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+    // 부모의 테스트 큐브는 숨기고, 기존 맵의 문 패널로 감지/충돌을 유지함
+    Mesh->SetupAttachment(RootComponent);
+    Mesh->SetStaticMesh(nullptr);
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetVisibility(false);
+    Mesh->SetHiddenInGame(true);
     DoorPanel = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DoorPanel"));
     DoorPanel->SetupAttachment(RootComponent);
     DoorPanel->SetRelativeLocation(FVector(0,0,75));
@@ -62,7 +69,7 @@ void ACIRandomExitPoint::OnRep_Selection()
         ExitLabel->SetText(FText::FromString(bSelected ? TEXT("EXIT") : TEXT("CLOSED")));
         ExitLabel->SetTextRenderColor(bSelected ? FColor(80,230,155) : FColor(135,135,135));
     }
-    // 문 충돌은 유지함. 열쇠 확인과 문 개방은 탈출 상호작용 담당 액터에서 처리해야 함
+    // 문 충돌은 유지함. 활성 출입구의 F 입력은 부모 탈출 액터로 전달됨
     OnSelectionChanged.Broadcast(bSelected);
 }
 
@@ -71,4 +78,18 @@ void ACIRandomExitPoint::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
     Super::GetLifetimeReplicatedProps(OutLifetimeProps);
     DOREPLIFETIME(ACIRandomExitPoint, bSelected);
     DOREPLIFETIME(ACIRandomExitPoint, SelectionRevision);
+}
+
+bool ACIRandomExitPoint::CanInteract(AActor* Interactor) const
+{
+    const ACIGameStateBase* MatchState = GetWorld() ? GetWorld()->GetGameState<ACIGameStateBase>() : nullptr;
+    // GameMode가 실제로 탈출을 받아줄 때만 안내함. 열쇠 집계가 안 맞아도 문을 사용 처리하지 않음
+    return IsActiveExit() && Super::CanInteract(Interactor) && MatchState && MatchState->HasEnoughKeys();
+}
+
+void ACIRandomExitPoint::Interact(AActor* Interactor)
+{
+    // UI에서 보인 조건을 서버에서도 다시 확인한 뒤 기존 탈출 판정으로 넘김
+    if (!HasAuthority() || !CanInteract(Interactor)) return;
+    Super::Interact(Interactor);
 }
