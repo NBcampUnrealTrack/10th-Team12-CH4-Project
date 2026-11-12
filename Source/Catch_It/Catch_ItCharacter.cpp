@@ -892,6 +892,8 @@ void ACatch_ItCharacter::ServerTryAttack_Implementation(float AttackAimYaw)
 		*HitCharacter->GetName()
 	);
 
+	HitCharacter->ApplyHealthDamage(1);
+
 
 	// 실제 게임 규칙이 확정되면
 	// 이 위치에서 해당 시스템을 호출한다.
