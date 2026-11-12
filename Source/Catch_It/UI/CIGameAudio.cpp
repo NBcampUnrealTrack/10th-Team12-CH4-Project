@@ -1,0 +1,108 @@
+﻿#include "UI/CIGameAudio.h"
+#include "UI/CatchMainMenuWidget.h"
+#include "Components/Button.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+#include "Sound/SoundAttenuation.h"
+#include "UObject/ConstructorHelpers.h"
+
+UCIGameAudio::UCIGameAudio()
+{
+    // 기본 객체를 만들 때 에셋을 찾아 보관함. 재생할 때마다 파일을 다시 찾지 않음
+    static ConstructorHelpers::FObjectFinder<USoundBase> Click(TEXT("/Game/Chanho/UI/Audio/S_UI_Click.S_UI_Click"));
+    static ConstructorHelpers::FObjectFinder<USoundBase> Item(TEXT("/Game/Chanho/UI/Audio/S_ItemAcquire.S_ItemAcquire"));
+    static ConstructorHelpers::FObjectFinder<USoundBase> Key(TEXT("/Game/Chanho/UI/Audio/S_KeyAcquire.S_KeyAcquire"));
+    static ConstructorHelpers::FObjectFinder<USoundBase> Search(TEXT("/Game/Chanho/UI/Audio/S_SearchDrawer.S_SearchDrawer"));
+    static ConstructorHelpers::FObjectFinder<USoundBase> DoorOpen(TEXT("/Game/Chanho/UI/Audio/S_DoorOpen.S_DoorOpen"));
+    static ConstructorHelpers::FObjectFinder<USoundBase> DoorClose(TEXT("/Game/Chanho/UI/Audio/S_DoorClose.S_DoorClose"));
+    DoorOpenSound = DoorOpen.Object;
+    DoorCloseSound = DoorClose.Object;
+    ClickSound = Click.Object;
+    ItemSound = Item.Object;
+    KeySound = Key.Object;
+    SearchSound = Search.Object;
+    for (int32 Index = 1; Index <= 3; ++Index)
+    {
+        const FString Path = FString::Printf(TEXT("/Game/Chanho/UI/Audio/S_Footstep_%02d.S_Footstep_%02d"), Index, Index);
+        ConstructorHelpers::FObjectFinder<USoundBase> Step(*Path);
+        FootstepSounds.Add(Step.Object);
+    }
+    // 발소리는 가까운 추격 단서로만 들리게 8m 범위로 둠
+    FootstepAttenuation = CreateDefaultSubobject<USoundAttenuation>(TEXT("FootstepAttenuation"));
+    FootstepAttenuation->Attenuation.bAttenuate = true;
+    FootstepAttenuation->Attenuation.bSpatialize = true;
+    FootstepAttenuation->Attenuation.DistanceAlgorithm = EAttenuationDistanceModel::Linear;
+    FootstepAttenuation->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
+    FootstepAttenuation->Attenuation.AttenuationShapeExtents = FVector(80.f);
+    FootstepAttenuation->Attenuation.FalloffDistance = 720.f;
+
+    // 서랍 근처 1m는 그대로 들리고, 이후 줄어들어서 10m 밖에서는 들리지 않음
+    SearchAttenuation = CreateDefaultSubobject<USoundAttenuation>(TEXT("SearchAttenuation"));
+    SearchAttenuation->Attenuation.bAttenuate = true;
+    SearchAttenuation->Attenuation.bSpatialize = true;
+    SearchAttenuation->Attenuation.DistanceAlgorithm = EAttenuationDistanceModel::Linear;
+    SearchAttenuation->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
+    SearchAttenuation->Attenuation.AttenuationShapeExtents = FVector(100.f);
+    SearchAttenuation->Attenuation.FalloffDistance = 900.f;
+}
+
+void UCIGameAudio::SetButtonClickSound(UButton* Button)
+{
+    if (!Button) return;
+    FButtonStyle Style = Button->GetStyle();
+    FSlateSound Click;
+    Click.SetResourceObject(GetDefault<UCIGameAudio>()->ClickSound);
+    // 클릭 이벤트 대신 버튼 스타일에 넣어서 기존 버튼 동작과 함께 재생되게 함
+    Style.SetPressedSound(Click);
+    Button->SetStyle(Style);
+}
+
+void UCIGameAudio::PlayItemAcquired(UObject* Context)
+{
+    if (!Context || !Context->GetWorld() || Context->GetWorld()->GetNetMode() == NM_DedicatedServer) return;
+    UCatchMainMenuWidget::ApplySavedAudioSettings(Context);
+    UGameplayStatics::PlaySound2D(Context, GetDefault<UCIGameAudio>()->ItemSound);
+    UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Item acquired"));
+}
+
+void UCIGameAudio::PlayKeyAcquired(UObject* Context)
+{
+    if (!Context || !Context->GetWorld() || Context->GetWorld()->GetNetMode() == NM_DedicatedServer) return;
+    UCatchMainMenuWidget::ApplySavedAudioSettings(Context);
+    UGameplayStatics::PlaySound2D(Context, GetDefault<UCIGameAudio>()->KeySound);
+    UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Key acquired"));
+}
+
+void UCIGameAudio::PlaySearchAtLocation(UObject* Context, const FVector& Location)
+{
+    if (!Context || !Context->GetWorld() || Context->GetWorld()->GetNetMode() == NM_DedicatedServer) return;
+    UCatchMainMenuWidget::ApplySavedAudioSettings(Context);
+    const UCIGameAudio* Audio = GetDefault<UCIGameAudio>();
+    // 소리 크기는 SoundWave 에셋에서 조절하고, 여기서는 위치와 거리 설정을 넘김
+    UGameplayStatics::PlaySoundAtLocation(Context, Audio->SearchSound, Location,
+        FRotator::ZeroRotator, 1.f, 1.f, 0.f, Audio->SearchAttenuation);
+    UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Search at %s"), *Location.ToCompactString());
+}
+
+void UCIGameAudio::PlayFootstepAtLocation(UObject* Context, const FVector& Location, int32 SampleIndex, float Pitch)
+{
+    if (!Context || !Context->GetWorld() || Context->GetWorld()->GetNetMode() == NM_DedicatedServer) return;
+    const UCIGameAudio* Audio = GetDefault<UCIGameAudio>();
+    // 에셋이 없거나 잘못된 번호가 들어오면 이번 발소리만 건너뜀
+    if (!Audio->FootstepSounds.IsValidIndex(SampleIndex) || !Audio->FootstepSounds[SampleIndex]) return;
+    UGameplayStatics::PlaySoundAtLocation(Context, Audio->FootstepSounds[SampleIndex], Location,
+        FRotator::ZeroRotator, 1.f, Pitch, 0.f, Audio->FootstepAttenuation);
+    UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Footstep actor=%s sample=%d"), *Context->GetName(), SampleIndex);
+}
+
+void UCIGameAudio::PlayDoorAtLocation(UObject* Context, const FVector& Location, bool bOpening)
+{
+    if (!Context || !Context->GetWorld() || Context->GetWorld()->GetNetMode() == NM_DedicatedServer) return;
+    UCatchMainMenuWidget::ApplySavedAudioSettings(Context);
+    const UCIGameAudio* Audio = GetDefault<UCIGameAudio>();
+    // 열림/닫힘에 맞는 소리를 고르고 수색음과 같은 10m 거리 설정을 사용함
+    UGameplayStatics::PlaySoundAtLocation(Context, bOpening ? Audio->DoorOpenSound : Audio->DoorCloseSound,
+        Location, FRotator::ZeroRotator, 1.f, 1.f, 0.f, Audio->SearchAttenuation);
+    UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Door %s actor=%s"), bOpening ? TEXT("open") : TEXT("close"), *Context->GetName());
+}

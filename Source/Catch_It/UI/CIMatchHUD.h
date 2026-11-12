@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "GameFramework/HUD.h"
 #include "Interaction/CIItemTypes.h"
@@ -10,6 +10,7 @@ class UInputComponent;
 class UTextBlock;
 class UWidgetSwitcher;
 class UCIInventoryComponent;
+class UCIInteractionComponent;
 class UCIInventoryPromptWidget;
 
 // 내 역할이랑 경기 남은 시간을 보여주는 HUD
@@ -46,6 +47,16 @@ private:
     void OnItemReplaceCancelled();
     UFUNCTION()
     void OnAlreadyHaveItem(EItemType Item);
+    UFUNCTION()
+    void OnAlreadySearched();
+    void ShowInventoryNotice(const FText& Message, float Duration, bool bKey = false);
+
+    // 처음 복제된 열쇠는 획득 알림 없이 표시하고, 이후 증가분만 알림 띄움
+    int32 LastKnownKeyCount = 0;
+    // 사용해서 빈 칸이 되거나 같은 값이 다시 복제됐을 때는 획득음 안 냄
+    EItemType LastKnownItem = EItemType::None;
+    UPROPERTY(Transient)
+    TWeakObjectPtr<UCIInteractionComponent> BoundInteraction;
 
     UPROPERTY(Transient)
     TWeakObjectPtr<UCIInventoryComponent> BoundInventory;

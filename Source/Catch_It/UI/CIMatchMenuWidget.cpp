@@ -1,6 +1,7 @@
-#pragma once
+﻿#pragma once
 
 #include "UI/CIMatchMenuWidget.h"
+#include "UI/CIGameAudio.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Catch_ItPlayerController.h"
@@ -77,6 +78,7 @@ void UCIMatchMenuWidget::ShowPage(const FText& Title, const FText& Detail)
 UButton* UCIMatchMenuWidget::AddButton(const FText& Label)
 {
     UButton* Button = WidgetTree->ConstructWidget<UButton>();
+    UCIGameAudio::SetButtonClickSound(Button);
     Button->SetBackgroundColor(FLinearColor(0.21f, 0.34f, 0.50f));
     UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>();
     Text->SetText(Label);

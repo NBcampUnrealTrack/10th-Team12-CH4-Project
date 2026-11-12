@@ -1,20 +1,23 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Actor.h"
+#include "Interaction/CIEscapeDoor.h"
 #include "CIRandomExitPoint.generated.h"
 
 class UStaticMeshComponent;
 class UTextRenderComponent;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCIExitSelectionChanged, bool, bActive);
 
-// 외벽 출입구 후보임. 탈출 판정은 팀원 액터에서 IsActiveExit를 확인해서 처리하면 됨
+// 랜덤 선택은 여기서, 역할/열쇠/승리 판정은 팀원 탈출 액터에서 처리함
 UCLASS()
-class CATCH_IT_API ACIRandomExitPoint : public AActor
+class CATCH_IT_API ACIRandomExitPoint : public ACIEscapeDoor
 {
     GENERATED_BODY()
 public:
     ACIRandomExitPoint();
+    // 선택된 출입구만 기존 탈출 상호작용을 허용함
+    virtual bool CanInteract(AActor* Interactor) const override;
+    virtual void Interact(AActor* Interactor) override;
     virtual void BeginPlay() override;
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
