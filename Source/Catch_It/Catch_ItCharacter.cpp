@@ -26,11 +26,6 @@
 #include "State/CIPlayerState.h"
 
 
-// =====================================================
-// 01. Constructor
-// =====================================================
-
-
 ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCICharacterMovementComponent>(
 		ACharacter::CharacterMovementComponentName
@@ -100,14 +95,30 @@ ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializ
 }
 
 
-// =====================================================
-// 02. Engine lifecycle / inputs / replication
-// =====================================================
-
 
 void ACatch_ItCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// 체력 시스템 초기화
+	// 현재 체력은 서버에서 관리한다.
+	if (HasAuthority())
+	{
+		// 최대 체력은 최소 1 이상으로 설정한다.
+		MaxHealth = FMath::Max(1, MaxHealth);
+
+		// 게임 시작 시 체력을 최대치로 설정한다.
+		CurrentHealth = MaxHealth;
+
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Health] Initialized - %s : %d / %d"),
+			*GetName(),
+			CurrentHealth,
+			MaxHealth
+		);
+	}
 
 	// 게임 시작 시 현재 캐릭터의 방향을 마지막으로 서버에 전송한 방향으로 저장한다.
 	LastSentFacingYaw = GetActorRotation().Yaw;
@@ -140,6 +151,7 @@ void ACatch_ItCharacter::BeginPlay()
 		);
 	}
 }
+
 
 
 void ACatch_ItCharacter::PossessedBy(AController* NewController)
@@ -249,12 +261,8 @@ void ACatch_ItCharacter::GetLifetimeReplicatedProps(
 		ReplicatedFacingYaw,
 		COND_SkipOwner
 	);
+	DOREPLIFETIME(ACatch_ItCharacter, CurrentHealth);
 }
-
-
-// =====================================================
-// 03. WASD movement
-// =====================================================
 
 
 void ACatch_ItCharacter::Move(const FInputActionValue& Value)
@@ -301,11 +309,6 @@ void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 		);
 	}
 }
-
-
-// =====================================================
-// 04. Mouse facing / network rotation
-// =====================================================
 
 
 void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
@@ -494,11 +497,6 @@ void ACatch_ItCharacter::OnRep_FacingYaw()
 }
 
 
-// =====================================================
-// 05. Player role
-// =====================================================
-
-
 void ACatch_ItCharacter::InitializePlayerRole()
 {
 
@@ -572,9 +570,88 @@ void ACatch_ItCharacter::HandlePlayerRoleChanged(
 
 
 // =====================================================
-// 06. Police melee attack
+// 캐릭터 체력 시스템
 // =====================================================
 
+void ACatch_ItCharacter::ApplyHealthDamage(int32 DamageAmount)
+{
+	// 체력 변경은 Dedicated Server에서만 처리한다.
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	// 피해량이 0 이하라면 체력을 변경하지 않는다.
+	if (DamageAmount <= 0)
+	{
+		return;
+	}
+
+	// 이미 체력이 0이라면 추가 피해를 적용하지 않는다.
+	if (CurrentHealth <= 0)
+	{
+		return;
+	}
+
+	// 피해량만큼 체력을 감소시킨다.
+	// 체력은 0보다 작아질 수 없다.
+	CurrentHealth = FMath::Clamp(
+		CurrentHealth - DamageAmount,
+		0,
+		MaxHealth
+	);
+
+	// 서버에서도 체력 변경 이벤트를 호출한다.
+	// OnRep 함수는 서버에서 자동으로 호출되지 않기 때문이다.
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
+
+	// 변경된 체력을 클라이언트에 빠르게 전달하도록 요청한다.
+	ForceNetUpdate();
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Health] Damage Applied - %s : %d / %d"),
+		*GetName(),
+		CurrentHealth,
+		MaxHealth
+	);
+
+	// 체력이 0이 되었을 때
+	if (CurrentHealth == 0)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Health] %s HP Reached Zero"),
+			*GetName()
+		);
+
+		// 추후 사망, 기절 또는 게임 종료 시스템과 연결한다.
+	}
+}
+
+void ACatch_ItCharacter::OnRep_CurrentHealth()
+{
+	// 서버에서 변경된 체력이 클라이언트에 복제되면 호출된다.
+	// HUD에 현재 체력과 최대 체력을 전달한다.
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Health] Replicated - %s : %d / %d"),
+		*GetName(),
+		CurrentHealth,
+		MaxHealth
+	);
+}
+
+bool ACatch_ItCharacter::IsOutOfHealth() const
+{
+	// 현재 체력이 0 이하라면 true를 반환한다.
+	return CurrentHealth <= 0;
+}
 
 void ACatch_ItCharacter::OnAttack()
 {
@@ -886,11 +963,6 @@ void ACatch_ItCharacter::MulticastPlayPoliceAttack_Implementation(float AttackAi
 }
 
 
-// =====================================================
-// 07. Thief window vault
-// =====================================================
-
-
 void ACatch_ItCharacter::OnVault()
 {
 	// 자신이 조종하는 캐릭터에서만 입력 요청을 처리한다.
@@ -1035,11 +1107,6 @@ void ACatch_ItCharacter::ServerTryVault_Implementation()
 		*BestWindow->GetName()
 	);
 }
-
-
-// =====================================================
-// 08. Item and interaction
-// =====================================================
 
 
 void ACatch_ItCharacter::OnUseItem()
