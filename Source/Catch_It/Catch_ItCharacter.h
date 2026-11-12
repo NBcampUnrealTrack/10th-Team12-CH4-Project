@@ -1,4 +1,5 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
+﻿
+// Copyright Epic Games, Inc. All Rights Reserved.
 // 혼잣말이 조금 많을 수도 있음
 #pragma once
 
@@ -15,6 +16,16 @@ class ACIPlayerState;
 
 struct FInputActionValue;
 
+
+// [체력 시스템 추가]
+// 체력이 변경되었을 때 HUD에 현재 체력과 최대 체력을 전달한다.
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
+    FOnCharacterHealthChanged,
+    int32, NewHealth,
+    int32, InMaxHealth
+);
+
+
 /**
  * 현재 담당 기능입니다~~ 0o0
  * - Top Down 카메라
@@ -25,16 +36,14 @@ struct FInputActionValue;
  * - 캐릭터 역할(경찰 / 도둑)
  * - 상호작용
  */
+
 UCLASS(abstract)
 class ACatch_ItCharacter : public ACharacter
 {
     GENERATED_BODY()
 
 public:
-    // =====================================================
     // 생성자 / 엔진 기본 함수
-    // =====================================================
-
     ACatch_ItCharacter(
         const FObjectInitializer& ObjectInitializer
     );
@@ -42,8 +51,10 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void PossessedBy(AController* NewController) override;
+
     // PlayerState가 서버에서 복제되어 Character에 연결되었을 때 호출된다.
     virtual void OnRep_PlayerState() override;
+
     // Character가 입력을 받을 때 인풋액션에 연결
     virtual void SetupPlayerInputComponent(
         class UInputComponent* PlayerInputComponent
@@ -58,6 +69,36 @@ public:
     UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Player Role")
     ECIPlayerRole CurrentPlayerRole = ECIPlayerRole::None;
 
+
+    
+    // [체력 시스템 추가] Character Health
+    // 캐릭터 최대 체력
+    // 현재 HUD의 하트가 2개이므로 기본값을 2로 설정한다.
+    UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Health",
+        meta = (ClampMin = "1"))
+    int32 MaxHealth = 2;
+
+    // 현재 체력
+    // 서버에서 변경된 값을 클라이언트에 복제한다.
+    UPROPERTY(ReplicatedUsing = OnRep_CurrentHealth,
+        VisibleInstanceOnly, BlueprintReadOnly, Category = "Health")
+    int32 CurrentHealth = 2;
+
+    // 체력이 변경되면 HUD에 알리는 이벤트
+    // Widget Blueprint에서 바인딩하여 하트 UI를 갱신한다.
+    UPROPERTY(BlueprintAssignable, Category = "Health")
+    FOnCharacterHealthChanged OnHealthChanged;
+
+    // 서버에서 캐릭터의 체력을 감소시킨다.
+    // 실제 서버 권한 검사는 CPP에서 처리한다.
+    UFUNCTION(BlueprintCallable, Category = "Health")
+    void ApplyHealthDamage(int32 DamageAmount);
+
+    // 현재 체력이 0인지 확인한다.
+    UFUNCTION(BlueprintPure, Category = "Health")
+    bool IsOutOfHealth() const;
+
+
     FORCEINLINE UCameraComponent* GetTopDownCameraComponent() const
     {
         return TopDownCameraComponent;
@@ -69,10 +110,7 @@ public:
     }
 
 private:
-    // =====================================================
     // 카메라 컴포넌트
-    // =====================================================
-
     // 탑 다운 카메라 제작하기
     UPROPERTY(
         VisibleAnywhere,
@@ -92,10 +130,6 @@ private:
     USpringArmComponent* CameraBoom;
 
 protected:
-    // =====================================================
-    // Enhanced Input
-    // =====================================================
-
     /**
      * WASD 이동에 사용되는 Enhanced Input Action.
      *
@@ -121,17 +155,13 @@ protected:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
     UInputAction* InteractAction;
 
-    // =====================================================
-    // WASD 이동
-    // =====================================================
 
+    // WASD 이동
     // IA_Move 입력을 받아 WASD 이동을 처리하시고요
     void Move(const FInputActionValue& Value);
 
-    // =====================================================
-    // 마우스 방향 회전 / 네트워크 동기화
-    // =====================================================
 
+    // 마우스 방향 회전 / 네트워크 동기화
     // 서버가 가지고 있는 캐릭터의 현재 바라보는 방향.
     UPROPERTY(ReplicatedUsing = OnRep_FacingYaw)
     float ReplicatedFacingYaw = 0.0f;
@@ -167,10 +197,8 @@ protected:
     // 공격 입력 직전에도 사용할 수 있도록 마지막 마우스 목표 방향 보관
     float LastValidMouseAimYaw = 0.0f;
 
-    // =====================================================
-    // 경찰 / 도둑 역할
-    // =====================================================
 
+    // 경찰 / 도둑 역할
     // 현재 Character와 CIPlayerState를 연결한다.
     void InitializePlayerRole();
 
@@ -178,10 +206,15 @@ protected:
     UFUNCTION()
     void HandlePlayerRoleChanged(ECIPlayerRole NewRole);
 
-    // =====================================================
-    // 경찰 근접공격
-    // =====================================================
 
+    // [체력 시스템 추가] Health Replication
+    // 서버에서 변경한 체력이 클라이언트에 복제되면 호출된다.
+    // HUD에 체력 변경 사실을 알리는 데 사용한다.
+    UFUNCTION()
+    void OnRep_CurrentHealth();
+
+
+    // 경찰 근접공격
     void OnAttack();
 
     // 클릭한 순간의 마우스 방향을 서버에 전달한다.
@@ -220,10 +253,8 @@ protected:
     // 로컬 공격 연출 중복 실행 방지용 시간
     float LastLocalPoliceAttackTime = -1000.0f;
 
-    // =====================================================
-    // 도둑 창문 넘기
-    // =====================================================
 
+    // 도둑 창문 넘기
     // Spacebar 입력을 처리한다.
     void OnVault();
 
@@ -240,10 +271,8 @@ protected:
     // 서버에서 마지막으로 창문 넘기에 성공한 시간
     float LastSuccessfulVaultTime = -1000.0f;
 
-    // =====================================================
-    // 아이템 / 상호작용
-    // =====================================================
 
+    // 아이템 / 상호작용
     void OnUseItem();
     void OnInteract();
 };
