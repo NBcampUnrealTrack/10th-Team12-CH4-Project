@@ -34,8 +34,15 @@ void ACISearchFurniture::Interact(AActor* Interactor)
 		MulticastPlaySearchSound();
 	}
 
-	// 이번에 나올 아이템을 정하고 인벤토리에 넘긴다
-	const EItemType Item = DecideItem();
+	// 가구 안의 아이템은 처음 열 때 한 번만 정하고, 이후에는 가구가 기억한 것을 씀
+	if (!bContentDecided)
+	{
+		StoredItem = DecideItem();
+		bContentDecided = true;
+	}
+
+	const EItemType Item = StoredItem;
+
 	// 빈 가구도 확인은 끝난 상태임. 다음 F 입력부터 이미 수색한 가구 안내가 뜸
 	if (Item == EItemType::None)
 	{
@@ -43,15 +50,17 @@ void ACISearchFurniture::Interact(AActor* Interactor)
 		OnRep_Searched();
 		return;
 	}
+
 	const EAcquireResult Result = Inventory->TryAcquireItem(Item, this);
 	UE_LOG(LogTemp, Log, TEXT("[Furniture][Server] %s searched by %s -> item: %s, result: %s"),
 		*GetName(), *GetNameSafe(Interactor), *UEnum::GetValueAsString(Item), *UEnum::GetValueAsString(Result));
 
-	// 인벤토리 결과에 따른 수색 완료 여부
+	// 인벤토리 결과에 따른 처리
 	switch (Result)
 	{
 	case EAcquireResult::Equipped:   // 슬롯 비어있을 시 자동 장착
 	case EAcquireResult::KeyAdded:   // 열쇠 개수가 늘어남
+		StoredItem = EItemType::None;   // 가구가 비었음
 		bSearched = true;
 		OnRep_Searched(); // 서버에서 RepNotify 직접 호출
 		break;
@@ -62,7 +71,7 @@ void ACISearchFurniture::Interact(AActor* Interactor)
 		break;
 
 	case EAcquireResult::AwaitingReplace:
-		// 교체 질문 UI와 연결해야함
+		// 교체 질문에 답할 때까지 이 플레이어만 접근 가능하게 잠금
 		ReplacingActor = Interactor;
 		break;
 
@@ -70,6 +79,7 @@ void ACISearchFurniture::Interact(AActor* Interactor)
 		// 답을 기다리는 중 / 아이템은 가구에 남아 있음
 		break;
 	}
+
 }
 
 void ACISearchFurniture::OnRep_Searched()
@@ -98,7 +108,7 @@ bool ACISearchFurniture::CanInteract(AActor* Interactor) const
 	return !WasSearchedBy(Interactor) && (!ReplacingActor.IsValid() || ReplacingActor.Get() == Interactor);
 }
 
-void ACISearchFurniture::OnItemResolved(AActor* Taker, bool bAccepted)
+void ACISearchFurniture::OnItemResolved(AActor* Taker, bool bAccepted, EItemType ReplacedItem)
 {
 	if (!HasAuthority())
 	{
@@ -108,8 +118,22 @@ void ACISearchFurniture::OnItemResolved(AActor* Taker, bool bAccepted)
 	// 질문 끝났으면 잠금 해제
 	ReplacingActor.Reset();
 
-	// 수락했을 때만 수색 완료 거절하면 아이템이 가구에 남음
-	if (bAccepted)
+	// 거절하면 양쪽 모두 그대로
+	if (!bAccepted)
+	{
+		return;
+	}
+
+	// 수락: 플레이어가 내놓은 아이템이 가구 안으로 들어감 (맞바꿈)
+	StoredItem = ReplacedItem;
+	UE_LOG(LogTemp, Log, TEXT("[Furniture][Server] %s swapped: now holds %s"),
+		*GetName(), *UEnum::GetValueAsString(StoredItem));
+
+	// 가구 안의 아이템이 바뀌었으니, 이전 아이템 때문에 확인만 하고 간 플레이어도 다시 확인할 수 있게 함
+	SearchedWithoutRewardActors.Empty();
+
+	// 내놓은 아이템이 없었다면(질문 중에 이미 사용했을 때 등) 가구는 비게 됨
+	if (StoredItem == EItemType::None)
 	{
 		bSearched = true;
 		OnRep_Searched();

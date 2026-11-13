@@ -33,7 +33,7 @@ void ACIFurniture::Interact(AActor* Interactor)
 	// 자식 클래스에서 override
 }
 
-void ACIFurniture::OnItemResolved(AActor* Taker, bool bAccepted)
+void ACIFurniture::OnItemResolved(AActor* Taker, bool bAccepted, EItemType ReplacedItem)
 {
-	// 자식 클래스에서 override
+	// 필요한 자식 클래스에서 override
 }

@@ -22,7 +22,7 @@ public:
 	virtual void Interact(AActor* Interactor) override;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
-	virtual void OnItemResolved(AActor* Taker, bool bAccepted) override;
+	virtual void OnItemResolved(AActor* Taker, bool bAccepted, EItemType ReplacedItem) override;
 
 protected:
 	// 임시 | 수색하면 나올 아이템 / 랜덤 뽑기 로직에 연결
@@ -35,6 +35,12 @@ protected:
 	// 이미 수색했는지에 대한 여부
 	UPROPERTY(ReplicatedUsing = OnRep_Searched)
 	bool bSearched = false;
+
+	// 지금 이 가구 안에 들어 있는 아이템. 교체하면 플레이어 인벤에 있던 아이템이 들어감
+	EItemType StoredItem = EItemType::None;
+	
+	// 서버 | 가구 안의 아이템을 정했는지
+	bool bContentDecided = false;
 
 	// 교체 질문에 답하는 동안 다른 플레이어는 이 가구를 못 엶
 	TWeakObjectPtr<AActor> ReplacingActor;

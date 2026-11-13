@@ -15,6 +15,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Interaction/CIInventoryComponent.h"
 
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
@@ -1120,6 +1121,11 @@ void ACatch_ItCharacter::OnUseItem()
 		Warning,
 		TEXT("[INPUT] Use Item - Left Ctrl")
 	);
+
+	if (UCIInventoryComponent* Inventory = FindComponentByClass<UCIInventoryComponent>())
+	{
+		Inventory->ServerUseItem(GetControlRotation().Vector());
+	}
 }
 
 
