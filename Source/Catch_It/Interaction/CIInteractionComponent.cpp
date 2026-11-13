@@ -1,4 +1,5 @@
-#include "CIInteractionComponent.h"
+﻿#include "CIInteractionComponent.h"
+#include "CIEscapeDoor.h"
 #include "CIInteractable.h"
 #include "CIInventoryComponent.h"
 #include "CISearchFurniture.h"
@@ -100,6 +101,8 @@ void UCIInteractionComponent::ServerInteract_Implementation()
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("[Interaction][Server] %s -> Interact(%s)"), *GetNameSafe(Owner), *GetNameSafe(BestActor));
+	// 일반 가구 수색에는 영향을 주지 않는다.
+	ActiveEscapeDoor = Cast<ACIEscapeDoor>(BestActor);
 	BestInteractable->Interact(Owner);
 }
 
@@ -123,4 +126,25 @@ void UCIInteractionComponent::ClientNotifyAlreadySearched_Implementation()
 	UE_LOG(LogTemp, Log, TEXT("[InteractionUI] Already searched notice: %s"), *GetNameSafe(GetOwner()));
 	// 서버 판정은 끝난 상태임. 여기서는 HUD가 구독한 알림 이벤트만 호출함
 	OnAlreadySearched.Broadcast();
+}
+
+void UCIInteractionComponent::StopInteract()
+{
+	if (!IsLocallyControlledOwner())
+	{
+		return;
+	}
+
+	ServerStopInteract();
+}
+
+void UCIInteractionComponent::ServerStopInteract_Implementation()
+{
+	// F키를 놓으면 서버에서 진행 중인 탈출을 취소한다.
+	if (ACIEscapeDoor* Door = ActiveEscapeDoor.Get())
+	{
+		Door->CancelEscapeHold(GetOwner());
+	}
+
+	ActiveEscapeDoor.Reset();
 }

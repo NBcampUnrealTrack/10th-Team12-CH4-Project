@@ -4,6 +4,7 @@
 #include "Catch_ItCharacter.h"
 #include "EngineUtils.h"
 #include "UI/CIVaultWindow.h"
+#include "Interaction/CIEscapeDoor.h"
 
 #include "Interaction/CIInteractionComponent.h"
 #include "Engine/World.h"
@@ -335,6 +336,21 @@ void ACatch_ItCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 			&ACatch_ItCharacter::OnInteract
 		);
 	}
+	// F키를 놓았을 때 탈출구 상호작용을 취소한다.
+	EnhancedInputComponent->BindAction(
+		InteractAction,
+		ETriggerEvent::Completed,
+		this,
+		&ACatch_ItCharacter::OnInteractReleased
+	);
+
+	// 입력이 취소된 경우에도 탈출 진행을 취소한다.
+	EnhancedInputComponent->BindAction(
+		InteractAction,
+		ETriggerEvent::Canceled,
+		this,
+		&ACatch_ItCharacter::OnInteractReleased
+	);
 }
 
 
@@ -353,6 +369,24 @@ void ACatch_ItCharacter::GetLifetimeReplicatedProps(
 	);
 	DOREPLIFETIME(ACatch_ItCharacter, CurrentHealth);
 }
+
+void ACatch_ItCharacter::OnInteractReleased()
+{
+	// 자신이 조종하는 캐릭터에서만 입력 처리
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	// 기존 상호작용 컴포넌트에 키 해제를 전달한다.
+	if (UCIInteractionComponent* Interaction =
+		FindComponentByClass<UCIInteractionComponent>())
+	{
+		Interaction->StopInteract();
+	}
+}
+
+
 
 
 void ACatch_ItCharacter::Move(const FInputActionValue& Value)

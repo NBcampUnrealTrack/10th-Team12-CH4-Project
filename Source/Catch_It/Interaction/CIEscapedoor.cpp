@@ -1,10 +1,13 @@
 ﻿#include "CIEscapeDoor.h"
+#include "Catch_ItCharacter.h"
+#include "CIInteractionComponent.h"
 #include "CIInventoryComponent.h"
 #include "GameMode/CIGameModeBase.h"
 #include "State/CIGameStateBase.h"
 #include "State/CIPlayerState.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -16,16 +19,24 @@ static bool IsThiefPawn(const AActor* Actor)
 	return PS && PS->PlayerRole == ECIPlayerRole::Thief;
 }
 
+
 static bool IsKeyConditionMet(const UWorld* World, const AActor* Interactor)
 {
 	// TODO(임시): 팀 열쇠 머지 전까지 개인 열쇠 3개로 판정
-	const UCIInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UCIInventoryComponent>() : nullptr;
-	return Inventory && Inventory->HasKeys(3);
+
+	// [수정] 열쇠는 개인 소유가 아니라 팀 전체 소유이므로
+	// 개인 인벤토리의 열쇠 개수는 확인하지 않는다.
+
+	// const UCIInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UCIInventoryComponent>() : nullptr;
+	// return Inventory && Inventory->HasKeys(3);
 
 	// 머지 후에는 위 두 줄을 지우고 아래로 교체
-	// const ACIGameStateBase* GS = World ? World->GetGameState<ACIGameStateBase>() : nullptr;
-	// return GS && GS->HasEnoughKeys();
+	const ACIGameStateBase* GS = World ? World->GetGameState<ACIGameStateBase>() : nullptr;
+	return GS && GS->HasEnoughKeys();
+
+	// 박성빈 수정 함 2026/11/13
 }
+
 
 ACIEscapeDoor::ACIEscapeDoor()
 {
@@ -70,22 +81,121 @@ void ACIEscapeDoor::Interact(AActor* Interactor)
 		return;
 	}
 
-	// GameMode가 받아줄 조건이 아니면 사용 처리하지 않음
-	const ACIGameStateBase* GS = GetWorld()->GetGameState<ACIGameStateBase>();
-	if (!GS || GS->Phase != ECIMatchPhase::Chasing || !IsKeyConditionMet(GetWorld(), Interactor))
+	// 서버에서 역할, 열쇠, 게임 단계 등을 확인한다.
+	if (!IsEscapeHoldValid(Interactor))
 	{
 		return;
 	}
 
-	bUsed = true;
-	UE_LOG(LogTemp, Log, TEXT("[Escape][Server] %s used %s"), *GetNameSafe(Interactor), *GetName());
-
-	// 게임모드에 탈출을 알림
-	if (ACIGameModeBase* GM = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+	// 이미 누군가 상호작용 중이라면 중복 실행 방지
+	if (HoldingInteractor.IsValid())
 	{
-		GM->ReportEscape();
+		return;
 	}
 
-	// 다른 곳에서 탈출 시점을 알고 싶을 때 바인딩 이벤트
-	OnEscapeInteracted.Broadcast(Interactor);
+	// 탈출 상호작용 시작
+	HoldingInteractor = Interactor;
+	EscapeHoldStartTime = GetWorld()->GetTimeSeconds();
+
+	// 0.1초 간격으로 진행 상태와 조건을 확인한다.
+	GetWorldTimerManager().SetTimer(
+		EscapeHoldTimer,
+		this,
+		&ACIEscapeDoor::CheckEscapeHold,
+		0.1f,
+		true
+	);
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Escape] Hold Started - %s"),
+		*GetNameSafe(Interactor)
+	);
+}
+
+bool ACIEscapeDoor::IsEscapeHoldValid(AActor* Interactor) const
+{
+	if (!IsValid(Interactor) || !CanInteract(Interactor))
+	{
+		return false;
+	}
+
+	// 체력이 0인 캐릭터는 탈출할 수 없다.
+	const ACatch_ItCharacter* Character =
+		Cast<ACatch_ItCharacter>(Interactor);
+
+	if (!Character || Character->IsOutOfHealth())
+	{
+		return false;
+	}
+
+	// 상호작용 범위를 벗어나지 않았는지 확인한다.
+	const UCIInteractionComponent* Interaction =
+		Character->FindComponentByClass<UCIInteractionComponent>();
+
+	return Interaction &&
+		Interaction->IsActorInInteractRange(this);
+}
+
+void ACIEscapeDoor::CancelEscapeHold(AActor* Interactor)
+{
+	if (!HasAuthority() || HoldingInteractor.Get() != Interactor)
+	{
+		return;
+	}
+
+	GetWorldTimerManager().ClearTimer(EscapeHoldTimer);
+	HoldingInteractor.Reset();
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Escape] Hold Canceled")
+	);
+}
+
+void ACIEscapeDoor::CheckEscapeHold()
+{
+	AActor* Interactor = HoldingInteractor.Get();
+
+	// 키를 누르는 도중 조건이 변경되면 취소한다.
+	if (!IsEscapeHoldValid(Interactor))
+	{
+		CancelEscapeHold(Interactor);
+		return;
+	}
+
+	const float ElapsedTime =
+		GetWorld()->GetTimeSeconds() - EscapeHoldStartTime;
+
+	// 아직 5초가 지나지 않았다면 계속 대기한다.
+	if (ElapsedTime < EscapeHoldDuration)
+	{
+		return;
+	}
+
+	// 5초 유지 성공
+	GetWorldTimerManager().ClearTimer(EscapeHoldTimer);
+	HoldingInteractor.Reset();
+
+	// 서버에서 승리 처리
+	if (ACIGameModeBase* GM =
+		GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+	{
+		bUsed = true;
+
+		// 게임모드에 탈출을 알림
+		GM->ReportEscape();
+
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Escape] Hold Completed - %s"),
+			*GetNameSafe(Interactor)
+		);
+
+		// 다른 곳에서 탈출 시점을 알고 싶을 때 바인딩 이벤트
+		OnEscapeInteracted.Broadcast(Interactor);
+	}
 }
