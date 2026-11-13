@@ -96,7 +96,7 @@ void ACIGameModeBase::StartChasing()
 	GetWorldTimerManager().SetTimer(PhaseTimerHandle, this, &ACIGameModeBase::OnChaseTimeOver, static_cast<float>(ChasingDuration), false); // 추격 시간이 끝나면 OnChaseTimeOver 호출
 }
 
-APawn* ACIGameModeBase::FindThiefPawn() const
+APawn* ACIGameModeBase::FindThiefPawn() const // 관전할 도둑 찾기
 {
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
@@ -109,10 +109,10 @@ APawn* ACIGameModeBase::FindThiefPawn() const
 		}
 	}
 
-	return nullptr; // 도둑을 못 찾음
+	return nullptr; // 도둑 못찾음
 }
 
-void ACIGameModeBase::BeginPoliceSpectate()
+void ACIGameModeBase::BeginPoliceSpectate() // 숨는 시간동안 경찰을 도둑시점으로
 {
 	APawn* ThiefPawn = FindThiefPawn();
 	if (!ThiefPawn)
@@ -133,7 +133,7 @@ void ACIGameModeBase::BeginPoliceSpectate()
 	}
 }
 
-void ACIGameModeBase::EndPoliceSpectate()
+void ACIGameModeBase::EndPoliceSpectate() // 숨는 시간 이후 5초간 화면을 검게 만듦
 {
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
@@ -142,7 +142,7 @@ void ACIGameModeBase::EndPoliceSpectate()
 
 		if (CIPlayerState && CIPlayerState->PlayerRole == ECIPlayerRole::Police) // 경찰이면
 		{
-			// 먼저 화면을 검게 덮고 (알파 1 → 1, 즉시, 끝난 뒤에도 유지)
+			// 먼저 화면을 검게 덮고 (투명도 1, 즉시, 끝난 뒤에도 유지)
 			PlayerController->ClientSetCameraFade(true, FColor::Black, FVector2D(1.f, 1.f), 0.f, false, true);
 
 			// 그다음 시점을 자기 캐릭터로 되돌림 (대기실이 비쳐 보이지 않게 화면을 먼저 덮음)
@@ -151,7 +151,7 @@ void ACIGameModeBase::EndPoliceSpectate()
 	}
 }
 
-void ACIGameModeBase::DeployPolice()
+void ACIGameModeBase::DeployPolice() // 경찰 투입 후 화면 다시 보이도록 설정, 투입 위치 랜덤으로 하는것도 가능
 {
 	TArray<AActor*> DeployPoints;
 	UGameplayStatics::GetAllActorsWithTag(GetWorld(), PoliceDeployTag, DeployPoints); // 투입 위치 찾기
@@ -303,6 +303,15 @@ void ACIGameModeBase::EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InE
 	}
 
 	GetWorldTimerManager().ClearTimer(PhaseTimerHandle); // 남은 단계 타이머 취소
+
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APlayerController* PlayerController = It->Get())
+		{
+			PlayerController->ClientSetCameraFade(false);
+			PlayerController->SetViewTargetWithBlend(PlayerController->GetPawn(), 0.f);
+		}
+	}
 
 	CIGameState->SetMatchResult(InWinnerRole, InEndReason); // 결과 기록
 	CIGameState->SetPhase(ECIMatchPhase::MatchEnd, 0.0); // 다음 단계로 설정
