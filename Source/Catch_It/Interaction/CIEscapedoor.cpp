@@ -18,13 +18,13 @@ static bool IsThiefPawn(const AActor* Actor)
 
 static bool IsKeyConditionMet(const UWorld* World, const AActor* Interactor)
 {
-	// TODO(임시): 팀 열쇠 머지 전까지 개인 열쇠 3개로 판정
-	const UCIInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UCIInventoryComponent>() : nullptr;
-	return Inventory && Inventory->HasKeys(3);
+	// 개인 열쇠 3개로 판정
+	// const UCIInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UCIInventoryComponent>() : nullptr;
+	// return Inventory && Inventory->HasKeys(3);
 
-	// 머지 후에는 위 두 줄을 지우고 아래로 교체
-	// const ACIGameStateBase* GS = World ? World->GetGameState<ACIGameStateBase>() : nullptr;
-	// return GS && GS->HasEnoughKeys();
+	// 팀 열쇠
+	 const ACIGameStateBase* GS = World ? World->GetGameState<ACIGameStateBase>() : nullptr;
+	 return GS && GS->HasEnoughKeys();
 }
 
 ACIEscapeDoor::ACIEscapeDoor()
