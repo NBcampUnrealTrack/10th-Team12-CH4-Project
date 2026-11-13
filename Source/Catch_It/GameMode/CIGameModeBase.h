@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
@@ -48,6 +48,12 @@ protected:
 	void StartPreChase();   // 추격 직전 대기 시작
 	void StartChasing();    // 추격 시작
 
+	void BeginPoliceSpectate(); // 경찰 시점을 도둑 캐릭터로 전환 (Hiding 시작 시)
+	void EndPoliceSpectate();   // 경찰 시점을 자기 캐릭터로 되돌리고 검은 화면 (PreChase 시작 시)
+	void DeployPolice();        // 경찰을 투입 위치로 이동하고 화면 복구 (Chasing 시작 시)
+
+	APawn* FindThiefPawn() const; // 도둑 캐릭터 찾기 1대1 기준.
+
 	void EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason); // 매치 종료 처리
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
@@ -58,6 +64,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
 	double ChasingDuration = 180.0; // 추격 시간
+
+	UPROPERTY(EditDefaultsOnly, Category = "Match")
+	FName PoliceDeployTag = TEXT("PoliceDeploy");
 
 	FTimerHandle PhaseTimerHandle; // 단계 전환용 타이머
 
