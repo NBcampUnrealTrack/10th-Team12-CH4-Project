@@ -11,6 +11,8 @@
 #include "Catch_ItPlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "Instance/CIGameInstance.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/PlayerController.h"
 
 #if WITH_EDITOR
 static TAutoConsoleVariable<int32> CVarCIHUDPreview(
@@ -67,6 +69,8 @@ void ACIGameModeBase::StartHiding()
     }
 	CIGameState->SetPhase(ECIMatchPhase::Hiding, HidingDuration); // 숨는 시간 시작
 
+	BeginPoliceSpectate(); // 경찰이 도둑 시점으로 관전
+	
 	GetWorldTimerManager().SetTimer(PhaseTimerHandle, this, &ACIGameModeBase::StartPreChase, static_cast<float>(HidingDuration), false);  // 숨는 시간이 끝나면 StartPreChase 호출
 }
 
@@ -79,6 +83,8 @@ void ACIGameModeBase::StartPreChase()
 	}
 
 	CIGameState->SetPhase(ECIMatchPhase::PreChase, PreChaseDuration); // 추격 직전 대기 시작
+
+	EndPoliceSpectate(); // 경찰 관전 종료, 검은 화면
 
 	GetWorldTimerManager().SetTimer(PhaseTimerHandle, this, &ACIGameModeBase::StartChasing, static_cast<float>(PreChaseDuration), false); // 대기 시간이 끝나면 StartChasing 호출
 }
@@ -93,7 +99,99 @@ void ACIGameModeBase::StartChasing()
 
 	CIGameState->SetPhase(ECIMatchPhase::Chasing, ChasingDuration); // 추격 시작
 
+	DeployPolice(); // 경찰 투입
+
 	GetWorldTimerManager().SetTimer(PhaseTimerHandle, this, &ACIGameModeBase::OnChaseTimeOver, static_cast<float>(ChasingDuration), false); // 추격 시간이 끝나면 OnChaseTimeOver 호출
+}
+
+APawn* ACIGameModeBase::FindThiefPawn() const // 관전할 도둑 찾기
+{
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PlayerController = It->Get();
+		const ACIPlayerState* CIPlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
+
+		if (CIPlayerState && CIPlayerState->PlayerRole == ECIPlayerRole::Thief && PlayerController->GetPawn()) // 역할이 도둑이고 캐릭터가 있으면
+		{
+			return PlayerController->GetPawn();
+		}
+	}
+
+	return nullptr; // 도둑 못찾음
+}
+
+void ACIGameModeBase::BeginPoliceSpectate() // 숨는 시간동안 경찰을 도둑시점으로
+{
+	APawn* ThiefPawn = FindThiefPawn();
+	if (!ThiefPawn)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Spectate] 관전할 도둑 캐릭터를 찾지 못함"));
+		return;
+	}
+
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PlayerController = It->Get();
+		const ACIPlayerState* CIPlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
+
+		if (CIPlayerState && CIPlayerState->PlayerRole == ECIPlayerRole::Police) // 경찰이면
+		{
+			PlayerController->SetViewTargetWithBlend(ThiefPawn, 0.5f); // 0.5초에 걸쳐 도둑 시점으로 전환
+		}
+	}
+}
+
+void ACIGameModeBase::EndPoliceSpectate() // 숨는 시간 이후 5초간 화면을 검게 만듦
+{
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PlayerController = It->Get();
+		const ACIPlayerState* CIPlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
+
+		if (CIPlayerState && CIPlayerState->PlayerRole == ECIPlayerRole::Police) // 경찰이면
+		{
+			// 먼저 화면을 검게 덮고 (투명도 1, 즉시, 끝난 뒤에도 유지)
+			PlayerController->ClientSetCameraFade(true, FColor::Black, FVector2D(1.f, 1.f), 0.f, false, true);
+
+			// 그다음 시점을 자기 캐릭터로 되돌림 (대기실이 비쳐 보이지 않게 화면을 먼저 덮음)
+			PlayerController->SetViewTargetWithBlend(PlayerController->GetPawn(), 0.f);
+		}
+	}
+}
+
+void ACIGameModeBase::DeployPolice() // 경찰 투입 후 화면 다시 보이도록 설정, 투입 위치 랜덤으로 하는것도 가능
+{
+	TArray<AActor*> DeployPoints;
+	UGameplayStatics::GetAllActorsWithTag(GetWorld(), PoliceDeployTag, DeployPoints); // 투입 위치 찾기
+
+	if (DeployPoints.Num() == 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Deploy] '%s' 태그가 붙은 투입 위치가 없음"), *PoliceDeployTag.ToString());
+	}
+
+	int32 DeployIndex = 0;
+
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PlayerController = It->Get();
+		const ACIPlayerState* CIPlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
+
+		if (!CIPlayerState || CIPlayerState->PlayerRole != ECIPlayerRole::Police) // 경찰이 아니면 건너뜀
+		{
+			continue;
+		}
+
+		APawn* PolicePawn = PlayerController->GetPawn();
+		if (PolicePawn && DeployPoints.Num() > 0)
+		{
+			// 경찰이 여러 명이면 투입 위치를 돌아가며 사용
+			AActor* DeployPoint = DeployPoints[DeployIndex % DeployPoints.Num()];
+			PolicePawn->TeleportTo(DeployPoint->GetActorLocation(), DeployPoint->GetActorRotation());
+			++DeployIndex;
+		}
+
+		PlayerController->ClientSetCameraFade(false); // 검은 화면 해제
+	}
 }
 
 void ACIGameModeBase::ReportArrest()
@@ -213,6 +311,15 @@ void ACIGameModeBase::EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InE
 	}
 
 	GetWorldTimerManager().ClearTimer(PhaseTimerHandle); // 남은 단계 타이머 취소
+
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APlayerController* PlayerController = It->Get())
+		{
+			PlayerController->ClientSetCameraFade(false);
+			PlayerController->SetViewTargetWithBlend(PlayerController->GetPawn(), 0.f);
+		}
+	}
 
 	CIGameState->SetMatchResult(InWinnerRole, InEndReason); // 결과 기록
 	CIGameState->SetPhase(ECIMatchPhase::MatchEnd, 0.0); // 다음 단계로 설정
