@@ -4,6 +4,7 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/AudioComponent.h"
 #include "Components/CheckBox.h"
 #include "Components/EditableTextBox.h"
 #include "Components/Slider.h"
@@ -125,6 +126,24 @@ void UCatchMainMenuWidget::NativeConstruct()
 
     // 불러온 사운드 설정을 적용하고 기본 메뉴를 표시함
     RefreshAudio();
+    // 같은 위젯이 다시 구성돼도 음악을 겹쳐서 틀지 않음
+    if (!IsValid(MenuMusic) || !MenuMusic->IsPlaying())
+        MenuMusic = UCIGameAudio::StartMenuMusic(this);
+
+    // 무료 BGM의 곡명/작곡가/출처/라이선스를 기존 크레딧에 덧붙임
+    if (UTextBlock* Credit = Cast<UTextBlock>(GetWidgetFromName(TEXT("Credits_Assets"))))
+    {
+        FString Existing = Credit->GetText().ToString();
+        // 실제 출처를 넣었으니 임시 안내 문장은 빼고 돌아가기 버튼 공간을 남김
+        Existing.ReplaceInline(TEXT("추가 사용 에셋과 라이선스는 도입 시 갱신합니다."), TEXT(""));
+        Existing.TrimEndInline();
+        if (!Existing.Contains(TEXT("Sneaky Adventure")))
+            Credit->SetText(FText::FromString(Existing + TEXT("\n\n메뉴 음악: Sneaky Adventure\nKevin MacLeod (incompetech.com) · CC BY 4.0\nhttps://creativecommons.org/licenses/by/4.0/")));
+        FSlateFontInfo Font = Credit->GetFont();
+        Font.Size = 16;
+        Credit->SetFont(Font);
+        Credit->SetAutoWrapText(true);
+    }
     ShowMenuPage(0);
 }
 
@@ -201,6 +220,9 @@ void UCatchMainMenuWidget::Options()
 
 void UCatchMainMenuWidget::NativeDestruct()
 {
+    // 게임이나 로비로 넘어갈 때 메뉴 음악이 계속 들리지 않게 즉시 멈춤
+    if (IsValid(MenuMusic)) MenuMusic->Stop();
+    MenuMusic = nullptr;
     if (SettingsOverlay) SettingsOverlay->RemoveFromParent();
     SettingsOverlay = nullptr;
     Super::NativeDestruct();

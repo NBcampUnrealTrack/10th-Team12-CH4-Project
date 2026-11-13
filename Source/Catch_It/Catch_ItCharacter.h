@@ -13,6 +13,8 @@ class UCameraComponent;
 class USpringArmComponent;
 class UInputAction;
 class ACIPlayerState;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
 
 struct FInputActionValue;
 
@@ -50,11 +52,11 @@ public:
 
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
-    virtual void PossessedBy(AController* NewController) override;
+    virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+    virtual void PossessedBy(AController* NewController) override;
     // PlayerState가 서버에서 복제되어 Character에 연결되었을 때 호출된다.
     virtual void OnRep_PlayerState() override;
-
     // Character가 입력을 받을 때 인풋액션에 연결
     virtual void SetupPlayerInputComponent(
         class UInputComponent* PlayerInputComponent
@@ -130,6 +132,36 @@ private:
     USpringArmComponent* CameraBoom;
 
 protected:
+    // 내 카메라에서만 사용하는 시야 마스크. 다른 플레이어와 값이 공유되지 않는다.
+    UPROPERTY(EditDefaultsOnly, Category = "Player Vision")
+    TObjectPtr<UMaterialInterface> VisionMaskMaterial;
+
+    // 캐릭터 뒤쪽도 볼 수 있는 주변 원형 시야의 반경(cm).
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision", meta = (ClampMin = "0.0", Units = "cm"))
+    float VisionNearRadius = 200.0f;
+
+    // 캐릭터 전방 좌우 45도, 총 90도 부채꼴 시야의 최대 거리(cm).
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision", meta = (ClampMin = "0.0", Units = "cm"))
+    float VisionForwardDistance = 1500.0f;
+
+    // 시야 경계 안쪽에서 서서히 어두워지는 폭(cm). 0이면 선명한 경계를 사용한다.
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision", meta = (ClampMin = "0.0", Units = "cm"))
+    float VisionEdgeSoftness = 75.0f;
+
+private:
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> VisionMaskInstance;
+
+    // 플레이어 시야 마스크를 업데이트 하는 함수.
+    void UpdateVisionMask();
+    // 플레이어 시야 마스크를 해제하는 함수.
+    void RemoveVisionMask();
+
+protected:
+    // =====================================================
+    // Enhanced Input
+    // =====================================================
+
     /**
      * WASD 이동에 사용되는 Enhanced Input Action.
      *
@@ -155,13 +187,17 @@ protected:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
     UInputAction* InteractAction;
 
-
+    // =====================================================
     // WASD 이동
+    // =====================================================
+
     // IA_Move 입력을 받아 WASD 이동을 처리하시고요
     void Move(const FInputActionValue& Value);
 
-
+    // =====================================================
     // 마우스 방향 회전 / 네트워크 동기화
+    // =====================================================
+
     // 서버가 가지고 있는 캐릭터의 현재 바라보는 방향.
     UPROPERTY(ReplicatedUsing = OnRep_FacingYaw)
     float ReplicatedFacingYaw = 0.0f;
@@ -271,8 +307,10 @@ protected:
     // 서버에서 마지막으로 창문 넘기에 성공한 시간
     float LastSuccessfulVaultTime = -1000.0f;
 
-
+    // =====================================================
     // 아이템 / 상호작용
+    // =====================================================
+
     void OnUseItem();
     void OnInteract();
 };

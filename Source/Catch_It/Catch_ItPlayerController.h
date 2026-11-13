@@ -7,6 +7,7 @@
 #include "Catch_ItPlayerController.generated.h"
 
 class UInputMappingContext;
+class UCIOpeningPlaybackComponent;
 
 UCLASS(abstract)
 class ACatch_ItPlayerController : public APlayerController
@@ -35,7 +36,19 @@ public:
 	void ServerForfeitMatch();
 
 
+    // 서버가 준비 완료를 모은 뒤 두 화면의 컷신을 같이 시작함
+    UFUNCTION(Client, Reliable)
+    void ClientPrepareOpening(); // 소유한 플레이어 화면에서 로딩과 입력 잠금 시작함
+    UFUNCTION(Client, Reliable)
+    void ClientPlayOpening(double ServerStartTime); // 서버가 정한 시각에 맞춰 로컬 시퀀서 재생함
+    UFUNCTION(Client, Reliable)
+    void ClientFinishOpening(); // 내 카메라, HUD, 입력 상태를 복구함
+    UFUNCTION(Server, Reliable)
+    void ServerReportOpeningReady(bool bSuccess); // 내 로딩 성공 여부만 서버에 전달함
+
 protected:
+    UPROPERTY(VisibleAnywhere, Category="Opening")
+    TObjectPtr<UCIOpeningPlaybackComponent> OpeningPlayback;
 
 	virtual void SetupInputComponent() override;
 private:

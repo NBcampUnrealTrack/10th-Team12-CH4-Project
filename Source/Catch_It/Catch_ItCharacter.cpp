@@ -23,8 +23,17 @@
 #include "Math/RotationMatrix.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/UObjectGlobals.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 #include "State/CIPlayerState.h"
+#include "State/CIGameStateBase.h"
+
+
+// =====================================================
+// 01. Constructor
+// =====================================================
+
 
 
 ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializer)
@@ -93,6 +102,14 @@ ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializ
 	//매 프레임 마우스 위치를 확인하여 캐릭터 회전을 처리할 때 사용할 예정임
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = true;
+	// 에셋 참조를 기본값으로 보관하여 패키징 시에도 시야 머티리얼이 포함되도록 한다.
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> VisionMaterial(
+		TEXT("/Game/YunHongIn/Materials/M_PlayerVisionMask.M_PlayerVisionMask"));
+
+	if (VisionMaterial.Succeeded())
+	{
+		VisionMaskMaterial = VisionMaterial.Object;
+	}
 }
 
 
@@ -154,7 +171,6 @@ void ACatch_ItCharacter::BeginPlay()
 }
 
 
-
 void ACatch_ItCharacter::PossessedBy(AController* NewController)
 {
 	Super::PossessedBy(NewController);
@@ -180,6 +196,80 @@ void ACatch_ItCharacter::Tick(float DeltaSeconds)
 	if (IsLocallyControlled())
 	{
 		UpdateMouseFacing(DeltaSeconds);
+	}
+
+	// 플레이어가 마우스를 움직어 시야 방향을 바꿀 때, 시야 마스크를 업데이트 하기 위한 함수 호출.
+	UpdateVisionMask();
+}
+
+
+void ACatch_ItCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// 게임이 종료될 때, 시야 마스크를 해제해서 메모리 누수를 방지.
+	RemoveVisionMask();
+
+	Super::EndPlay(EndPlayReason);
+}
+
+void ACatch_ItCharacter::UpdateVisionMask()
+{
+	const APlayerController* LocalController = Cast<APlayerController>(GetController());
+	// 전용 서버와 다른 플레이어의 캐릭터에는 화면 효과를 적용하지 않는다.
+	if (GetNetMode() == NM_DedicatedServer || !LocalController || !LocalController->IsLocalController())
+	{
+		RemoveVisionMask();
+		return;
+	}
+	// 서버에서 복제된 진행 상태를 기준으로 본 게임(Chasing)에서만 시야를 제한.
+	// 준비 시간이나 게임 종료 상태로 바뀌면 기존 마스크도 해제.
+	const ACIGameStateBase* MatchState = GetWorld()->GetGameState<ACIGameStateBase>();
+	if (!IsValid(MatchState) || MatchState->Phase != ECIMatchPhase::Chasing)
+	{
+		RemoveVisionMask();
+		return;
+	}
+
+	// 카메라가 없거나 시야 마스크가 없을 경우에도 함수를 탈출.
+	if (!TopDownCameraComponent || !VisionMaskMaterial)
+	{
+		return;
+	}
+
+	// BeginPlay 이후에 소유권이 도착하는 클라이언트도 최초로 조종할 때 생성.
+	if (!VisionMaskInstance)
+	{
+		VisionMaskInstance = UMaterialInstanceDynamic::Create(VisionMaskMaterial, this);
+		if (!VisionMaskInstance)
+		{
+			return;
+		}
+		TopDownCameraComponent->AddOrUpdateBlendable(VisionMaskInstance, 1.0f);
+	}
+
+	// 마우스 방향 회전이 끝난 뒤 위치와 방향을 갱신한다. 벽 충돌 검사는 하지 않는다.
+	const FVector Origin = GetActorLocation();
+	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
+	// 플레이어를 중심으로 원형 시야를 구현할 좌표.
+	VisionMaskInstance->SetVectorParameterValue(TEXT("VisionOrigin"), FLinearColor(Origin.X, Origin.Y, Origin.Z, 0.0f));
+	// 플레이어 전방 시야를 구현할 ForwardVector.
+	VisionMaskInstance->SetVectorParameterValue(TEXT("VisionForward"), FLinearColor(Forward.X, Forward.Y, 0.0f, 0.0f));
+	// 플레이어 중심의 원형 시야 범위.
+	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionNearRadius"), FMath::Max(0.0f, VisionNearRadius));
+	// 플레이어 전방 시야 범위.
+	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionForwardDistance"), FMath::Max(0.0f, VisionForwardDistance));
+	// 원형과 부채꼴 경계의 그라데이션 폭을 전달한다.
+	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionEdgeSoftness"), FMath::Max(0.0f, VisionEdgeSoftness));
+}
+
+void ACatch_ItCharacter::RemoveVisionMask()
+{
+	if (VisionMaskInstance)
+	{
+		if (TopDownCameraComponent)
+		{
+			TopDownCameraComponent->RemoveBlendable(VisionMaskInstance);
+		}
+		VisionMaskInstance = nullptr;
 	}
 }
 

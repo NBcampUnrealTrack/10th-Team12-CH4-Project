@@ -1,10 +1,12 @@
-﻿#pragma once
+#pragma once
 
 #include "GameFramework/HUD.h"
 #include "Interaction/CIItemTypes.h"
+#include "GameMode/CITypes.h"
 #include "CIMatchHUD.generated.h"
 
 class UUserWidget;
+class ACIGameStateBase;
 class UCIMatchMenuWidget;
 class UInputComponent;
 class UTextBlock;
@@ -25,8 +27,15 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     void CloseMatchMenu();
+    // 컷신 중에는 게임 HUD와 상호작용 안내를 가림
+    void SetOpeningPresentation(bool bHideOpeningHUD);
 
 private:
+    // 서버에서 복제된 단계만 읽음. 준비 시간이나 실제 정전 처리는 바꾸지 않음
+    void UpdatePhaseAudio(ACIGameStateBase* State);
+    TWeakObjectPtr<ACIGameStateBase> AudioGameState;
+    ECIMatchPhase LastAudioPhase = ECIMatchPhase::WaitingForPlayers;
+
     // 폰이 바뀌면 이전 인벤토리 이벤트를 끊고 새 폰에 연결함
     void UpdateInventoryBinding();
     void UnbindInventory();
@@ -92,6 +101,7 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UInputComponent> MenuInput;
 
+    bool bOpeningPresentation = false; // 컷신 중 HUD 갱신과 ESC 메뉴 열기를 건너뜀
     bool bResultShown = false;
     bool bPreviousCursor = false;
     // 경기 화면에 띄울 위젯 클래스

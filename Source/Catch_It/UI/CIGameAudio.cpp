@@ -1,6 +1,7 @@
 ﻿#include "UI/CIGameAudio.h"
 #include "UI/CatchMainMenuWidget.h"
 #include "Components/Button.h"
+#include "Components/AudioComponent.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
@@ -18,10 +19,26 @@ UCIGameAudio::UCIGameAudio()
     static ConstructorHelpers::FObjectFinder<USoundBase> DoorClose(TEXT("/Game/Chanho/UI/Audio/S_DoorClose.S_DoorClose"));
     DoorOpenSound = DoorOpen.Object;
     DoorCloseSound = DoorClose.Object;
+    static ConstructorHelpers::FObjectFinder<USoundBase> MenuMusic(TEXT("/Game/Chanho/UI/Audio/S_MenuBGM.S_MenuBGM"));
+    MenuMusicSound = MenuMusic.Object;
+    static ConstructorHelpers::FObjectFinder<USoundBase> Blackout(TEXT("/Game/Chanho/UI/Audio/S_Blackout.S_Blackout"));
+    static ConstructorHelpers::FObjectFinder<USoundBase> ChaseStart(TEXT("/Game/Chanho/UI/Audio/S_ChaseStart.S_ChaseStart"));
+    BlackoutSound = Blackout.Object;
+    ChaseStartSound = ChaseStart.Object;
     ClickSound = Click.Object;
     ItemSound = Item.Object;
     KeySound = Key.Object;
     SearchSound = Search.Object;
+    static ConstructorHelpers::FObjectFinder<USoundBase> Hide(TEXT("/Game/Chanho/UI/Audio/S_Hide.S_Hide"));
+    HideSound = Hide.Object;
+    // 은신음은 1m 안에서 그대로 들리고 5m까지 줄어듦. 수색음보다 짧은 거리임
+    HideAttenuation = CreateDefaultSubobject<USoundAttenuation>(TEXT("HideAttenuation"));
+    HideAttenuation->Attenuation.bAttenuate = true;
+    HideAttenuation->Attenuation.bSpatialize = true;
+    HideAttenuation->Attenuation.DistanceAlgorithm = EAttenuationDistanceModel::Linear;
+    HideAttenuation->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
+    HideAttenuation->Attenuation.AttenuationShapeExtents = FVector(100.f);
+    HideAttenuation->Attenuation.FalloffDistance = 400.f;
     for (int32 Index = 1; Index <= 3; ++Index)
     {
         const FString Path = FString::Printf(TEXT("/Game/Chanho/UI/Audio/S_Footstep_%02d.S_Footstep_%02d"), Index, Index);
@@ -105,4 +122,47 @@ void UCIGameAudio::PlayDoorAtLocation(UObject* Context, const FVector& Location,
     UGameplayStatics::PlaySoundAtLocation(Context, bOpening ? Audio->DoorOpenSound : Audio->DoorCloseSound,
         Location, FRotator::ZeroRotator, 1.f, 1.f, 0.f, Audio->SearchAttenuation);
     UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Door %s actor=%s"), bOpening ? TEXT("open") : TEXT("close"), *Context->GetName());
+}
+
+UAudioComponent* UCIGameAudio::StartMenuMusic(UObject* Context)
+{
+    if (!Context || !Context->GetWorld() || Context->GetWorld()->GetNetMode() == NM_DedicatedServer) return nullptr;
+    USoundBase* Music = GetDefault<UCIGameAudio>()->MenuMusicSound;
+    if (!Music) return nullptr;
+    // 위치에 영향받지 않는 2D 음악임. 맵 이동 후에는 남지 않게 설정함
+    // 기본 음량을 0으로 두면 페이드인 후에도 무음임. 생성만 한 뒤 FadeIn으로 재생을 시작함
+    UAudioComponent* Component = UGameplayStatics::CreateSound2D(Context, Music, 1.f, 1.f, 0.f, nullptr, false, true);
+    if (Component)
+    {
+        // 에셋 음량은 0.25로 낮춰 둠. 메뉴가 열릴 때 서서히 들리게 함
+        Component->FadeIn(.7f, 1.f);
+        UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Menu music started"));
+    }
+    return Component;
+}
+
+void UCIGameAudio::PlayBlackout(UObject* Context)
+{
+    if (!Context || !Context->GetWorld() || Context->GetWorld()->GetNetMode() == NM_DedicatedServer) return;
+    UCatchMainMenuWidget::ApplySavedAudioSettings(Context);
+    UGameplayStatics::PlaySound2D(Context, GetDefault<UCIGameAudio>()->BlackoutSound);
+    UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Blackout"));
+}
+
+void UCIGameAudio::PlayChaseStarted(UObject* Context)
+{
+    if (!Context || !Context->GetWorld() || Context->GetWorld()->GetNetMode() == NM_DedicatedServer) return;
+    UCatchMainMenuWidget::ApplySavedAudioSettings(Context);
+    UGameplayStatics::PlaySound2D(Context, GetDefault<UCIGameAudio>()->ChaseStartSound);
+    UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Chase started"));
+}
+
+void UCIGameAudio::PlayHideAtLocation(UObject* Context, const FVector& Location)
+{
+    if (!Context || !Context->GetWorld() || Context->GetWorld()->GetNetMode() == NM_DedicatedServer) return;
+    UCatchMainMenuWidget::ApplySavedAudioSettings(Context);
+    const UCIGameAudio* Audio = GetDefault<UCIGameAudio>();
+    UGameplayStatics::PlaySoundAtLocation(Context, Audio->HideSound, Location,
+        FRotator::ZeroRotator, 1.f, 1.f, 0.f, Audio->HideAttenuation);
+    UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Hide actor=%s"), *Context->GetName());
 }

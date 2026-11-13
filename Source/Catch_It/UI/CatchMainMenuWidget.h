@@ -4,6 +4,8 @@
 #include "Blueprint/UserWidget.h"
 #include "CatchMainMenuWidget.generated.h"
 
+class UAudioComponent;
+
 // 방 생성 요청 시 방 이름을 전달하는 이벤트
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(
     FServerConnectionRequested,
@@ -56,6 +58,10 @@ protected:
     ) override;
 
 private:
+    // 메뉴 안에서 페이지를 바꿔도 같은 음악을 유지함. 위젯 종료 시 재생도 정리함
+    UPROPERTY(Transient)
+    TObjectPtr<UAudioComponent> MenuMusic;
+
     // 설정창을 따로 띄워서 ESC 메뉴와 같은 설정을 쓰게 함
     UPROPERTY(Transient)
     TObjectPtr<UUserWidget> SettingsOverlay;

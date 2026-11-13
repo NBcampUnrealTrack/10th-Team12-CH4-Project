@@ -23,7 +23,8 @@ public class Catch_It : ModuleRules
 			"Slate"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore" });
+        // 컷신 재생과 트랙 연결을 C++에서 사용하려고 시퀀서 모듈을 추가함
+		PrivateDependencyModuleNames.AddRange(new string[] { "SlateCore", "LevelSequence", "MovieScene", "MovieSceneTracks" });
 		if (Target.bBuildEditor)
 		{
 			PrivateDependencyModuleNames.AddRange(new string[] { "UnrealEd", "UMGEditor", "KismetCompiler" });
