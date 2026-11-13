@@ -1,4 +1,5 @@
 ﻿#include "CIHidingFurniture.h"
+#include "UI/CIGameAudio.h"
 #include "State/CIPlayerState.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -53,6 +54,8 @@ void ACIHidingFurniture::Interact(AActor* Interactor)
 		{
 			HiddenActor = Interactor;
 			OnRep_HiddenActor(); // 서버에서는 RepNotify가 자동 호출되지 않으므로 직접 호출
+			// 숨김이 적용된 뒤 한 번만 재생함. 나오기나 경찰 확인에는 소리 안 냄
+			MulticastPlayHideSound();
 
 			UE_LOG(LogTemp, Log, TEXT("[Hiding][Server] %s entered %s"), *GetNameSafe(Interactor), *GetName());
 			return;
@@ -164,4 +167,9 @@ void ACIHidingFurniture::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ACIHidingFurniture, HiddenActor);
+}
+void ACIHidingFurniture::MulticastPlayHideSound_Implementation()
+{
+    // RepNotify와 분리해서 늦게 접속한 쪽에서 예전 은신음이 나지 않게 함
+    UCIGameAudio::PlayHideAtLocation(this, GetActorLocation());
 }

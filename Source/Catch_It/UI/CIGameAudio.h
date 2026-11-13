@@ -4,6 +4,7 @@
 #include "CIGameAudio.generated.h"
 
 class UButton;
+class UAudioComponent;
 class USoundBase;
 class USoundAttenuation;
 
@@ -19,8 +20,15 @@ public:
     static void SetButtonClickSound(UButton* Button);
     // 획득음은 본인 화면에서만 들리는 2D 소리로 재생함
     static void PlayItemAcquired(UObject* Context);
+    // 메뉴 위젯이 재생 컴포넌트를 보관하고, 사라질 때 직접 멈춤
+    static UAudioComponent* StartMenuMusic(UObject* Context);
     static void PlayKeyAcquired(UObject* Context);
+    // 단계 알림은 위치와 상관없이 본인 화면에서 한 번 재생함
+    static void PlayBlackout(UObject* Context);
+    static void PlayChaseStarted(UObject* Context);
     // 수색음은 가구 위치에서 재생해서 주변 플레이어에게도 들리게 함
+    // 숨기에 성공한 가구 위치에서만 재생함. 은신음은 가까운 주변에만 들림
+    static void PlayHideAtLocation(UObject* Context, const FVector& Location);
     static void PlaySearchAtLocation(UObject* Context, const FVector& Location);
     // 문도 수색음과 같은 거리 설정으로 재생함
     static void PlayDoorAtLocation(UObject* Context, const FVector& Location, bool bOpening);
@@ -32,11 +40,21 @@ private:
     UPROPERTY()
     TObjectPtr<USoundBase> ClickSound;
     UPROPERTY()
+    TObjectPtr<USoundBase> MenuMusicSound;
+    UPROPERTY()
+    TObjectPtr<USoundBase> BlackoutSound;
+    UPROPERTY()
+    TObjectPtr<USoundBase> ChaseStartSound;
+    UPROPERTY()
     TObjectPtr<USoundBase> ItemSound;
     UPROPERTY()
     TObjectPtr<USoundBase> KeySound;
     UPROPERTY()
     TObjectPtr<USoundBase> SearchSound;
+    UPROPERTY()
+    TObjectPtr<USoundBase> HideSound;
+    UPROPERTY()
+    TObjectPtr<USoundAttenuation> HideAttenuation;
     UPROPERTY()
     TObjectPtr<USoundBase> DoorOpenSound;
     UPROPERTY()
