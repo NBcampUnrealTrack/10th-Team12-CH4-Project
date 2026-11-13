@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
@@ -158,6 +158,13 @@ private:
 	// 이 역할이 해당 아이템을 가질 수 있는가
 	bool IsItemAllowedForOwner(EItemType Item) const;
 
+	// 사용한 아이템의 효과를 적용
+	void ApplyItemEffect(EItemType Item, const FVector& AimDir);
+
+	// 지금 아이템을 사용할 수 있는가. 추격 중일 때만 사용하기 위함
+	bool CanUseItemNow() const;
+
+
 public:
 	// 이미 가지고 있는 아이템을 더 획득하지 못 할 때 호출
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
@@ -173,4 +180,12 @@ protected:
 	// 서버 -> 이 컴포넌트 주인 클라이언트에게만 알림
 	UFUNCTION(Client, Reliable)
 	void ClientNotifyAlreadyHave(EItemType Item);
+
+	// 에너지 드링크 효과 (임시 수치)
+	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
+	float EnergyDrinkSpeedMultiplier = 1.5f;
+
+	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
+	float EnergyDrinkDuration = 5.f;
+
 };

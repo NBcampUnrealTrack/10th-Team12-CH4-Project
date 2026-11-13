@@ -1,6 +1,7 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
-
 #include "Catch_ItPlayerController.h"
+#include "UI/CIOpeningPlaybackComponent.h"
+// Copyright Epic Games, Inc. All Rights Reserved.
+
 #include "Engine/World.h"
 #include "GameMode/CIGameModeBase.h"
 #include "EnhancedInputSubsystems.h"
@@ -19,6 +20,8 @@ ACatch_ItPlayerController::ACatch_ItPlayerController()
 	bShowMouseCursor = true;
 
 	DefaultMouseCursor = EMouseCursor::Default;
+    // 기존 게임 입력 코드와 컷신 화면 처리를 분리해서 보관함
+    OpeningPlayback = CreateDefaultSubobject<UCIOpeningPlaybackComponent>(TEXT("OpeningPlayback"));
 }
 
 void ACatch_ItPlayerController::BeginPlay()
@@ -181,4 +184,28 @@ void ACatch_ItPlayerController::ServerForfeitMatch_Implementation()
 	{
 		Mode->ReportForfeit(this);
 	}
+}
+
+// Client RPC는 이 컨트롤러를 소유한 화면에서만 실행됨. 서버 전체를 멈추지 않음
+void ACatch_ItPlayerController::ClientPrepareOpening_Implementation()
+{
+    if (OpeningPlayback) OpeningPlayback->Prepare();
+}
+
+void ACatch_ItPlayerController::ClientPlayOpening_Implementation(double ServerStartTime)
+{
+    // 재생 위치 계산은 컴포넌트에 맡기고 컨트롤러는 RPC 전달만 담당함
+    if (OpeningPlayback) OpeningPlayback->PlayAt(ServerStartTime);
+}
+
+void ACatch_ItPlayerController::ClientFinishOpening_Implementation()
+{
+    if (OpeningPlayback) OpeningPlayback->Finish();
+}
+
+void ACatch_ItPlayerController::ServerReportOpeningReady_Implementation(bool bSuccess)
+{
+    // RPC를 보낸 컨트롤러가 이번 경기 참가자인지는 GameMode에서 확인함
+    if (ACIGameModeBase* Mode = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+        Mode->NotifyOpeningReady(this, bSuccess);
 }

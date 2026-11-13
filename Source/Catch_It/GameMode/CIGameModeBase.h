@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
@@ -7,6 +7,7 @@
 
 
 class ACIGameStateBase;
+class ACatch_ItPlayerController;
 
 UCLASS()
 class CATCH_IT_API ACIGameModeBase : public AGameModeBase
@@ -21,6 +22,8 @@ public:
 
     // 준비 완료 RPC를 받은 컨트롤러가 호출. 서버에서 유효성을 확인한다.
     bool NotifyPlayerEnteredMatch(APlayerController* Player);
+    // 각 클라이언트의 컷신 로딩 응답을 서버에서 모음
+    void NotifyOpeningReady(ACatch_ItPlayerController* Player, bool bSuccess);
 
 	UFUNCTION(BlueprintCallable)
 	void StartMatch();	// 게임이 시작될 때, 호출
@@ -48,6 +51,12 @@ protected:
 	void StartPreChase();   // 추격 직전 대기 시작
 	void StartChasing();    // 추격 시작
 
+	void BeginPoliceSpectate(); // 경찰 시점을 도둑 캐릭터로 전환 (Hiding 시작 시)
+	void EndPoliceSpectate();   // 경찰 시점을 자기 캐릭터로 되돌리고 검은 화면 (PreChase 시작 시)
+	void DeployPolice();        // 경찰을 투입 위치로 이동하고 화면 복구 (Chasing 시작 시)
+
+	APawn* FindThiefPawn() const; // 도둑 캐릭터 찾기 1대1 기준.
+
 	void EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason); // 매치 종료 처리
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
@@ -59,6 +68,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
 	double ChasingDuration = 180.0; // 추격 시간
 
+	UPROPERTY(EditDefaultsOnly, Category = "Match")
+	FName PoliceDeployTag = TEXT("PoliceDeploy");
+
 	FTimerHandle PhaseTimerHandle; // 단계 전환용 타이머
 
 private:
@@ -66,4 +78,15 @@ private:
     void TryStartHiding();
     // 배치 수신이 끝나기 전 직접 시작 요청이 오면 잠깐 기다림
     FTimerHandle FurnitureReadyTimer;
+    // 컷신 로딩과 재생이 끝난 뒤에만 기존 준비 타이머로 넘어감
+    void BeginOpening();
+    void FinishOpening();
+    bool bOpeningInProgress = false; // 로딩 대기도 진행 중인 컷신에 포함됨
+    bool bOpeningCompleted = false; // 같은 매치에서 컷신이 다시 시작되는 것을 막음
+    TSet<TWeakObjectPtr<ACatch_ItPlayerController>> OpeningParticipants;
+    TSet<TWeakObjectPtr<ACatch_ItPlayerController>> OpeningReadyPlayers; // 준비 응답 중복은 Set으로 제외함
+    // X는 기존 이동 모드, Y는 커스텀 이동 모드임. 끝날 때 저장했던 값으로 되돌림
+    TMap<TWeakObjectPtr<APawn>, FIntPoint> OpeningMovementModes;
+    FTimerHandle OpeningTimer; // 처음에는 로딩 제한, 준비 완료 뒤에는 재생 종료에 사용함
+
 };

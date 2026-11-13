@@ -1,4 +1,4 @@
-﻿#include "UI/CIMatchHUD.h"
+#include "UI/CIMatchHUD.h"
 #include "UI/CIGameAudio.h"
 #include "UI/CIInventoryPromptWidget.h"
 #include "Interaction/CIInventoryComponent.h"
@@ -107,6 +107,9 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
         return;
     }
 
+    // 컷신 중에는 위젯을 새로 만들거나 상호작용 안내를 다시 띄우지 않음
+    if (bOpeningPresentation) return;
+
     // 로컬 플레이어 확인 후 위젯 생성은 한 번만 시도함
     if (!MenuInput)
     {
@@ -160,7 +163,8 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
     }
 
     // 서버 종료 시각 기준으로 GameState에서 남은 시간 읽음
-    const ACIGameStateBase* GameState = GetWorld()->GetGameState<ACIGameStateBase>();
+    ACIGameStateBase* GameState = GetWorld()->GetGameState<ACIGameStateBase>();
+    UpdatePhaseAudio(GameState);
     // 승자와 내 역할이 모두 넘어온 뒤 결과창을 한 번만 띄움
     if (!bResultShown && GameState && GameState->Phase == ECIMatchPhase::MatchEnd &&
         PlayerState && PlayerState->PlayerRole != ECIPlayerRole::None &&
@@ -542,6 +546,7 @@ void ACIMatchHUD::ShowContextPrompt(const FText& Key, const FText& Action)
 
 void ACIMatchHUD::OpenMatchMenu()
 {
+    if (bOpeningPresentation) return;
     if (!bResultShown && !MatchMenu && ShowMatchOverlay())
     {
         MatchMenu->ShowMenu();
@@ -612,4 +617,33 @@ void ACIMatchHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
         Controller->PopInputComponent(MenuInput);
     }
     Super::EndPlay(EndPlayReason);
+}
+
+void ACIMatchHUD::UpdatePhaseAudio(ACIGameStateBase* State)
+{
+    if (AudioGameState.Get() != State)
+    {
+        // 처음 받은 단계는 기준으로만 저장함. 늦게 접속해도 지나간 시작음은 안 남
+        AudioGameState = State;
+        LastAudioPhase = State ? State->Phase : ECIMatchPhase::WaitingForPlayers;
+        return;
+    }
+    if (!State || State->Phase == LastAudioPhase) return;
+    // Tick마다 확인해도 실제 단계가 바뀐 순간만 재생함. HUD 입력이나 게임 진행은 건드리지 않음
+    LastAudioPhase = State->Phase;
+    if (LastAudioPhase == ECIMatchPhase::PreChase)
+        UCIGameAudio::PlayBlackout(this);
+    else if (LastAudioPhase == ECIMatchPhase::Chasing)
+        UCIGameAudio::PlayChaseStarted(this);
+}
+
+void ACIMatchHUD::SetOpeningPresentation(bool bHideOpeningHUD)
+{
+    // 컷신 컴포넌트가 매 프레임 확인하므로 실제 상태가 바뀔 때만 처리함
+    if (bOpeningPresentation == bHideOpeningHUD) return;
+    bOpeningPresentation = bHideOpeningHUD;
+    if (HUDWidget) HUDWidget->SetVisibility(bHideOpeningHUD ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+    // 안내 문구는 복귀 즉시 되살리지 않고 다음 HUD 갱신에서 현재 대상을 다시 확인함
+    if (VaultPrompt) VaultPrompt->SetVisibility(ESlateVisibility::Collapsed);
+    if (InventoryPrompt) InventoryPrompt->SetVisibility(ESlateVisibility::Collapsed);
 }

@@ -8,6 +8,8 @@
 #include "Engine/World.h"
 #include "TimerManager.h"
 #include "GameMode/CIGameModeBase.h"
+#include "CIStatusEffectComponent.h"
+#include "State/CIGameStateBase.h"
 
 // 로그에 누가 출력했는지(서버/클라이언트)를 함께 찍어줌
 static const TCHAR* GetNetRoleText(const UActorComponent* Comp)
@@ -223,9 +225,12 @@ void UCIInventoryComponent::ServerRespondReplace_Implementation(bool bAccept)
 	// 임시 보관 중이던 아이템과 출처 가구를 꺼내고 대기 상태 해제
 	const EItemType NewItem = PendingItem;
 	AActor* Source = PendingSource.Get();
+
+	// 교체로 내놓게 되는 아이템. 질문 중에 아이템을 사용했다면 None
+	const EItemType ReplacedItem = CurrentItem;
+
 	PendingItem = EItemType::None;
 	PendingSource.Reset();
-	bReplacementHasSource = false;
 
 	// 수락 시 기존 아이템을 새 아이템으로 교체
 	if (bAccept)
@@ -239,13 +244,17 @@ void UCIInventoryComponent::ServerRespondReplace_Implementation(bool bAccept)
 	// 결과를 가구에 알림. 수락이면 가구는 수색 완료, 거절이면 아이템이 남음
 	if (ACIFurniture* Furniture = Cast<ACIFurniture>(Source))
 	{
-		Furniture->OnItemResolved(GetOwner(), bAccept);
+		Furniture->OnItemResolved(GetOwner(), bAccept, bAccept ? ReplacedItem : EItemType::None);
 	}
 	ClientCancelReplace();
 }
 
 void UCIInventoryComponent::ServerUseItem_Implementation(FVector_NetQuantizeNormal AimDirection)
 {
+
+	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] ServerUseItem received, current = %s"),
+		GetNetRoleText(this), *UEnum::GetValueAsString(CurrentItem));
+
 	// 사용할 아이템이 없으면 무시
 	if (CurrentItem == EItemType::None)
 	{
@@ -262,6 +271,9 @@ void UCIInventoryComponent::ServerUseItem_Implementation(FVector_NetQuantizeNorm
 	{
 		Dir = GetOwner()->GetActorForwardVector();
 	}
+
+	// 아이템 효과 적용
+	ApplyItemEffect(Used, Dir);
 
 	//테스트용 로그
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] used %s, dir = %s"),
@@ -310,3 +322,29 @@ void UCIInventoryComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 	DOREPLIFETIME_CONDITION(UCIInventoryComponent, CurrentItem, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UCIInventoryComponent, KeyCount, COND_OwnerOnly);
 }
+
+void UCIInventoryComponent::ApplyItemEffect(EItemType Item, const FVector& AimDir)
+{
+	AActor* Owner = GetOwner();
+	UCIStatusEffectComponent* Effects = Owner ? Owner->FindComponentByClass<UCIStatusEffectComponent>() : nullptr;
+
+	switch (Item)
+	{
+	case EItemType::EnergyDrink:
+		if (Effects)
+		{
+			Effects->ApplySpeedBoost(EnergyDrinkSpeedMultiplier, EnergyDrinkDuration);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Inventory] %s has no CIStatusEffectComponent"), *GetNameSafe(Owner));
+		}
+		break;
+
+	default:
+		UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] effect not implemented: %s"),
+			GetNetRoleText(this), *UEnum::GetValueAsString(Item));
+		break;
+	}
+}
+

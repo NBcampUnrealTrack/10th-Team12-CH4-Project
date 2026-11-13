@@ -22,19 +22,13 @@ static bool IsThiefPawn(const AActor* Actor)
 
 static bool IsKeyConditionMet(const UWorld* World, const AActor* Interactor)
 {
-	// TODO(임시): 팀 열쇠 머지 전까지 개인 열쇠 3개로 판정
-
-	// [수정] 열쇠는 개인 소유가 아니라 팀 전체 소유이므로
-	// 개인 인벤토리의 열쇠 개수는 확인하지 않는다.
-
+	// 개인 열쇠 3개로 판정
 	// const UCIInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UCIInventoryComponent>() : nullptr;
 	// return Inventory && Inventory->HasKeys(3);
 
-	// 머지 후에는 위 두 줄을 지우고 아래로 교체
-	const ACIGameStateBase* GS = World ? World->GetGameState<ACIGameStateBase>() : nullptr;
-	return GS && GS->HasEnoughKeys();
-
-	// 박성빈 수정 함 2026/11/13
+	// 팀 열쇠
+	 const ACIGameStateBase* GS = World ? World->GetGameState<ACIGameStateBase>() : nullptr;
+	 return GS && GS->HasEnoughKeys();
 }
 
 
