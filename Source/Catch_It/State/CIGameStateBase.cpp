@@ -53,6 +53,16 @@ void ACIGameStateBase::OnRep_Phase() // 단계 바뀌면 델리게이트
 
 void ACIGameStateBase::OnRep_KeyCount()
 {
+	// [디버그] 서버와 클라이언트가 가진 팀 열쇠 개수를 확인한다.
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[TeamKeys][%s] CollectedKeys=%d / RequiredKeys=%d"),
+		HasAuthority() ? TEXT("Server") : TEXT("Client"),
+		CollectedKeys,
+		RequiredKeys
+	);
+
 	OnKeyCountChanged.Broadcast(CollectedKeys, RequiredKeys); // 모은 수와 필요한 수를 함께 알림
 }
 

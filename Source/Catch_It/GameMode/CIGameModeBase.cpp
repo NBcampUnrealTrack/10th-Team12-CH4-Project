@@ -1,4 +1,4 @@
-#include "GameMode/CIGameModeBase.h"
+﻿#include "GameMode/CIGameModeBase.h"
 #include "State/CIGameStateBase.h"
 #include "State/CIPlayerState.h"
 #include "UI/CIMatchHUD.h"
@@ -118,12 +118,37 @@ void ACIGameModeBase::ReportEscape()
 void ACIGameModeBase::ReportKeyCollected()
 {
 	ACIGameStateBase* CIGameState = GetCIGameState();
+
+	// [디버그] 열쇠 획득 요청이 GameMode까지 전달되는지 확인
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[TeamKeys][GM] Called / Phase=%d / GameState=%s"),
+		CIGameState ? static_cast<int32>(CIGameState->Phase) : -1,
+		*GetNameSafe(CIGameState)
+	);
+
 	if (!CIGameState || CIGameState->Phase != ECIMatchPhase::Chasing) // 추격 중이 아니면 리턴
 	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[TeamKeys][GM] Key collection skipped")
+		);
+
 		return;
 	}
 
 	CIGameState->AddCollectedKey(); // 열쇠 1개 추가
+
+	// [디버그] 실제 팀 전체 열쇠 개수 확인
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[TeamKeys][GM] CollectedKeys=%d / RequiredKeys=%d"),
+		CIGameState->CollectedKeys,
+		CIGameState->RequiredKeys
+	);
 }
 
 void ACIGameModeBase::ReportForfeit(APlayerController* Player)
