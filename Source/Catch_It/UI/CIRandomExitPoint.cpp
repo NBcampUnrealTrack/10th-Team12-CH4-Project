@@ -47,6 +47,14 @@ void ACIRandomExitPoint::SetSelected(bool bActive)
     if (!HasAuthority()) return;
     bSelected = bActive;
     SelectionRevision = 1;
+    // [탈출구 디버그] 서버에서 어떤 탈출구를 선택했는지 확인
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("[ExitDebug] SetSelected - Exit=%s / Active=%d"),
+        *GetName(),
+        bSelected ? 1 : 0
+    );
     OnRep_Selection();
     ForceNetUpdate();
 }

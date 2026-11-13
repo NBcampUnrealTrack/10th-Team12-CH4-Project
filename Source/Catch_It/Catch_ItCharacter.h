@@ -67,6 +67,9 @@ public:
         TArray<FLifetimeProperty>& OutLifetimeProps
     ) const override;
 
+    // F키를 놓았을 때 진행 중인 탈출 상호작용을 취소한다.
+    void StopInteract();
+
     // Character에서는 기능 분기를 편하게 하기 위해 캐싱(?)해서 사용한다.
     UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Player Role")
     ECIPlayerRole CurrentPlayerRole = ECIPlayerRole::None;
@@ -313,4 +316,5 @@ protected:
 
     void OnUseItem();
     void OnInteract();
+    void OnInteractReleased();
 };

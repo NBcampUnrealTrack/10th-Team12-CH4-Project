@@ -1,4 +1,4 @@
-#include "UI/CIFurnitureLayoutManager.h"
+﻿#include "UI/CIFurnitureLayoutManager.h"
 #include "UI/CIFurnitureLayoutReadyComponent.h"
 #include "UI/CIRandomExitPoint.h"
 #include "UI/CIPushDoor.h"
@@ -377,8 +377,23 @@ void ACIFurnitureLayoutManager::GetLifetimeReplicatedProps(TArray<FLifetimePrope
 
 bool ACIFurnitureLayoutManager::GenerateExitLayout()
 {
+    // [탈출구 디버그] 랜덤 탈출구 배치 함수가 실제로 실행되는지 확인
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("[ExitDebug] GenerateExitLayout CALLED")
+    );
+
     TArray<ACIRandomExitPoint*> Points;
     for (TActorIterator<ACIRandomExitPoint> It(GetWorld()); It; ++It) Points.Add(*It);
+    // [탈출구 디버그] 서버에서 검색한 탈출구 후보 개수와 활성화할 개수
+    UE_LOG(
+        LogTemp,
+        Warning,
+        TEXT("[ExitDebug] FoundExits=%d / ActiveExitCount=%d"),
+        Points.Num(),
+        ActiveExitCount
+    );
     Points.Sort([](const ACIRandomExitPoint& A, const ACIRandomExitPoint& B) { return A.ExitId.LexicalLess(B.ExitId); });
     TSet<FName> Ids;
     for (ACIRandomExitPoint* Point : Points)
@@ -391,7 +406,18 @@ bool ACIFurnitureLayoutManager::GenerateExitLayout()
         Ids.Add(Point->ExitId);
     }
     // 후보가 없는 이전 맵도 가구 기능은 그대로 사용 가능함
-    if (Points.IsEmpty()) { bExitLayoutReady = true; return true; }
+    if (Points.IsEmpty())
+    {
+        // [탈출구 디버그] 탈출구 후보를 찾지 못한 경우
+        UE_LOG(
+            LogTemp,
+            Error,
+            TEXT("[ExitDebug] EXIT POINTS EMPTY - No exit candidates found!")
+        );
+
+        bExitLayoutReady = true;
+        return true;
+    }
     if (ActiveExitCount < 1 || Points.Num() <= ActiveExitCount)
     {
         UE_LOG(LogTemp, Error, TEXT("[ExitLayout] Need more candidates than active exits. Match stays waiting."));
