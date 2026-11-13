@@ -34,10 +34,11 @@
 // =====================================================
 
 
+
 ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCICharacterMovementComponent>(
-			ACharacter::CharacterMovementComponentName
-		)
+		ACharacter::CharacterMovementComponentName
+	)
 	)
 {
 	// 플레이어 충돌 확인용 캡슐크기 설정하는 코드
@@ -111,14 +112,30 @@ ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializ
 }
 
 
-// =====================================================
-// 02. Engine lifecycle / inputs / replication
-// =====================================================
-
 
 void ACatch_ItCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// 체력 시스템 초기화
+	// 현재 체력은 서버에서 관리한다.
+	if (HasAuthority())
+	{
+		// 최대 체력은 최소 1 이상으로 설정한다.
+		MaxHealth = FMath::Max(1, MaxHealth);
+
+		// 게임 시작 시 체력을 최대치로 설정한다.
+		CurrentHealth = MaxHealth;
+
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Health] Initialized - %s : %d / %d"),
+			*GetName(),
+			CurrentHealth,
+			MaxHealth
+		);
+	}
 
 	// 게임 시작 시 현재 캐릭터의 방향을 마지막으로 서버에 전송한 방향으로 저장한다.
 	LastSentFacingYaw = GetActorRotation().Yaw;
@@ -334,12 +351,8 @@ void ACatch_ItCharacter::GetLifetimeReplicatedProps(
 		ReplicatedFacingYaw,
 		COND_SkipOwner
 	);
+	DOREPLIFETIME(ACatch_ItCharacter, CurrentHealth);
 }
-
-
-// =====================================================
-// 03. WASD movement
-// =====================================================
 
 
 void ACatch_ItCharacter::Move(const FInputActionValue& Value)
@@ -388,11 +401,6 @@ void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 }
 
 
-// =====================================================
-// 04. Mouse facing / network rotation
-// =====================================================
-
-
 void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 {
 	APlayerController* PlayerController =
@@ -410,65 +418,44 @@ void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 	constexpr float MinAimDistance = 3.0f;
 
 
-	// 마우스 위치에서 월드 방향으로 향하는 Ray의 방향
+
+	FVector MouseWorldLocation;
 	FVector MouseWorldDirection;
 
-
-	// 현재 마우스의 화면 위치를
-	// 월드 공간의 위치 + 방향으로 변환한다.
 	const bool bDeprojectSuccess =
 		PlayerController->DeprojectMousePositionToWorld(
 			MouseWorldLocation,
 			MouseWorldDirection
 		);
 
-
-	// 마우스 좌표 변환 실패 시 회전 처리 중단
 	if (!bDeprojectSuccess)
 	{
 		return;
 	}
 
-
-	// 마우스 Ray가 지면과 거의 평행하면
-	// 캐릭터 높이의 평면과 교차점을 계산할 수 없다.
 	if (FMath::IsNearlyZero(MouseWorldDirection.Z))
 	{
 		return;
 	}
 
+	const float CharacterZ = GetActorLocation().Z;
 
-	// 현재 캐릭터의 Z 높이
-	const float CharacterZ =
-		GetActorLocation().Z;
-
-
-	// 마우스 Ray가 캐릭터와 같은 높이까지
-	// 얼마나 이동해야 하는지 계산한다.
 	const float Distance =
 		(CharacterZ - MouseWorldLocation.Z)
 		/ MouseWorldDirection.Z;
 
-
-	// 교차점이 카메라 뒤쪽이라면 잘못된 방향이므로 무시
 	if (Distance < 0.0f)
 	{
 		return;
 	}
 
-
-	// 마우스가 가리키는 월드 위치 계산
 	const FVector MouseWorldPoint =
 		MouseWorldLocation
 		+ MouseWorldDirection * Distance;
 
-
-	// 캐릭터에서 마우스 위치로 향하는 방향 계산
 	FVector FacingDirection =
 		MouseWorldPoint - GetActorLocation();
 
-
-	// 캐릭터는 좌우 회전만 사용하므로 높이 값 제거
 	FacingDirection.Z = 0.0f;
 
 	// 회전을 중단하여 불안정한 방향 전환을 방지한다.
@@ -519,9 +506,6 @@ void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 	// 기존 회전 동기화 방식 유지
 	FacingSyncElapsedTime += DeltaSeconds;
 
-
-	// 마지막으로 서버에 보낸 방향과
-	// 현재 방향의 각도 차이를 계산
 	const float AngleDifference =
 		FMath::Abs(
 			FMath::FindDeltaAngleDegrees(
@@ -530,11 +514,11 @@ void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 			)
 		);
 
-	// 실제 방향이 충분히 변경되었을 때만 서버로 전송
-	if (FacingSyncElapsedTime >= FacingSyncInterval
-		&& AngleDifference >= FacingSyncMinAngle)
+	if (
+		FacingSyncElapsedTime >= FacingSyncInterval
+		&& AngleDifference >= FacingSyncMinAngle
+		)
 	{
-		// 타이머 초기화
 		FacingSyncElapsedTime = 0.0f;
 
 		LastSentFacingYaw = SmoothedYaw;
@@ -601,11 +585,6 @@ void ACatch_ItCharacter::OnRep_FacingYaw()
 		ApplyFacingYaw(ReplicatedFacingYaw);
 	}
 }
-
-
-// =====================================================
-// 05. Player role
-// =====================================================
 
 
 void ACatch_ItCharacter::InitializePlayerRole()
@@ -681,9 +660,88 @@ void ACatch_ItCharacter::HandlePlayerRoleChanged(
 
 
 // =====================================================
-// 06. Police melee attack
+// 캐릭터 체력 시스템
 // =====================================================
 
+void ACatch_ItCharacter::ApplyHealthDamage(int32 DamageAmount)
+{
+	// 체력 변경은 Dedicated Server에서만 처리한다.
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	// 피해량이 0 이하라면 체력을 변경하지 않는다.
+	if (DamageAmount <= 0)
+	{
+		return;
+	}
+
+	// 이미 체력이 0이라면 추가 피해를 적용하지 않는다.
+	if (CurrentHealth <= 0)
+	{
+		return;
+	}
+
+	// 피해량만큼 체력을 감소시킨다.
+	// 체력은 0보다 작아질 수 없다.
+	CurrentHealth = FMath::Clamp(
+		CurrentHealth - DamageAmount,
+		0,
+		MaxHealth
+	);
+
+	// 서버에서도 체력 변경 이벤트를 호출한다.
+	// OnRep 함수는 서버에서 자동으로 호출되지 않기 때문이다.
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
+
+	// 변경된 체력을 클라이언트에 빠르게 전달하도록 요청한다.
+	ForceNetUpdate();
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Health] Damage Applied - %s : %d / %d"),
+		*GetName(),
+		CurrentHealth,
+		MaxHealth
+	);
+
+	// 체력이 0이 되었을 때
+	if (CurrentHealth == 0)
+	{
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Health] %s HP Reached Zero"),
+			*GetName()
+		);
+
+		// 추후 사망, 기절 또는 게임 종료 시스템과 연결한다.
+	}
+}
+
+void ACatch_ItCharacter::OnRep_CurrentHealth()
+{
+	// 서버에서 변경된 체력이 클라이언트에 복제되면 호출된다.
+	// HUD에 현재 체력과 최대 체력을 전달한다.
+	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Health] Replicated - %s : %d / %d"),
+		*GetName(),
+		CurrentHealth,
+		MaxHealth
+	);
+}
+
+bool ACatch_ItCharacter::IsOutOfHealth() const
+{
+	// 현재 체력이 0 이하라면 true를 반환한다.
+	return CurrentHealth <= 0;
+}
 
 void ACatch_ItCharacter::OnAttack()
 {
@@ -924,6 +982,8 @@ void ACatch_ItCharacter::ServerTryAttack_Implementation(float AttackAimYaw)
 		*HitCharacter->GetName()
 	);
 
+	HitCharacter->ApplyHealthDamage(1);
+
 
 	// 실제 게임 규칙이 확정되면
 	// 이 위치에서 해당 시스템을 호출한다.
@@ -993,11 +1053,6 @@ void ACatch_ItCharacter::MulticastPlayPoliceAttack_Implementation(float AttackAi
 	// 다른 클라이언트에서 서버가 승인한 공격을 재생한다.
 	ShowPoliceAttackVisual(AttackAimYaw);
 }
-
-
-// =====================================================
-// 07. Thief window vault
-// =====================================================
 
 
 void ACatch_ItCharacter::OnVault()
@@ -1144,11 +1199,6 @@ void ACatch_ItCharacter::ServerTryVault_Implementation()
 		*BestWindow->GetName()
 	);
 }
-
-
-// =====================================================
-// 08. Item and interaction
-// =====================================================
 
 
 void ACatch_ItCharacter::OnUseItem()

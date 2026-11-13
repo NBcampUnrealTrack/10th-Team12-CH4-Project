@@ -4,6 +4,9 @@
 #include "Components/ActorComponent.h"
 #include "CIInteractionComponent.generated.h"
 
+// 서버가 재수색을 확인한 뒤 본인 HUD에 알려주는 이벤트임
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FCIOnAlreadySearched);
+
 UCLASS(ClassGroup = (Interaction), meta = (BlueprintSpawnableComponent))
 class UCIInteractionComponent : public UActorComponent
 {
@@ -16,7 +19,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Interaction")
 	void TryInteract();
 
+	// 수색할 때 쓰는 범위 안에 이 액터가 있는지 확인함
+	bool IsActorInInteractRange(const AActor* Target) const;
+
+	// 재수색 입력 결과를 본인 HUD에만 알려줌
+	UPROPERTY(BlueprintAssignable, Category = "Interaction|UI")
+	FCIOnAlreadySearched OnAlreadySearched;
+
 protected:
+	// 이 컴포넌트를 소유한 클라이언트에만 전달함. 상대 화면에는 알림 안 띄움
+	UFUNCTION(Client, Reliable)
+	void ClientNotifyAlreadySearched();
+
 
 
 	// 내 화면에서 조종 중인 캐릭터인가?

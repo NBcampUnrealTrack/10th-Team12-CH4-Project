@@ -30,6 +30,11 @@ private:
     UFUNCTION()
     void OnRep_DoorState();
 
+    // 실제로 열린 순간/닫힌 순간만 알림. 늦게 접속한 쪽에서 옛날 소리 안 나게 함
+    // 서버에서 호출하면 현재 관련 클라이언트에서도 재생함. 문 상태 복제와는 별개임
+    UFUNCTION(NetMulticast, Unreliable)
+    void MulticastPlayDoorSound(bool bOpening);
+
     // 서버에서 문 상태 바꾸고 클라이언트로 전달
     void SetDoorState(int8 NewState);
     // 문턱이 비었으면 닫고, 막혀 있으면 잠깐 뒤에 다시 확인

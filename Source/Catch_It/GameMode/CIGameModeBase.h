@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
@@ -31,6 +31,9 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void ReportEscape(); // 도둑이 탈출했을 때, 호출
 
+	UFUNCTION(BlueprintCallable)
+	void ReportKeyCollected(); // 도둑이 열쇠를 주웠을 때 호출
+
 	// 진행 중인 경기에서만 포기 처리
 	void ReportForfeit(APlayerController* Player);
 
@@ -48,7 +51,7 @@ protected:
 	void EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason); // 매치 종료 처리
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
-	double HidingDuration = 30.0; // 숨는 시간 
+	double HidingDuration = 25.0; // 숨는 시간 
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
 	double PreChaseDuration = 5.0; // 추격 직전 대기 시간
@@ -61,4 +64,6 @@ protected:
 private:
 	// 도둑 준비 시간을 시작하는 함수.
     void TryStartHiding();
+    // 배치 수신이 끝나기 전 직접 시작 요청이 오면 잠깐 기다림
+    FTimerHandle FurnitureReadyTimer;
 };

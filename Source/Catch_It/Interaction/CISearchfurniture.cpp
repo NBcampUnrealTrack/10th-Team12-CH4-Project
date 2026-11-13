@@ -1,4 +1,5 @@
-#include "CISearchFurniture.h"
+﻿#include "CISearchFurniture.h"
+#include "UI/CIGameAudio.h"
 #include "CIInventoryComponent.h"
 #include "Net/UnrealNetwork.h"
 
@@ -12,7 +13,7 @@ EItemType ACISearchFurniture::DecideItem() const
 void ACISearchFurniture::Interact(AActor* Interactor)
 {
 	// 서버에서만 실행, 이미 수색했으면 무시
-	if (!HasAuthority() || bSearched)
+	if (!HasAuthority() || WasSearchedBy(Interactor))
 	{
 		return;
 	}
@@ -26,8 +27,22 @@ void ACISearchFurniture::Interact(AActor* Interactor)
 		return;
 	}
 
+	// 첫 수색만 주변에 알림. 재수색/교체 확인 입력에서는 다시 재생하지 않음
+	if (!SearchSoundPlayedFor.Contains(Interactor))
+	{
+		SearchSoundPlayedFor.Add(Interactor);
+		MulticastPlaySearchSound();
+	}
+
 	// 이번에 나올 아이템을 정하고 인벤토리에 넘긴다
 	const EItemType Item = DecideItem();
+	// 빈 가구도 확인은 끝난 상태임. 다음 F 입력부터 이미 수색한 가구 안내가 뜸
+	if (Item == EItemType::None)
+	{
+		bSearched = true;
+		OnRep_Searched();
+		return;
+	}
 	const EAcquireResult Result = Inventory->TryAcquireItem(Item, this);
 	UE_LOG(LogTemp, Log, TEXT("[Furniture][Server] %s searched by %s -> item: %s, result: %s"),
 		*GetName(), *GetNameSafe(Interactor), *UEnum::GetValueAsString(Item), *UEnum::GetValueAsString(Result));
@@ -39,6 +54,11 @@ void ACISearchFurniture::Interact(AActor* Interactor)
 	case EAcquireResult::KeyAdded:   // 열쇠 개수가 늘어남
 		bSearched = true;
 		OnRep_Searched(); // 서버에서 RepNotify 직접 호출
+		break;
+
+	case EAcquireResult::WrongRole:
+		// 도둑이 경찰 아이템을 확인해도 없애지 않음. 이 캐릭터의 재수색 안내만 남김
+		SearchedWithoutRewardActors.Add(Interactor);
 		break;
 
 	case EAcquireResult::AwaitingReplace:
@@ -66,10 +86,16 @@ void ACISearchFurniture::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 	DOREPLIFETIME(ACISearchFurniture, bSearched);
 }
 
+bool ACISearchFurniture::WasSearchedBy(AActor* Interactor) const
+{
+	// 전체 수색 완료와 역할이 안 맞아 개인적으로 확인만 한 경우를 함께 확인함
+	return bSearched || (IsValid(Interactor) && SearchedWithoutRewardActors.Contains(Interactor));
+}
+
 bool ACISearchFurniture::CanInteract(AActor* Interactor) const
 {
 	// 수색 안 한 가구만 가능 누군가 교체 질문에 답하는 중이면 그 사람만 가능
-	return !bSearched && (!ReplacingActor.IsValid() || ReplacingActor.Get() == Interactor);
+	return !WasSearchedBy(Interactor) && (!ReplacingActor.IsValid() || ReplacingActor.Get() == Interactor);
 }
 
 void ACISearchFurniture::OnItemResolved(AActor* Taker, bool bAccepted)
@@ -88,4 +114,9 @@ void ACISearchFurniture::OnItemResolved(AActor* Taker, bool bAccepted)
 		bSearched = true;
 		OnRep_Searched();
 	}
+}
+void ACISearchFurniture::MulticastPlaySearchSound_Implementation()
+{
+	// 서버가 수색을 승인한 뒤 각 화면에서 가구 위치의 소리만 재생함
+	UCIGameAudio::PlaySearchAtLocation(this, GetActorLocation());
 }

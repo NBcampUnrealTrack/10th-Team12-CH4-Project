@@ -4,6 +4,8 @@
 #include "CoreMinimal.h"
 #include "CITypes.generated.h"
 
+class APlayerState;
+
 
 //게임 진행 단계
 UENUM(BlueprintType)
@@ -36,4 +38,29 @@ enum class ECIMatchEndReason : uint8
 	TimeOver,
 	Disconnected,
 	Forfeited
+};
+
+// 도둑 한 명의 현재 상태
+UENUM(BlueprintType)
+enum class ECIThiefStatus : uint8
+{
+	Active,   // 활동 중
+	Arrested, // 체포됨
+	Escaped   // 탈출함
+};
+
+// 도둑 한 명의 정보 (GameState의 도둑 목록에 저장, 복제됨)
+USTRUCT(BlueprintType)
+struct FCIThiefState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly)
+	TObjectPtr<APlayerState> PlayerState = nullptr; // 어느 플레이어인지
+
+	UPROPERTY(BlueprintReadOnly)
+	int32 HitCount = 0; // 맞은 횟수
+
+	UPROPERTY(BlueprintReadOnly)
+	ECIThiefStatus Status = ECIThiefStatus::Active; // 현재 상태
 };

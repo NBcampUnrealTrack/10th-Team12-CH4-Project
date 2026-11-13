@@ -1,6 +1,7 @@
-#pragma once
+﻿#pragma once
 
 #include "GameFramework/HUD.h"
+#include "Interaction/CIItemTypes.h"
 #include "CIMatchHUD.generated.h"
 
 class UUserWidget;
@@ -8,6 +9,9 @@ class UCIMatchMenuWidget;
 class UInputComponent;
 class UTextBlock;
 class UWidgetSwitcher;
+class UCIInventoryComponent;
+class UCIInteractionComponent;
+class UCIInventoryPromptWidget;
 
 // 내 역할이랑 경기 남은 시간을 보여주는 HUD
 UCLASS()
@@ -23,6 +27,49 @@ public:
     void CloseMatchMenu();
 
 private:
+    // 폰이 바뀌면 이전 인벤토리 이벤트를 끊고 새 폰에 연결함
+    void UpdateInventoryBinding();
+    void UnbindInventory();
+    void RefreshInventoryView();
+    void CancelItemReplacement();
+    bool UpdateReplacementPrompt();
+    bool ShowInteractionAction(const FText& Action);
+    void CloseInventoryPrompt();
+    bool CreateInventoryPrompt();
+
+    UFUNCTION()
+    void OnInventoryItemChanged(EItemType NewItem);
+    UFUNCTION()
+    void OnInventoryKeysChanged(int32 NewCount);
+    UFUNCTION()
+    void OnItemReplaceRequested(EItemType NewItem, EItemType OldItem);
+    UFUNCTION()
+    void OnItemReplaceCancelled();
+    UFUNCTION()
+    void OnAlreadyHaveItem(EItemType Item);
+    UFUNCTION()
+    void OnAlreadySearched();
+    void ShowInventoryNotice(const FText& Message, float Duration, bool bKey = false);
+
+    // 처음 복제된 열쇠는 획득 알림 없이 표시하고, 이후 증가분만 알림 띄움
+    int32 LastKnownKeyCount = 0;
+    // 사용해서 빈 칸이 되거나 같은 값이 다시 복제됐을 때는 획득음 안 냄
+    EItemType LastKnownItem = EItemType::None;
+    UPROPERTY(Transient)
+    TWeakObjectPtr<UCIInteractionComponent> BoundInteraction;
+
+    UPROPERTY(Transient)
+    TWeakObjectPtr<UCIInventoryComponent> BoundInventory;
+    UPROPERTY(Transient)
+    TObjectPtr<UCIInventoryPromptWidget> InventoryPrompt;
+    UPROPERTY(Transient)
+    TMap<EItemType, TObjectPtr<UTexture2D>> ItemIcons;
+
+    // 목표 열쇠 수는 팀에서 정한 값으로 바꿀 수 있게 HUD 설정으로 둠
+    UPROPERTY(EditDefaultsOnly, Category = "HUD|Inventory", meta = (ClampMin = "1"))
+    int32 RequiredKeyCount = 3;
+    double InventoryNoticeUntil = 0.0;
+
     // 수색/은신 안내를 먼저 확인하고, 대상이 없으면 벽 넘기 안내 확인함
     void UpdateVaultPrompt();
     // 팀원 컴포넌트와 같은 거리와 채널로 수색/은신 대상을 찾음

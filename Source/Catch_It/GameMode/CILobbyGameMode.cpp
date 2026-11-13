@@ -82,7 +82,25 @@ void ACILobbyGameMode::Logout(AController* Exiting)
 
     Super::Logout(Exiting);
 
-	// 로비에서 플레이어가 나갔을 때, 로비의 모든 플레이어가 준비를 완료했는지 확인하고, 서버 이동 타이머를 업데이트.
+    // 이미 게임 레벨로 이동 중이면 로비의 상태와 타이머를 다시 변경하지 않는다.
+    if (bTravelRequested)
+    {
+        return;
+    }
+
+    // 퇴장으로 인원이 달라졌으므로 기존 카운트다운을 취소.
+    GetWorldTimerManager().ClearTimer(TravelTimer);
+    if (ACIGameStateBase* LobbyState = GetGameState<ACIGameStateBase>())
+    {
+        if (LobbyState->Phase == ECIMatchPhase::Countdown)
+        {
+            // 역할 변경 차단을 해제한 뒤 남은 인원에 맞게 역할을 재분배.
+            LobbyState->SetPhase(ECIMatchPhase::WaitingForPlayers, 0.0);
+            LobbyState->ForceNetUpdate();
+        }
+    }
+
+    // 퇴장자를 제외하고 2명 이상이 모두 Ready이면 역할 재분배 후 5초를 새로 시작.
     UpdateTravelCountdown(ExitingState);
 }
 
