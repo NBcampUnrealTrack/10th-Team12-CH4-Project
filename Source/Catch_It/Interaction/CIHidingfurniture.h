@@ -19,6 +19,10 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 protected:
+    // 서버가 은신을 승인했을 때만 현재 주변 플레이어에게 소리를 알림
+    UFUNCTION(NetMulticast, Unreliable)
+    void MulticastPlayHideSound();
+
 	// 지금 이 가구 안에 숨어 있는 캐릭터 / 없을 시 nullptr
 	UPROPERTY(ReplicatedUsing = OnRep_HiddenActor)
 	TObjectPtr<AActor> HiddenActor = nullptr;

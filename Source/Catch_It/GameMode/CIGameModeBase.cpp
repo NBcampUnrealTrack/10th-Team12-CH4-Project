@@ -1,4 +1,6 @@
 #include "GameMode/CIGameModeBase.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "State/CIGameStateBase.h"
 #include "State/CIPlayerState.h"
 #include "UI/CIMatchHUD.h"
@@ -57,6 +59,12 @@ void ACIGameModeBase::StartHiding()
         return;
     }
     GetWorldTimerManager().ClearTimer(FurnitureReadyTimer);
+    // 컷신이 끝나기 전에는 Hiding 단계와 준비 타이머를 시작하지 않음
+    if (!bOpeningCompleted)
+    {
+        if (!bOpeningInProgress) BeginOpening();
+        return;
+    }
 	CIGameState->SetPhase(ECIMatchPhase::Hiding, HidingDuration); // 숨는 시간 시작
 
 	GetWorldTimerManager().SetTimer(PhaseTimerHandle, this, &ACIGameModeBase::StartPreChase, static_cast<float>(HidingDuration), false);  // 숨는 시간이 끝나면 StartPreChase 호출
@@ -156,7 +164,7 @@ void ACIGameModeBase::Logout(AController* Exiting)
 {
 	ACIGameStateBase* CIGameState = GetCIGameState();
 	const bool bInMatch = CIGameState && 
-		(CIGameState->Phase == ECIMatchPhase::Hiding || 
+		(bOpeningInProgress || CIGameState->Phase == ECIMatchPhase::Hiding ||
 	     CIGameState->Phase == ECIMatchPhase::PreChase || 
 		 CIGameState->Phase == ECIMatchPhase::Chasing); // 지금 게임이 진행중인지.
 
@@ -208,6 +216,7 @@ void ACIGameModeBase::EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InE
 
 	CIGameState->SetMatchResult(InWinnerRole, InEndReason); // 결과 기록
 	CIGameState->SetPhase(ECIMatchPhase::MatchEnd, 0.0); // 다음 단계로 설정
+    if (bOpeningInProgress) FinishOpening(); // 중도 퇴장 시에도 카메라와 입력을 돌려놓음
 }
 
 void ACIGameModeBase::PostLogin(APlayerController* NewPlayer)
@@ -330,4 +339,78 @@ void ACIGameModeBase::TryStartHiding()
     MatchState->ForceNetUpdate();
     UE_LOG(LogTemp, Display, TEXT("[MatchEntry] All %d participants entered. Hiding started for %.1f seconds."),
         MatchInstance->GetExpectedMatchPlayerCount(), HidingDuration);
+}
+// GameMode는 서버에만 있으므로 참가자 확정과 전체 시작 순서는 여기서 결정함
+void ACIGameModeBase::BeginOpening()
+{
+    bOpeningInProgress = true;
+    OpeningParticipants.Reset();
+    OpeningReadyPlayers.Reset();
+    // 준비 완료를 보낸 실제 경기 참가자에게만 컷신을 보냄
+    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+    {
+        ACatch_ItPlayerController* PC = Cast<ACatch_ItPlayerController>(It->Get());
+        const ACIPlayerState* State = PC ? PC->GetPlayerState<ACIPlayerState>() : nullptr;
+        if (!PC || !State || (State->PlayerRole != ECIPlayerRole::Police && State->PlayerRole != ECIPlayerRole::Thief)) continue;
+        OpeningParticipants.Add(PC);
+        if (ACharacter* Character = Cast<ACharacter>(PC->GetPawn()))
+        {
+            UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
+            // 클라이언트 입력 차단과 별개로 서버에서도 실제 캐릭터 이동을 멈춤
+            OpeningMovementModes.Add(Character, FIntPoint(Movement->MovementMode, Movement->CustomMovementMode));
+            Movement->StopMovementImmediately();
+            Movement->DisableMovement();
+        }
+    }
+    // 로딩 실패나 응답 누락이 있어도 검은 화면에서 계속 기다리지 않음
+    GetWorldTimerManager().SetTimer(OpeningTimer, this, &ThisClass::FinishOpening, 20.f, false);
+    if (OpeningParticipants.IsEmpty()) { FinishOpening(); return; }
+    for (const auto& WeakPC : OpeningParticipants)
+        if (ACatch_ItPlayerController* PC = WeakPC.Get()) PC->ClientPrepareOpening();
+    UE_LOG(LogTemp, Display, TEXT("[Opening] Waiting for %d local stages"), OpeningParticipants.Num());
+}
+
+void ACIGameModeBase::NotifyOpeningReady(ACatch_ItPlayerController* Player, bool bSuccess)
+{
+    // 이전 컷신의 늦은 응답, 참가자가 아닌 요청, 중복 완료 응답은 무시함
+    if (!bOpeningInProgress || !OpeningParticipants.Contains(Player) || OpeningReadyPlayers.Contains(Player)) return;
+    if (!bSuccess)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Opening] Stage load failed; continuing safely without the opening"));
+        FinishOpening();
+        return;
+    }
+    OpeningReadyPlayers.Add(Player);
+    // 한쪽만 먼저 로딩됐다고 재생하지 않고 이번 참가자 전원의 응답을 기다림
+    if (OpeningReadyPlayers.Num() != OpeningParticipants.Num()) return;
+    // 서버 시각으로 재생 시점을 맞춤. 7초는 기존 준비 시간 30초에 포함하지 않음
+    // RPC가 각 화면에 도착할 여유로 0.5초를 둠
+    const double StartAt = GetWorld()->GetGameState()->GetServerWorldTimeSeconds() + .5;
+    for (const auto& WeakPC : OpeningParticipants)
+        if (ACatch_ItPlayerController* PC = WeakPC.Get()) PC->ClientPlayOpening(StartAt);
+    // 대기 0.5초 + 시퀀서 7초임. 컷신 길이를 바꾸면 이 값도 같이 맞춰야 함
+    GetWorldTimerManager().SetTimer(OpeningTimer, this, &ThisClass::FinishOpening, 7.5f, false);
+    UE_LOG(LogTemp, Display, TEXT("[Opening] All stages ready; 7-second opening starts at %.3f"), StartAt);
+}
+
+void ACIGameModeBase::FinishOpening()
+{
+    if (!bOpeningInProgress) return;
+    bOpeningInProgress = false;
+    // 먼저 완료로 기록해야 아래 StartHiding에서 컷신으로 다시 들어가지 않음
+    bOpeningCompleted = true;
+    GetWorldTimerManager().ClearTimer(OpeningTimer);
+    for (const auto& WeakPC : OpeningParticipants)
+        if (ACatch_ItPlayerController* PC = WeakPC.Get()) PC->ClientFinishOpening();
+    for (const auto& Pair : OpeningMovementModes)
+    {
+        if (ACharacter* Character = Cast<ACharacter>(Pair.Key.Get()))
+            Character->GetCharacterMovement()->SetMovementMode(static_cast<EMovementMode>(Pair.Value.X), static_cast<uint8>(Pair.Value.Y));
+    }
+    OpeningMovementModes.Reset();
+    OpeningReadyPlayers.Reset();
+    OpeningParticipants.Reset();
+    UE_LOG(LogTemp, Display, TEXT("[Opening] Finished; starting the existing hiding phase"));
+    // 중도 퇴장으로 이미 MatchEnd가 됐다면 StartHiding의 단계 검사에서 걸러짐
+    StartHiding();
 }
