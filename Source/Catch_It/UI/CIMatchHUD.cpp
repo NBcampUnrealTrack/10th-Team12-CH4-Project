@@ -1,4 +1,4 @@
-#include "UI/CIMatchHUD.h"
+﻿#include "UI/CIMatchHUD.h"
 #include "UI/CIGameAudio.h"
 #include "UI/CIInventoryPromptWidget.h"
 #include "Interaction/CIInventoryComponent.h"
@@ -261,9 +261,9 @@ void ACIMatchHUD::RefreshInventoryView()
     const UCIInventoryComponent* Inventory = BoundInventory.Get();
     const EItemType Item = Inventory ? Inventory->GetCurrentItem() : EItemType::None;
     const auto SetText = [](UUserWidget* Widget, const TCHAR* Name, const FText& Value)
-    {
-        if (UTextBlock* Text = Cast<UTextBlock>(Widget->GetWidgetFromName(Name))) Text->SetText(Value);
-    };
+        {
+            if (UTextBlock* Text = Cast<UTextBlock>(Widget->GetWidgetFromName(Name))) Text->SetText(Value);
+        };
     // 두 역할 모두 기존 한 칸을 사용함. 열쇠는 슬롯과 따로 표시함
     for (int32 Index = 0; Index < RoleSwitcher->GetChildrenCount(); ++Index)
     {
@@ -281,8 +281,18 @@ void ACIMatchHUD::RefreshInventoryView()
         }
         // 디자인용 준비 표시가 실제 상태처럼 보이지 않게 숨김
         if (UWidget* State = RoleHUD->GetWidgetFromName(TEXT("Txt_TaserState"))) State->SetVisibility(ESlateVisibility::Collapsed);
-        SetText(RoleHUD, TEXT("Txt_KeyCount"), FText::FromString(FString::Printf(TEXT("%d / %d"),
-            Inventory ? Inventory->GetKeyCount() : 0, RequiredKeyCount)));
+        const ACIGameStateBase* TeamGameState =
+            GetWorld() ? GetWorld()->GetGameState<ACIGameStateBase>() : nullptr;
+        // 주말에 작업하면서 수정함 (박성빈) 내용:인벤토리의 열쇠 개수를 ㄱ개인이 아닌 팀으로 교체하는 작업
+        SetText(
+            RoleHUD,
+            TEXT("Txt_KeyCount"),
+            FText::FromString(FString::Printf(
+                TEXT("%d / %d"),
+                TeamGameState ? TeamGameState->CollectedKeys : 0,
+                TeamGameState ? TeamGameState->RequiredKeys : RequiredKeyCount
+            ))
+        );
     }
 }
 
