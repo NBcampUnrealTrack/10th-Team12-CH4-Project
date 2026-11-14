@@ -245,6 +245,24 @@ protected:
     UFUNCTION()
     void HandlePlayerRoleChanged(ECIPlayerRole NewRole);
 
+    // PlayerState의 외형 정보가 변경되었을 때 호출된다.
+    UFUNCTION()
+    void HandleCharacterAppearanceChanged(
+        int32 NewCharacterId,
+        int32 NewHairColorId
+    );
+
+    // 실제 Skeletal Mesh와 머티리얼 적용은 Blueprint에서 처리한다.
+    // AppearanceRole: 서버에서 확정된 경찰/도둑 역할
+    // CharacterId: 서버에서 배정한 캐릭터 모델 번호
+    // HairColorId: 경찰에게 배정한 머리 색상 번호
+    UFUNCTION(BlueprintImplementableEvent, Category = "Appearance")
+    void BP_ApplyCharacterAppearance(
+        ECIPlayerRole AppearanceRole,
+        int32 CharacterId,
+        int32 HairColorId
+    );
+
 
     // [체력 시스템 추가] Health Replication
     // 서버에서 변경한 체력이 클라이언트에 복제되면 호출된다.

@@ -54,13 +54,102 @@ void ACIPlayerState::OnRep_LobbyReady()
 
 void ACIPlayerState::SetPlayerRole(ECIPlayerRole NewRole)
 {
-	if (!HasAuthority()) // 서버가 아니면 리턴
-	{
-		return;
-	}
+    // 외형과 최종 역할은 서버에서만 결정한다.
+    if (!HasAuthority())
+    {
+        return;
+    }
 
-	PlayerRole = NewRole; // 최종 역할 저장
-	OnRep_PlayerRole(); // 최종 역할 델리게이트
+    // 이미 같은 역할의 외형을 배정받았다면 다시 뽑지 않는다.
+    if (PlayerRole == NewRole &&
+        CharacterAppearance.CharacterId != INDEX_NONE)
+    {
+        return;
+    }
+
+    PlayerRole = NewRole;
+    CharacterAppearance = FCICharacterAppearance();
+
+    if (NewRole == ECIPlayerRole::Police ||
+        NewRole == ECIPlayerRole::Thief)
+    {
+        // 경찰: 머리 색상 4종
+        // 도둑: 캐릭터 모델 6종
+        const int32 VariantCount =
+            NewRole == ECIPlayerRole::Police ? 4 : 6;
+
+        // 이미 다른 플레이어에게 배정된 번호를 수집한다.
+        TSet<int32> UsedIds;
+
+        const ACIGameStateBase* MatchState =
+            GetWorld()
+            ? GetWorld()->GetGameState<ACIGameStateBase>()
+            : nullptr;
+
+        if (MatchState)
+        {
+            for (APlayerState* OtherState : MatchState->PlayerArray)
+            {
+                const ACIPlayerState* Other =
+                    Cast<ACIPlayerState>(OtherState);
+
+                if (!Other ||
+                    Other == this ||
+                    Other->PlayerRole != NewRole)
+                {
+                    continue;
+                }
+
+                const int32 UsedId =
+                    NewRole == ECIPlayerRole::Police
+                    ? Other->CharacterAppearance.HairColorId
+                    : Other->CharacterAppearance.CharacterId;
+
+                if (UsedId >= 0)
+                {
+                    UsedIds.Add(UsedId);
+                }
+            }
+        }
+
+        // 아직 사용하지 않은 외형 번호만 후보로 등록한다.
+        TArray<int32> AvailableIds;
+
+        for (int32 Id = 0; Id < VariantCount; ++Id)
+        {
+            if (!UsedIds.Contains(Id))
+            {
+                AvailableIds.Add(Id);
+            }
+        }
+
+        // 모든 외형이 사용 중일 때만 중복을 허용한다.
+        const int32 SelectedId = AvailableIds.IsEmpty()
+            ? FMath::RandRange(0, VariantCount - 1)
+            : AvailableIds[
+                FMath::RandRange(0, AvailableIds.Num() - 1)
+            ];
+
+        if (NewRole == ECIPlayerRole::Police)
+        {
+            // 경찰은 모두 같은 모델을 사용한다.
+            CharacterAppearance.CharacterId = 0;
+            CharacterAppearance.HairColorId = SelectedId;
+        }
+        else
+        {
+            // 도둑은 서로 다른 모델을 배정받는다.
+            CharacterAppearance.CharacterId = SelectedId;
+            CharacterAppearance.HairColorId = INDEX_NONE;
+        }
+    }
+
+    // 서버에서도 외형 및 역할 변경 이벤트를 발생시킨다.
+    OnRep_CharacterAppearance();
+    OnRep_PlayerRole();
+
+    // 변경된 값을 클라이언트에 전달한다.
+    ForceNetUpdate();
 }
 
 void ACIPlayerState::OnRep_PreferredRole() // 희망 역할 델리게이트
@@ -81,6 +170,7 @@ void ACIPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(ACIPlayerState, PreferredRole);
 	DOREPLIFETIME(ACIPlayerState, PlayerRole);
     DOREPLIFETIME(ACIPlayerState, bLobbyReady);
+    DOREPLIFETIME(ACIPlayerState, CharacterAppearance);
 }
 
 void ACIPlayerState::CopyProperties(APlayerState* PlayerState)
@@ -92,5 +182,16 @@ void ACIPlayerState::CopyProperties(APlayerState* PlayerState)
 		NewPlayerState->PreferredRole = PreferredRole;
         NewPlayerState->PlayerRole = PlayerRole;
         // 로비 준비 상태는 다음 맵의 새 PlayerState로 복사하지 않는다.
+        // Seamless Travel 후에도 서버가 배정한 외형을 유지한다.
+        NewPlayerState->CharacterAppearance = CharacterAppearance;
 	}
+}
+
+void ACIPlayerState::OnRep_CharacterAppearance()
+{
+    // 복제된 외형 번호를 Character에 전달한다.
+    OnCharacterAppearanceChanged.Broadcast(
+        CharacterAppearance.CharacterId,
+        CharacterAppearance.HairColorId
+    );
 }
