@@ -642,10 +642,35 @@ void ACatch_ItCharacter::InitializePlayerRole()
 		&ACatch_ItCharacter::HandlePlayerRoleChanged
 	);
 
+	// 외형 변경 이벤트도 PlayerState에 연결한다.
+	CIPlayerState->OnCharacterAppearanceChanged.AddUniqueDynamic(
+		this,
+		&ACatch_ItCharacter::HandleCharacterAppearanceChanged
+	);
+
 	// 이미 역할이 결정되어 있는 경우를 위해 현재 PlayerRole도 즉시 한 번 적용한다.
 	HandlePlayerRoleChanged(CIPlayerState->PlayerRole);
 }
 
+void ACatch_ItCharacter::HandleCharacterAppearanceChanged(
+	int32 NewCharacterId,
+	int32 NewHairColorId
+)
+{
+	// 역할이나 캐릭터 모델이 아직 결정되지 않았다면 적용하지 않는다.
+	if (CurrentPlayerRole == ECIPlayerRole::None ||
+		NewCharacterId == INDEX_NONE)
+	{
+		return;
+	}
+
+	// 외형 적용은 모든 클라이언트의 Blueprint에서 실행한다.
+	BP_ApplyCharacterAppearance(
+		CurrentPlayerRole,
+		NewCharacterId,
+		NewHairColorId
+	);
+}
 
 void ACatch_ItCharacter::HandlePlayerRoleChanged(
 	ECIPlayerRole NewRole
@@ -690,6 +715,16 @@ void ACatch_ItCharacter::HandlePlayerRoleChanged(
 		);
 
 		break;
+	}
+	// 역할과 외형 데이터의 복제 순서가 달라도 정상 적용되도록 한다.
+	// PlayerState가 이미 외형 정보를 가지고 있다면 즉시 적용한다.
+	if (const ACIPlayerState* CIPlayerState =
+		GetPlayerState<ACIPlayerState>())
+	{
+		HandleCharacterAppearanceChanged(
+			CIPlayerState->CharacterAppearance.CharacterId,
+			CIPlayerState->CharacterAppearance.HairColorId
+		);
 	}
 }
 
