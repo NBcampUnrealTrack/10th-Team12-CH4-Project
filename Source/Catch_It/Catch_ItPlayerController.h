@@ -1,4 +1,4 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
+﻿// Copyright Epic Games, Inc. All Rights Reserved.
 
 #pragma once
 
@@ -39,6 +39,15 @@ public:
     // 서버가 준비 완료를 모은 뒤 두 화면의 컷신을 같이 시작함
     UFUNCTION(Client, Reliable)
     void ClientPrepareOpening(); // 소유한 플레이어 화면에서 로딩과 입력 잠금 시작함
+    // 은신 발각 결과는 같은 재생 컴포넌트에서 전용 장면을 로딩함
+    UFUNCTION(Client, Reliable)
+    void ClientPrepareHidingCapture();
+    // 탈출 성공을 본인 화면의 컷신 컴포넌트에 전달함
+    UFUNCTION(Client, Reliable)
+    void ClientPrepareEscape();
+    // 일반 체포와 시간 초과 연출을 본인 화면에 준비함
+    UFUNCTION(Client, Reliable)
+    void ClientPrepareCapture(bool bTimeOver);
     UFUNCTION(Client, Reliable)
     void ClientPlayOpening(double ServerStartTime); // 서버가 정한 시각에 맞춰 로컬 시퀀서 재생함
     UFUNCTION(Client, Reliable)

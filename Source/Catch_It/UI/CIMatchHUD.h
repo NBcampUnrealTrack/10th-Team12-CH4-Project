@@ -83,6 +83,9 @@ private:
     void UpdateVaultPrompt();
     // 팀원 컴포넌트와 같은 거리와 채널로 수색/은신 대상을 찾음
     bool UpdateFurniturePrompt();
+    // 서버가 승인한 탈출 유지 중에는 일반 상호작용 안내보다 먼저 표시함
+    bool UpdateEscapeHoldPrompt();
+    bool ShowEscapePrompt(float Duration, bool bHolding, float Remaining);
     void ShowContextPrompt(const FText& Key, const FText& Action);
 
     UPROPERTY(Transient)

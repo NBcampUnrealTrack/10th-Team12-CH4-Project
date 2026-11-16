@@ -27,6 +27,9 @@ public:
 	// 서버에서 탈출구 상호작용을 취소한다.
 	void CancelEscapeHold(AActor* Interactor);
 
+    // 안내 문구에도 실제 설정된 유지 시간을 사용함
+    float GetEscapeHoldDuration() const { return EscapeHoldDuration; }
+
 protected:
 	// 상호작용 감지용 콜리전
 	UPROPERTY(VisibleAnywhere, Category = "Escape")

@@ -1,4 +1,4 @@
-#include "UI/CIOpeningPlaybackComponent.h"
+﻿#include "UI/CIOpeningPlaybackComponent.h"
 #include "Catch_ItPlayerController.h"
 #include "UI/CIMatchHUD.h"
 #include "Camera/PlayerCameraManager.h"
@@ -12,7 +12,10 @@
 #include "LevelSequencePlayer.h"
 #include "MovieScene.h"
 #include "MovieSceneBinding.h"
+#include "MovieScenePossessable.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "Components/PointLightComponent.h"
 #include "GameFramework/Pawn.h"
 
@@ -27,6 +30,10 @@ UCIOpeningPlaybackComponent::UCIOpeningPlaybackComponent()
     PrimaryComponentTick.bCanEverTick = true;
     // 평소에는 Tick을 끄고 컷신 준비부터 종료까지만 사용함
     PrimaryComponentTick.bStartWithTickEnabled = false;
+    CaptureMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Chanho/Cinematics/L_Arrest.L_Arrest")));
+    TimeOverNoticeMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(TEXT("/Game/Chanho/Cinematics/Art/M_TimeOverNotice.M_TimeOverNotice")));
+    EscapeMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Chanho/Cinematics/L_Escape.L_Escape")));
+    HidingCaptureMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Chanho/Cinematics/L_HidingCapture.L_HidingCapture")));
     StageMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Chanho/Cinematics/L_MatchOpeningStage.L_MatchOpeningStage")));
 }
 
@@ -37,9 +44,36 @@ ACatch_ItPlayerController* UCIOpeningPlaybackComponent::Controller() const
 
 void UCIOpeningPlaybackComponent::Prepare()
 {
+    PrepareScene(false);
+}
+
+void UCIOpeningPlaybackComponent::PrepareHidingCapture()
+{
+    PrepareScene(true);
+}
+
+void UCIOpeningPlaybackComponent::PrepareEscape()
+{
+    PrepareScene(false, true);
+}
+
+void UCIOpeningPlaybackComponent::PrepareCapture(bool bTimeOver)
+{
+    bCaptureTimeOver = bTimeOver;
+    PrepareScene(false, false, true);
+}
+
+void UCIOpeningPlaybackComponent::PrepareScene(bool bForHidingCapture, bool bForEscape, bool bForCapture)
+{
     ACatch_ItPlayerController* PC = Controller();
     // 다른 플레이어의 컨트롤러나 중복 준비 요청은 처리하지 않음
     if (!PC || !PC->IsLocalController() || bActive) return;
+    bCaptureActive = bForCapture;
+    if (bForCapture) bCaptureFinished = false;
+    bEscapeActive = bForEscape;
+    if (bForEscape) bEscapeFinished = false;
+    bHidingCaptureActive = bForHidingCapture;
+    if (bForHidingCapture) bHidingCaptureFinished = false;
     bActive = true;
     bReportedReady = bPlaying = false;
     StartAt = -1.0;
@@ -56,7 +90,7 @@ void UCIOpeningPlaybackComponent::Prepare()
     if (PC->PlayerCameraManager) PC->PlayerCameraManager->StartCameraFade(0.f, 1.f, .15f, FLinearColor::Black, false, true);
     // 맵을 갈아타지 않고 같은 월드의 떨어진 위치에 장면을 비동기로 추가함
     bool bSuccess = false;
-    Stage = ULevelStreamingDynamic::LoadLevelInstanceBySoftObjectPtr(this, StageMap, CIOpening::StageOffset, FRotator::ZeroRotator, bSuccess);
+    Stage = ULevelStreamingDynamic::LoadLevelInstanceBySoftObjectPtr(this, bForCapture ? CaptureMap : (bForEscape ? EscapeMap : (bForHidingCapture ? HidingCaptureMap : StageMap)), CIOpening::StageOffset, FRotator::ZeroRotator, bSuccess);
     SetComponentTickEnabled(true);
     // 로딩 요청부터 실패하면 서버가 기다리지 않도록 실패 응답을 보냄
     if (!bSuccess)
@@ -71,12 +105,26 @@ bool UCIOpeningPlaybackComponent::BindStage()
     // 파일만 읽은 상태가 아니라 장면이 실제로 표시 가능한 상태인지 확인함
     if (!Stage || !Stage->IsLevelVisible() || !Stage->GetLoadedLevel()) return false;
     ULevel* Level = Stage->GetLoadedLevel();
-    TMap<FString, AActor*> Actors;
+    TMap<FString, UObject*> Actors;
     for (AActor* Actor : Level->Actors)
     {
         if (!IsValid(Actor)) continue;
+        // 시간 초과도 같은 장면을 쓰되 표지 재질만 바꿈. 공유 에셋은 건드리지 않음
+        if (bCaptureActive && bCaptureTimeOver && Actor->ActorHasTag(TEXT("CIOpening_Capture_Notice")))
+            if (UStaticMeshComponent* Mesh = Actor->FindComponentByClass<UStaticMeshComponent>())
+                if (UMaterialInterface* Material = TimeOverNoticeMaterial.LoadSynchronous()) Mesh->SetMaterial(0, Material);
         if (ALevelSequenceActor* Candidate = Cast<ALevelSequenceActor>(Actor)) SequenceActor = Candidate;
         // 에디터 액터 라벨 대신 저장된 태그를 써서 패키징 후에도 대상을 찾음
+        // 두 캐릭터가 있는 컷신도 각 메시 컴포넌트에 저장한 태그로 따로 연결함
+        TInlineComponentArray<UActorComponent*> Components(Actor);
+        for (UActorComponent* Component : Components)
+        {
+            for (FName Tag : Component->ComponentTags)
+            {
+                FString Name = Tag.ToString();
+                if (Name.RemoveFromStart(TEXT("CIOpening_"))) Actors.Add(Name, Component);
+            }
+        }
         for (FName Tag : Actor->Tags)
         {
             FString Name = Tag.ToString();
@@ -89,9 +137,13 @@ bool UCIOpeningPlaybackComponent::BindStage()
     for (const FMovieSceneBinding& Binding : SequenceActor->GetSequence()->GetMovieScene()->GetBindings())
     {
         // 애니메이션과 조명 밝기 트랙은 액터가 아니라 해당 컴포넌트에 연결해야 함
-        UObject* Target = Actors.FindRef(Binding.GetName());
-        if (!Target && Binding.GetName().Contains(TEXT("SkeletalMeshComponent"))) { if (AActor* Actor = Actors.FindRef(TEXT("Opening_Thief"))) Target = Actor->FindComponentByClass<USkeletalMeshComponent>(); }
-        if (!Target && Binding.GetName().Contains(TEXT("PointLightComponent"))) { if (AActor* Actor = Actors.FindRef(TEXT("Alarm_Red"))) Target = Actor->FindComponentByClass<UPointLightComponent>(); }
+        // 시퀀서에서 바꾼 이름은 Possessable에 저장됨. 트랙의 예전 이름과 다를 수 있음
+        const FMovieScenePossessable* Possessable = SequenceActor->GetSequence()->GetMovieScene()->FindPossessable(Binding.GetObjectGuid());
+        const FString TargetName = Possessable ? Possessable->GetName() : Binding.GetName();
+        UObject* Target = Actors.FindRef(TargetName);
+        if (!Target) Target = Actors.FindRef(Binding.GetName());
+        if (!Target && Binding.GetName().Contains(TEXT("SkeletalMeshComponent"))) { if (AActor* Actor = Cast<AActor>(Actors.FindRef(TEXT("Opening_Thief")))) Target = Actor->FindComponentByClass<USkeletalMeshComponent>(); }
+        if (!Target && Binding.GetName().Contains(TEXT("PointLightComponent"))) { if (AActor* Actor = Cast<AActor>(Actors.FindRef(TEXT("Alarm_Red")))) Target = Actor->FindComponentByClass<UPointLightComponent>(); }
         if (!Target) continue;
         FMovieSceneObjectBindingID ID;
         ID.SetGuid(Binding.GetObjectGuid());
@@ -153,6 +205,13 @@ void UCIOpeningPlaybackComponent::Finish()
 {
     // 종료 RPC와 EndPlay가 연속으로 와도 입력 잠금을 두 번 풀지 않음
     if (!bActive) return;
+    // 결과창을 먼저 띄우지 않도록 종료 RPC를 받은 뒤 완료 상태로 바꿈
+    if (bCaptureActive) bCaptureFinished = true;
+    bCaptureActive = false;
+    if (bEscapeActive) bEscapeFinished = true;
+    bEscapeActive = false;
+    if (bHidingCaptureActive) bHidingCaptureFinished = true;
+    bHidingCaptureActive = false;
     bActive = false;
     SetComponentTickEnabled(false);
     if (SequenceActor && SequenceActor->GetSequencePlayer()) SequenceActor->GetSequencePlayer()->Stop();

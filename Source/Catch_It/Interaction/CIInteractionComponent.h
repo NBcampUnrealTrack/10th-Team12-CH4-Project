@@ -32,10 +32,21 @@ public:
 	// F키를 놓았을 때 진행 중인 탈출 상호작용을 취소한다.
 	void StopInteract();
 
+    // 탈출구가 승인한 시작/취소 상태만 해당 플레이어 화면에 전달함
+    void NotifyEscapeHold(ACIEscapeDoor* Door, bool bHolding, double ServerStartTime, float Duration);
+
+    // 서버 시각으로 남은 시간을 구함. UI 값으로 탈출 성공을 판정하지는 않음
+    UFUNCTION(BlueprintPure, Category = "Interaction|UI")
+    bool GetEscapeHoldUI(float& Remaining, float& Duration) const;
+
 protected:
 	// 이 컴포넌트를 소유한 클라이언트에만 전달함. 상대 화면에는 알림 안 띄움
 	UFUNCTION(Client, Reliable)
 	void ClientNotifyAlreadySearched();
+
+    // 이 컴포넌트를 소유한 클라이언트에만 유지 시간 안내를 보냄
+    UFUNCTION(Client, Reliable)
+    void ClientSetEscapeHold(ACIEscapeDoor* Door, bool bHolding, double ServerStartTime, float Duration);
 
 
 
@@ -77,4 +88,11 @@ private:
 
 	// 서버에서 현재 F키를 누르고 있는 탈출구를 기억한다.
 	TWeakObjectPtr<ACIEscapeDoor> ActiveEscapeDoor;
+
+    // 아래 값은 내 화면 표시용임. 실제 개방 타이머는 탈출구에 그대로 있음
+    UPROPERTY(Transient)
+    TWeakObjectPtr<ACIEscapeDoor> PresentedEscapeDoor;
+    double PresentedEscapeStart = 0.0;
+    float PresentedEscapeDuration = 0.f;
+    bool bEscapeUILocallyCancelled = false;
 };

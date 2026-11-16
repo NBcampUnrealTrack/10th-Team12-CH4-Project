@@ -1,4 +1,4 @@
-#include "GameMode/CIGameModeBase.h"
+﻿#include "GameMode/CIGameModeBase.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "State/CIGameStateBase.h"
@@ -9,6 +9,7 @@
 #include "HAL/IConsoleManager.h"
 #include "TimerManager.h"
 #include "Catch_ItPlayerController.h"
+#include "Catch_ItCharacter.h"
 #include "GameFramework/Pawn.h"
 #include "Instance/CIGameInstance.h"
 #include "Kismet/GameplayStatics.h"
@@ -120,6 +121,31 @@ APawn* ACIGameModeBase::FindThiefPawn() const // 관전할 도둑 찾기
 	return nullptr; // 도둑 못찾음
 }
 
+void ACIGameModeBase::ParkPolice(APlayerController* Player)
+{
+    const ACIPlayerState* State = Player ? Player->GetPlayerState<ACIPlayerState>() : nullptr;
+    APawn* Pawn = Player ? Player->GetPawn() : nullptr;
+    if (!State || State->PlayerRole != ECIPlayerRole::Police || !Pawn) return;
+    TArray<AActor*> WaitingPoints;
+    UGameplayStatics::GetAllActorsWithTag(GetWorld(), TEXT("PoliceWaiting"), WaitingPoints);
+    // 대기실이 없는 테스트 맵의 기존 동작은 유지함
+    if (WaitingPoints.IsEmpty()) return;
+    if (!Pawn->TeleportTo(WaitingPoints[0]->GetActorLocation(), WaitingPoints[0]->GetActorRotation()))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[Deploy] Police waiting teleport failed"));
+        return;
+    }
+    // 시점만 바꾸면 경찰 몸은 맵에 남으므로 실제 위치와 표시도 함께 처리함
+    Pawn->SetActorHiddenInGame(true);
+    Pawn->SetActorEnableCollision(false);
+    if (ACharacter* Character = Cast<ACharacter>(Pawn))
+    {
+        Character->GetCharacterMovement()->StopMovementImmediately();
+        Character->GetCharacterMovement()->DisableMovement();
+    }
+    Pawn->ForceNetUpdate();
+}
+
 void ACIGameModeBase::BeginPoliceSpectate() // 숨는 시간동안 경찰을 도둑시점으로
 {
 	APawn* ThiefPawn = FindThiefPawn();
@@ -136,7 +162,10 @@ void ACIGameModeBase::BeginPoliceSpectate() // 숨는 시간동안 경찰을 도
 
 		if (CIPlayerState && CIPlayerState->PlayerRole == ECIPlayerRole::Police) // 경찰이면
 		{
-			PlayerController->SetViewTargetWithBlend(ThiefPawn, 0.5f); // 0.5초에 걸쳐 도둑 시점으로 전환
+			ParkPolice(PlayerController);
+            // 원격 경찰 클라이언트에도 관전 대상을 직접 전달함
+            PlayerController->SetViewTarget(ThiefPawn);
+            PlayerController->ClientSetViewTarget(ThiefPawn);
 		}
 	}
 }
@@ -154,7 +183,8 @@ void ACIGameModeBase::EndPoliceSpectate() // 숨는 시간 이후 5초간 화면
 			PlayerController->ClientSetCameraFade(true, FColor::Black, FVector2D(1.f, 1.f), 0.f, false, true);
 
 			// 그다음 시점을 자기 캐릭터로 되돌림 (대기실이 비쳐 보이지 않게 화면을 먼저 덮음)
-			PlayerController->SetViewTargetWithBlend(PlayerController->GetPawn(), 0.f);
+			PlayerController->SetViewTarget(PlayerController->GetPawn());
+            PlayerController->ClientSetViewTarget(PlayerController->GetPawn());
 		}
 	}
 }
@@ -186,7 +216,20 @@ void ACIGameModeBase::DeployPolice() // 경찰 투입 후 화면 다시 보이�
 		{
 			// 경찰이 여러 명이면 투입 위치를 돌아가며 사용
 			AActor* DeployPoint = DeployPoints[DeployIndex % DeployPoints.Num()];
-			PolicePawn->TeleportTo(DeployPoint->GetActorLocation(), DeployPoint->GetActorRotation());
+			// 충돌 가능한 위치로 투입된 뒤에만 몸과 이동을 다시 켬
+            PolicePawn->SetActorEnableCollision(true);
+            if (!PolicePawn->TeleportTo(DeployPoint->GetActorLocation(), DeployPoint->GetActorRotation()))
+            {
+                PolicePawn->SetActorEnableCollision(false);
+                UE_LOG(LogTemp, Warning, TEXT("[Deploy] Police deployment blocked"));
+                continue;
+            }
+            PolicePawn->SetActorHiddenInGame(false);
+            if (ACharacter* Character = Cast<ACharacter>(PolicePawn))
+                Character->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+            PolicePawn->ForceNetUpdate();
+            PlayerController->SetViewTarget(PolicePawn);
+            PlayerController->ClientSetViewTarget(PolicePawn);
 			++DeployIndex;
 		}
 
@@ -349,6 +392,11 @@ void ACIGameModeBase::EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InE
 	CIGameState->SetMatchResult(InWinnerRole, InEndReason); // 결과 기록
 	CIGameState->SetPhase(ECIMatchPhase::MatchEnd, 0.0); // 다음 단계로 설정
     if (bOpeningInProgress) FinishOpening(); // 중도 퇴장 시에도 카메라와 입력을 돌려놓음
+    // 종료 사유에 맞는 결과 장면만 재생함
+    if (InEndReason == ECIMatchEndReason::FoundInHiding) BeginOpening(true);
+    else if (InEndReason == ECIMatchEndReason::Escaped) BeginOpening(false, true);
+    else if (InEndReason == ECIMatchEndReason::Arrested || InEndReason == ECIMatchEndReason::TimeOver)
+        BeginOpening(false, false, true);
 }
 
 void ACIGameModeBase::PostLogin(APlayerController* NewPlayer)
@@ -387,6 +435,13 @@ void ACIGameModeBase::HandleStartingNewPlayer_Implementation(APlayerController* 
 {
     // 기본 폰 생성과 Seamless Travel의 플레이어 초기화를 먼저 진행.
     Super::HandleStartingNewPlayer_Implementation(NewPlayer);
+
+    // 캐릭터의 기존 체력 이벤트를 구독함. 공격과 피해량은 여기서 바꾸지 않음
+    if (ACatch_ItCharacter* Character = NewPlayer ? Cast<ACatch_ItCharacter>(NewPlayer->GetPawn()) : nullptr)
+        Character->OnHealthChanged.AddUniqueDynamic(this, &ThisClass::HandleThiefHealthChanged);
+
+    // 로비에서 넘어온 경찰은 오프닝 이전부터 맵 밖에 대기시킴
+    ParkPolice(NewPlayer);
 
     UCIGameInstance* MatchInstance = GetGameInstance<UCIGameInstance>();
     ACIGameStateBase* MatchState = GetCIGameState();
@@ -473,8 +528,11 @@ void ACIGameModeBase::TryStartHiding()
         MatchInstance->GetExpectedMatchPlayerCount(), HidingDuration);
 }
 // GameMode는 서버에만 있으므로 참가자 확정과 전체 시작 순서는 여기서 결정함
-void ACIGameModeBase::BeginOpening()
+void ACIGameModeBase::BeginOpening(bool bForHidingCapture, bool bForEscape, bool bForCapture)
 {
+    bCaptureSequence = bForCapture;
+    bEscapeSequence = bForEscape;
+    bHidingCaptureSequence = bForHidingCapture;
     bOpeningInProgress = true;
     OpeningParticipants.Reset();
     OpeningReadyPlayers.Reset();
@@ -498,7 +556,13 @@ void ACIGameModeBase::BeginOpening()
     GetWorldTimerManager().SetTimer(OpeningTimer, this, &ThisClass::FinishOpening, 20.f, false);
     if (OpeningParticipants.IsEmpty()) { FinishOpening(); return; }
     for (const auto& WeakPC : OpeningParticipants)
-        if (ACatch_ItPlayerController* PC = WeakPC.Get()) PC->ClientPrepareOpening();
+        if (ACatch_ItPlayerController* PC = WeakPC.Get())
+        {
+            if (bCaptureSequence) PC->ClientPrepareCapture(GetCIGameState()->EndReason == ECIMatchEndReason::TimeOver);
+            else if (bEscapeSequence) PC->ClientPrepareEscape();
+            else if (bHidingCaptureSequence) PC->ClientPrepareHidingCapture();
+            else PC->ClientPrepareOpening();
+        }
     UE_LOG(LogTemp, Display, TEXT("[Opening] Waiting for %d local stages"), OpeningParticipants.Num());
 }
 
@@ -520,14 +584,19 @@ void ACIGameModeBase::NotifyOpeningReady(ACatch_ItPlayerController* Player, bool
     const double StartAt = GetWorld()->GetGameState()->GetServerWorldTimeSeconds() + .5;
     for (const auto& WeakPC : OpeningParticipants)
         if (ACatch_ItPlayerController* PC = WeakPC.Get()) PC->ClientPlayOpening(StartAt);
-    // 대기 0.5초 + 시퀀서 7초임. 컷신 길이를 바꾸면 이 값도 같이 맞춰야 함
-    GetWorldTimerManager().SetTimer(OpeningTimer, this, &ThisClass::FinishOpening, 7.5f, false);
-    UE_LOG(LogTemp, Display, TEXT("[Opening] All stages ready; 7-second opening starts at %.3f"), StartAt);
+    // 오프닝 7초, 은신 발각과 일반 체포 4초, 탈출 5초임. 시작 여유 0.5초를 더함
+    const float SequenceDuration = bEscapeSequence ? 5.f : ((bHidingCaptureSequence || bCaptureSequence) ? 4.f : 7.f);
+    GetWorldTimerManager().SetTimer(OpeningTimer, this, &ThisClass::FinishOpening, SequenceDuration + .5f, false);
+    UE_LOG(LogTemp, Display, TEXT("[Opening] All stages ready; duration=%.1f starts at %.3f"), SequenceDuration, StartAt);
 }
 
 void ACIGameModeBase::FinishOpening()
 {
     if (!bOpeningInProgress) return;
+    const bool bWasResultSequence = bHidingCaptureSequence || bEscapeSequence || bCaptureSequence;
+    bCaptureSequence = false;
+    bEscapeSequence = false;
+    bHidingCaptureSequence = false;
     bOpeningInProgress = false;
     // 먼저 완료로 기록해야 아래 StartHiding에서 컷신으로 다시 들어가지 않음
     bOpeningCompleted = true;
@@ -542,7 +611,34 @@ void ACIGameModeBase::FinishOpening()
     OpeningMovementModes.Reset();
     OpeningReadyPlayers.Reset();
     OpeningParticipants.Reset();
-    UE_LOG(LogTemp, Display, TEXT("[Opening] Finished; starting the existing hiding phase"));
+    UE_LOG(LogTemp, Display, TEXT("[Opening] Finished; result sequence=%s"), bWasResultSequence ? TEXT("true") : TEXT("false"));
     // 중도 퇴장으로 이미 MatchEnd가 됐다면 StartHiding의 단계 검사에서 걸러짐
-    StartHiding();
+    if (!bWasResultSequence) StartHiding();
+}
+
+void ACIGameModeBase::ReportHidingArrest()
+{
+    const ACIGameStateBase* State = GetCIGameState();
+    // 승패는 먼저 서버에서 확정함. 컷신은 확정된 결과를 보여주는 용도임
+    if (!State || State->Phase != ECIMatchPhase::Chasing) return;
+    EndMatch(ECIPlayerRole::Police, ECIMatchEndReason::FoundInHiding);
+}
+
+void ACIGameModeBase::HandleThiefHealthChanged(int32 NewHealth, int32 MaxHealth)
+{
+    const ACIGameStateBase* State = GetCIGameState();
+    // 서버의 체력이 0이 됐을 때만 확인함. 첫 피격이나 이미 끝난 경기는 제외함
+    if (NewHealth > 0 || !State || State->Phase != ECIMatchPhase::Chasing) return;
+    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+    {
+        APlayerController* PC = It->Get();
+        const ACIPlayerState* PS = PC ? PC->GetPlayerState<ACIPlayerState>() : nullptr;
+        const ACatch_ItCharacter* Character = PC ? Cast<ACatch_ItCharacter>(PC->GetPawn()) : nullptr;
+        if (PS && PS->PlayerRole == ECIPlayerRole::Thief && Character && Character->IsOutOfHealth())
+        {
+            // 기본 체력이 2이므로 두 번째 정상 피격에서 기존 체포 판정으로 이어짐
+            ReportArrest();
+            return;
+        }
+    }
 }

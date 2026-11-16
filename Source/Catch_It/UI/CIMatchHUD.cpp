@@ -1,5 +1,6 @@
-#include "UI/CIMatchHUD.h"
+﻿#include "UI/CIMatchHUD.h"
 #include "UI/CIGameAudio.h"
+#include "UI/CIOpeningPlaybackComponent.h"
 #include "UI/CIInventoryPromptWidget.h"
 #include "Interaction/CIInventoryComponent.h"
 #include "Components/Image.h"
@@ -23,6 +24,8 @@
 #include "UI/CIMatchMenuWidget.h"
 #include "Components/TextBlock.h"
 #include "Components/WidgetSwitcher.h"
+#include "Components/ProgressBar.h"
+#include "Components/Border.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "State/CIGameStateBase.h"
@@ -165,8 +168,14 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
     // 서버 종료 시각 기준으로 GameState에서 남은 시간 읽음
     ACIGameStateBase* GameState = GetWorld()->GetGameState<ACIGameStateBase>();
     UpdatePhaseAudio(GameState);
+    // 결과 데이터가 컷신 RPC보다 먼저 도착해도 결과창이 연출을 덮지 않게 기다림
+    const UCIOpeningPlaybackComponent* Playback = Controller->FindComponentByClass<UCIOpeningPlaybackComponent>();
+    const bool bOutcomeReady = !GameState || !Playback ||
+        ((GameState->EndReason != ECIMatchEndReason::FoundInHiding || Playback->HasFinishedHidingCapture()) &&
+         (GameState->EndReason != ECIMatchEndReason::Escaped || Playback->HasFinishedEscape()) &&
+         ((GameState->EndReason != ECIMatchEndReason::Arrested && GameState->EndReason != ECIMatchEndReason::TimeOver) || Playback->HasFinishedCapture()));
     // 승자와 내 역할이 모두 넘어온 뒤 결과창을 한 번만 띄움
-    if (!bResultShown && GameState && GameState->Phase == ECIMatchPhase::MatchEnd &&
+    if (bOutcomeReady && !bResultShown && GameState && GameState->Phase == ECIMatchPhase::MatchEnd &&
         PlayerState && PlayerState->PlayerRole != ECIPlayerRole::None &&
         GameState->WinnerRole != ECIPlayerRole::None && GameState->EndReason != ECIMatchEndReason::None &&
         ShowMatchOverlay())
@@ -175,6 +184,9 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
         FText Reason;
         switch (GameState->EndReason)
         {
+        case ECIMatchEndReason::FoundInHiding: Reason = bWon
+            ? NSLOCTEXT("CIMatch", "FoundThiefInHiding", "숨어 있던 도둑을 발견했습니다.")
+            : NSLOCTEXT("CIMatch", "FoundInHiding", "은신 중 경찰에게 발견됐습니다."); break;
         case ECIMatchEndReason::Arrested: Reason = NSLOCTEXT("CIMatch", "Arrested", "도둑이 체포됐습니다."); break;
         case ECIMatchEndReason::Escaped: Reason = NSLOCTEXT("CIMatch", "Escaped", "도둑이 탈출했습니다."); break;
         case ECIMatchEndReason::TimeOver: Reason = NSLOCTEXT("CIMatch", "TimeOver", "제한 시간이 끝났습니다."); break;
@@ -390,6 +402,7 @@ bool ACIMatchHUD::UpdateReplacementPrompt()
 void ACIMatchHUD::UpdateVaultPrompt()
 {
     if (VaultPrompt) VaultPrompt->SetVisibility(ESlateVisibility::Collapsed);
+    if (UpdateEscapeHoldPrompt()) return;
     if (UpdateReplacementPrompt()) return;
     if (UpdateFurniturePrompt()) return;
 
@@ -476,10 +489,10 @@ bool ACIMatchHUD::UpdateFurniturePrompt()
         return true;
 
     FText ActionText;
-    if (Cast<ACIEscapeDoor>(Best) && !Controller->IsMoveInputIgnored())
+    if (const ACIEscapeDoor* Door = Cast<ACIEscapeDoor>(Best); Door && !Controller->IsMoveInputIgnored())
     {
         // 경찰/열쇠 부족/준비 단계/비활성 출입구는 CanInteract에서 이미 걸러짐
-        ActionText = NSLOCTEXT("CIMatchHUD", "EscapeDoor", "탈출");
+        return ShowEscapePrompt(Door->GetEscapeHoldDuration(), false, Door->GetEscapeHoldDuration());
     }
     else if (const ACIHidingFurniture* Hiding = Cast<ACIHidingFurniture>(Best))
     {
@@ -646,4 +659,53 @@ void ACIMatchHUD::SetOpeningPresentation(bool bHideOpeningHUD)
     // 안내 문구는 복귀 즉시 되살리지 않고 다음 HUD 갱신에서 현재 대상을 다시 확인함
     if (VaultPrompt) VaultPrompt->SetVisibility(ESlateVisibility::Collapsed);
     if (InventoryPrompt) InventoryPrompt->SetVisibility(ESlateVisibility::Collapsed);
+}
+
+bool ACIMatchHUD::UpdateEscapeHoldPrompt()
+{
+    APlayerController* Controller = GetOwningPlayerController();
+    APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+    const UCIInteractionComponent* Interaction = Pawn ? Pawn->FindComponentByClass<UCIInteractionComponent>() : nullptr;
+    if (!Interaction || MatchMenu || bResultShown || Controller->IsMoveInputIgnored()) return false;
+    float Remaining = 0.f, Duration = 0.f;
+    return Interaction->GetEscapeHoldUI(Remaining, Duration) && ShowEscapePrompt(Duration, true, Remaining);
+}
+
+bool ACIMatchHUD::ShowEscapePrompt(float Duration, bool bHolding, float Remaining)
+{
+    // 기존 키 매핑 읽기와 위젯 생성을 그대로 재사용함
+    if (!ShowInteractionAction(NSLOCTEXT("CIMatchHUD", "EscapeDoor", "탈출")) || !VaultPrompt) return false;
+    const FString Suffix = bHolding ? TEXT("ExitProgress") : TEXT("ExitReady");
+    UWidgetSwitcher* Switcher = Cast<UWidgetSwitcher>(VaultPrompt->GetWidgetFromName(TEXT("StateSwitcher")));
+    UWidget* State = VaultPrompt->GetWidgetFromName(*FString::Printf(TEXT("State_%s"), *Suffix));
+    UTextBlock* Action = Cast<UTextBlock>(VaultPrompt->GetWidgetFromName(*FString::Printf(TEXT("Txt_Action_%s"), *Suffix)));
+    UTextBlock* Hint = Cast<UTextBlock>(VaultPrompt->GetWidgetFromName(*FString::Printf(TEXT("Txt_Hold_%s"), *Suffix)));
+    UTextBlock* Source = Cast<UTextBlock>(VaultPrompt->GetWidgetFromName(TEXT("Txt_Action_Search")));
+    if (!Switcher || !State || !Action || !Hint || !Source) return false;
+    Switcher->SetActiveWidget(State);
+    // 키와 동작은 한 줄로 표시해서 글자가 겹치지 않게 함. 안내 배경은 투명하게 둠
+    if (UWidget* Key = VaultPrompt->GetWidgetFromName(*FString::Printf(TEXT("Keycap_%s"), *Suffix)))
+        Key->SetVisibility(ESlateVisibility::Collapsed);
+    if (UBorder* Panel = Cast<UBorder>(VaultPrompt->GetWidgetFromName(*FString::Printf(TEXT("Panel_%s"), *Suffix))))
+        Panel->SetBrushColor(FLinearColor::Transparent);
+    Action->SetText(Source->GetText());
+    FNumberFormattingOptions WholeSeconds;
+    WholeSeconds.SetMaximumFractionalDigits(1);
+    const FText HoldHint = FText::Format(NSLOCTEXT("CIMatchHUD", "EscapeHoldHint", "{0}초간 눌러주세요!"),
+        FText::AsNumber(Duration, &WholeSeconds));
+    if (bHolding)
+    {
+        FNumberFormattingOptions Tenths;
+        Tenths.SetMinimumFractionalDigits(1).SetMaximumFractionalDigits(1);
+        Hint->SetText(FText::Format(NSLOCTEXT("CIMatchHUD", "EscapeHoldRemaining", "{0}  ·  {1}초 남음"),
+            HoldHint, FText::AsNumber(Remaining, &Tenths)));
+    }
+    else Hint->SetText(HoldHint);
+    // 남은 시간이 줄어드는 방식임. 바가 비어도 성공 판정은 서버 응답을 기다림
+    if (UProgressBar* Bar = Cast<UProgressBar>(VaultPrompt->GetWidgetFromName(TEXT("PB_ExitHold"))))
+    {
+        Bar->SetPercent(Duration > 0.f ? FMath::Clamp(Remaining / Duration, 0.f, 1.f) : 0.f);
+        Bar->SetFillColorAndOpacity(FLinearColor(.95f, .28f, .38f, 1.f));
+    }
+    return true;
 }
