@@ -36,77 +36,158 @@ void UCIInteractionComponent::TryInteract()
 	ServerInteract();
 }
 
+
 void UCIInteractionComponent::ServerInteract_Implementation()
 {
-	// 서버에서 실행.
-	AActor* Owner = GetOwner();
-	if (!IsValid(Owner))
-	{
-		return;
-	}
+    // 서버에서 실행
+    AActor* Owner = GetOwner();
 
-	// 발견한 아이템이 있으면 이번 F 입력은 새 수색 대신 교체로 처리함
-	if (UCIInventoryComponent* Inventory = Owner->FindComponentByClass<UCIInventoryComponent>();
-		Inventory && Inventory->HasPendingReplacement())
-	{
-		Inventory->ServerRespondReplace(true);
-		return;
-	}
+    if (!IsValid(Owner))
+    {
+        return;
+    }
 
-	// 캐릭터 중심 반경 안의 물체를 모두 조사
-	TArray<FOverlapResult> Overlaps;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(InteractFind), false, Owner); // 자기 자신은 제외
-	GetWorld()->OverlapMultiByChannel(
-		Overlaps, Owner->GetActorLocation(), FQuat::Identity, InteractChannel,
-		FCollisionShape::MakeSphere(InteractRange), Params);
+    // 발견한 아이템이 있으면 이번 F 입력은 새 수색 대신 교체로 처리함
+    if (UCIInventoryComponent* Inventory =
+        Owner->FindComponentByClass<UCIInventoryComponent>();
+        Inventory && Inventory->HasPendingReplacement())
+    {
+        Inventory->ServerRespondReplace(true);
+        return;
+    }
 
-	// 상호작용 대상과 이미 확인한 수색 가구 중 가장 가까운 것을 고름
-	AActor* BestActor = nullptr;
-	ICIInteractable* BestInteractable = nullptr;
-	float BestDistSq = TNumericLimits<float>::Max();
+    // 기존 공통 상호작용 거리 사용
+    TArray<FOverlapResult> Overlaps;
 
-	for (const FOverlapResult& Result : Overlaps)
-	{
-		AActor* Candidate = Result.GetActor();
+    FCollisionQueryParams Params(
+        SCENE_QUERY_STAT(InteractFind),
+        false,
+        Owner
+    );
 
-		// ICIInteractable을 구현한 액터인지 확인 (구현되지 않았을 시 nullptr)
-		ICIInteractable* Interactable = Cast<ICIInteractable>(Candidate);
-		const ACISearchFurniture* Search = Cast<ACISearchFurniture>(Candidate);
-		// 완료 가구도 거리 비교에 넣어야 옆의 다른 가구가 F 입력을 가로채지 않음
-		const bool bAlreadySearched = Search && Search->WasSearchedBy(Owner);
-		if (!Interactable || (!bAlreadySearched && !Interactable->CanInteract(Owner)))
-		{
-			continue;
-		}
+    GetWorld()->OverlapMultiByChannel(
+        Overlaps,
+        Owner->GetActorLocation(),
+        FQuat::Identity,
+        InteractChannel,
+        FCollisionShape::MakeSphere(InteractRange),
+        Params
+    );
 
-		const float DistSq = FVector::DistSquared(Owner->GetActorLocation(), Candidate->GetActorLocation());
-		if (DistSq < BestDistSq)
-		{
-			BestDistSq = DistSq;
-			BestActor = Candidate;
-			BestInteractable = Interactable;
-		}
-	}
+    // 캐릭터의 정면 방향
+    const FVector Origin = Owner->GetActorLocation();
 
-	if (!BestInteractable)
-	{
-		UE_LOG(LogTemp, Log, TEXT("[Interaction][Server] nothing to interact with in range"));
-		return;
-	}
+    const FVector Forward =
+        Owner->GetActorForwardVector().GetSafeNormal2D();
 
-	// 서버가 고른 바로 그 가구의 개인 수색 기록으로 안내함
-	if (const ACISearchFurniture* Search = Cast<ACISearchFurniture>(BestActor);
-		Search && Search->WasSearchedBy(Owner))
-	{
-		ClientNotifyAlreadySearched();
-		return;
-	}
+    // 수색 허용 각도 기준값
+    const float MinDot = FMath::Cos(
+        FMath::DegreesToRadians(SearchHalfAngle)
+    );
 
-	UE_LOG(LogTemp, Log, TEXT("[Interaction][Server] %s -> Interact(%s)"), *GetNameSafe(Owner), *GetNameSafe(BestActor));
-	// 일반 가구 수색에는 영향을 주지 않는다.
-	ActiveEscapeDoor = Cast<ACIEscapeDoor>(BestActor);
-	BestInteractable->Interact(Owner);
+    // 상호작용 대상과 이미 확인한 수색 가구 중 가장 가까운 것을 고름
+    AActor* BestActor = nullptr;
+    ICIInteractable* BestInteractable = nullptr;
+
+    float BestDistSq = TNumericLimits<float>::Max();
+
+    TSet<AActor*> CheckedActors;
+
+    for (const FOverlapResult& Result : Overlaps)
+    {
+        AActor* Candidate = Result.GetActor();
+
+        if (!IsValid(Candidate))
+        {
+            continue;
+        }
+
+        // 동일 액터 중복 검사 방지
+        if (CheckedActors.Contains(Candidate))
+        {
+            continue;
+        }
+
+        CheckedActors.Add(Candidate);
+
+        ICIInteractable* Interactable =
+            Cast<ICIInteractable>(Candidate);
+
+        if (!Interactable)
+        {
+            continue;
+        }
+
+        // 이미 본인이 수색한 가구는 후보에서 제외
+        const ACISearchFurniture* Search =
+            Cast<ACISearchFurniture>(Candidate);
+
+        if (Search)
+        {
+            if (Search->WasSearchedBy(Owner))
+            {
+                continue;
+            }
+
+            // 수색 가구에만 정면 각도 판정 적용
+            const FVector ToTarget =
+                (Candidate->GetActorLocation() - Origin)
+                .GetSafeNormal2D();
+
+            if (!ToTarget.IsNearlyZero() &&
+                !Forward.IsNearlyZero())
+            {
+                const float Dot =
+                    FVector::DotProduct(Forward, ToTarget);
+
+                if (Dot < MinDot)
+                {
+                    continue;
+                }
+            }
+        }
+
+        // 상호작용 불가능한 가구 제외
+        if (!Interactable->CanInteract(Owner))
+        {
+            continue;
+        }
+
+        // 거리 계산
+        const float DistSq = FVector::DistSquared(
+            Origin,
+            Candidate->GetActorLocation()
+        );
+
+        // 가장 가까운 가구 하나만 선택
+        if (DistSq < BestDistSq)
+        {
+            BestDistSq = DistSq;
+            BestActor = Candidate;
+            BestInteractable = Interactable;
+        }
+    }
+
+    if (!BestInteractable)
+    {
+        UE_LOG(LogTemp, Log,
+            TEXT("[Interaction][Server] nothing to interact with in range"));
+
+        return;
+    }
+
+    UE_LOG(LogTemp, Log,
+        TEXT("[Interaction][Server] Selected: %s, Distance: %.2f"),
+        *GetNameSafe(BestActor),
+        FMath::Sqrt(BestDistSq)
+    );
+
+    ActiveEscapeDoor = Cast<ACIEscapeDoor>(BestActor);
+
+    BestInteractable->Interact(Owner);
 }
+
+
 
 bool UCIInteractionComponent::IsActorInInteractRange(const AActor* Target) const
 {

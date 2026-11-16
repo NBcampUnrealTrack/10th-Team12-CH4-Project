@@ -13,6 +13,15 @@ EItemType ACISearchFurniture::DecideItem() const
 
 void ACISearchFurniture::Interact(AActor* Interactor)
 {
+
+
+	UE_LOG(LogTemp, Error,
+		TEXT("[Furniture][Interact CALL] Actor=%s, Address=%p, Interactor=%s"),
+		*GetName(),
+		this,
+		*GetNameSafe(Interactor));
+
+
 	// 서버에서만 실행, 이미 수색했으면 무시
 	if (!HasAuthority() || WasSearchedBy(Interactor))
 	{
