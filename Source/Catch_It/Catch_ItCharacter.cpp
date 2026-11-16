@@ -1,4 +1,4 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
+// Copyright Epic Games, Inc. All Rights Reserved.
 //아ㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏㅏ
 
 #include "Catch_ItCharacter.h"
@@ -7,6 +7,8 @@
 
 #include "Interaction/CIInteractionComponent.h"
 #include "Engine/World.h"
+#include "Engine/Canvas.h"
+#include "Engine/CanvasRenderTarget2D.h"
 #include "DrawDebugHelpers.h"
 
 #include "Movement/CICharacterMovementComponent.h"
@@ -245,7 +247,7 @@ void ACatch_ItCharacter::UpdateVisionMask()
 		TopDownCameraComponent->AddOrUpdateBlendable(VisionMaskInstance, 1.0f);
 	}
 
-	// 마우스 방향 회전이 끝난 뒤 위치와 방향을 갱신한다. 벽 충돌 검사는 하지 않는다.
+	// 마우스 방향 회전이 끝난 뒤 위치와 방향, 전방 장애물까지의 거리를 갱신.
 	const FVector Origin = GetActorLocation();
 	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
 	// 플레이어를 중심으로 원형 시야를 구현할 좌표.
@@ -256,12 +258,96 @@ void ACatch_ItCharacter::UpdateVisionMask()
 	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionNearRadius"), FMath::Max(0.0f, VisionNearRadius));
 	// 플레이어 전방 시야 범위.
 	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionForwardDistance"), FMath::Max(0.0f, VisionForwardDistance));
-	// 원형과 부채꼴 경계의 그라데이션 폭을 전달한다.
+	// 원형과 부채꼴 경계의 그라데이션 폭을 전달.
 	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionEdgeSoftness"), FMath::Max(0.0f, VisionEdgeSoftness));
+
+	UpdateVisionOcclusion(Origin, Forward);
+}
+
+void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVector& Forward)
+{
+	const int32 SampleCount = FMath::Clamp(VisionTraceSamples, 33, 721);
+	const float TraceRange = FMath::Max(1.0f, VisionForwardDistance);
+	VisionTraceDistances.SetNumUninitialized(SampleCount);
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PlayerVision), true, this);
+	// 다른 플레이어의 캡슐, 메시, 부착물 때문에 시야가 잘리지 않도록 제외한다.
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		Params.AddIgnoredActor(*It);
+		TArray<AActor*> AttachedActors;
+		It->GetAttachedActors(AttachedActors, true, true);
+		Params.AddIgnoredActors(AttachedActors);
+	}
+
+	const FVector TraceStart = Origin + FVector(0.0f, 0.0f, VisionTraceHeightOffset);
+	const FVector Side(-Forward.Y, Forward.X, 0.0f);
+	for (int32 Index = 0; Index < SampleCount; ++Index)
+	{
+		const float Angle = FMath::DegreesToRadians(-45.0f + 90.0f * Index / (SampleCount - 1));
+		const FVector RayDirection = Forward * FMath::Cos(Angle) + Side * FMath::Sin(Angle);
+		FHitResult Hit;
+		const bool bBlocked = GetWorld()->LineTraceSingleByChannel(
+			Hit, TraceStart, TraceStart + RayDirection * TraceRange, VisionTraceChannel, Params);
+		// 충돌했으면 첫 장애물까지, 아니면 최대 거리까지 보인다. 정밀도 오차는 안쪽으로 보정한다.
+		const float VisibleDistance = bBlocked ? FMath::Max(0.0f, Hit.Distance - 1.0f) : TraceRange;
+		VisionTraceDistances[Index] = FMath::Clamp(VisibleDistance / TraceRange, 0.0f, 1.0f);
+	}
+
+	if (!VisionTraceTarget || VisionTraceTarget->SizeX != SampleCount)
+	{
+		if (VisionTraceTarget)
+		{
+			VisionTraceTarget->OnCanvasRenderTargetUpdate.RemoveDynamic(this, &ThisClass::DrawVisionTraceDistances);
+		}
+		VisionTraceTarget = UCanvasRenderTarget2D::CreateCanvasRenderTarget2D(
+			this, UCanvasRenderTarget2D::StaticClass(), SampleCount, 1);
+		if (!VisionTraceTarget)
+		{
+			return;
+		}
+		// 거리 데이터이므로 색상 감마 보정, 보간, 밉맵을 사용하지 않는다.
+		VisionTraceTarget->RenderTargetFormat = RTF_RGBA16f;
+		VisionTraceTarget->bForceLinearGamma = true;
+		VisionTraceTarget->TargetGamma = 1.0f;
+		VisionTraceTarget->Filter = TF_Nearest;
+		VisionTraceTarget->bAutoGenerateMips = false;
+		VisionTraceTarget->ClearColor = FLinearColor::Black;
+		VisionTraceTarget->OnCanvasRenderTargetUpdate.AddDynamic(this, &ThisClass::DrawVisionTraceDistances);
+		VisionTraceTarget->UpdateResource();
+		VisionMaskInstance->SetTextureParameterValue(TEXT("VisionTraceDistances"), VisionTraceTarget);
+	}
+	else
+	{
+		// 매 프레임 새 텍스처를 할당하지 않고 기존 리소스에 거리만 다시 기록한다.
+		VisionTraceTarget->FastUpdateResource();
+	}
+	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionTraceSampleCount"), SampleCount);
+}
+
+void ACatch_ItCharacter::DrawVisionTraceDistances(UCanvas* Canvas, int32 Width, int32 Height)
+{
+	if (!Canvas || VisionTraceDistances.Num() != Width)
+	{
+		return;
+	}
+	for (int32 Index = 0; Index < Width; ++Index)
+	{
+		const float Distance = VisionTraceDistances[Index];
+		Canvas->K2_DrawTexture(nullptr, FVector2D(Index, 0.0f), FVector2D(1.0f, Height),
+			FVector2D::ZeroVector, FVector2D::UnitVector, FLinearColor(Distance, Distance, Distance, 1.0f), BLEND_Opaque);
+	}
 }
 
 void ACatch_ItCharacter::RemoveVisionMask()
 {
+	// Chasing 종료나 소유권 해제 시 전방 검사에 사용한 임시 리소스도 정리한다.
+	if (VisionTraceTarget)
+	{
+		VisionTraceTarget->OnCanvasRenderTargetUpdate.RemoveDynamic(this, &ThisClass::DrawVisionTraceDistances);
+		VisionTraceTarget = nullptr;
+		VisionTraceDistances.Reset();
+	}
 	if (VisionMaskInstance)
 	{
 		if (TopDownCameraComponent)
