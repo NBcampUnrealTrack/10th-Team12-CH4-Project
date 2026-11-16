@@ -1,5 +1,6 @@
 ﻿#include "CISearchFurniture.h"
 #include "UI/CIGameAudio.h"
+#include "Catch_ItCharacter.h"
 #include "CIInventoryComponent.h"
 #include "Net/UnrealNetwork.h"
 
@@ -31,7 +32,16 @@ void ACISearchFurniture::Interact(AActor* Interactor)
 	if (!SearchSoundPlayedFor.Contains(Interactor))
 	{
 		SearchSoundPlayedFor.Add(Interactor);
+
+		// 기존 가구 수색 소리 유지
 		MulticastPlaySearchSound();
+
+		// 서버가 수색을 허용한 캐릭터에게 수색 애니메이션 재생
+		if (ACatch_ItCharacter* Character =
+			Cast<ACatch_ItCharacter>(Interactor))
+		{
+			Character->PlaySearchAnimationFromServer();
+		}
 	}
 
 	// 가구 안의 아이템은 처음 열 때 한 번만 정하고, 이후에는 가구가 기억한 것을 씀

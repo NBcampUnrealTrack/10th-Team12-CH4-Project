@@ -103,6 +103,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "Health")
     bool IsOutOfHealth() const;
 
+    // 서버가 승인한 가구 수색 애니메이션을 시작한다.
+    void PlaySearchAnimationFromServer();
 
     FORCEINLINE UCameraComponent* GetTopDownCameraComponent() const
     {
@@ -150,6 +152,14 @@ protected:
     // 시야 경계 안쪽에서 서서히 어두워지는 폭(cm). 0이면 선명한 경계를 사용한다.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision", meta = (ClampMin = "0.0", Units = "cm"))
     float VisionEdgeSoftness = 75.0f;
+
+    // 서버에서 모든 클라이언트로 수색 애니메이션 재생을 전달한다.
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastPlaySearchAnimation();
+
+    // 실제 Animation Montage는 캐릭터 Blueprint에서 재생한다.
+    UFUNCTION(BlueprintImplementableEvent, Category = "Animation|Interaction")
+    void BP_PlaySearchAnimation();
 
 private:
     UPROPERTY(Transient)

@@ -1369,3 +1369,28 @@ void ACatch_ItCharacter::OnInteract()
 		TEXT("[Interaction] TryInteract Called")
 	);
 }
+
+// 서버에서 가구 수색이 승인되었을 때 호출한다.
+void ACatch_ItCharacter::PlaySearchAnimationFromServer()
+{
+	// 서버에서만 애니메이션 재생 요청을 발생시킨다.
+	if (!HasAuthority() || IsOutOfHealth())
+	{
+		return;
+	}
+
+	// 다른 플레이어의 화면에도 수색 애니메이션을 표시한다.
+	MulticastPlaySearchAnimation();
+}
+
+// 모든 클라이언트에서 해당 캐릭터의 수색 애니메이션을 재생한다.
+void ACatch_ItCharacter::MulticastPlaySearchAnimation_Implementation()
+{
+	// Dedicated Server에서는 시각적 애니메이션을 재생할 필요가 없다.
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	BP_PlaySearchAnimation();
+}
