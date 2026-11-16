@@ -270,6 +270,8 @@ protected:
     UFUNCTION()
     void OnRep_CurrentHealth();
 
+    // 체력 0이 확정된 캐릭터의 이동을 정지한다.
+    void ApplyEliminationMovementLock();
 
     // 경찰 근접공격
     void OnAttack();

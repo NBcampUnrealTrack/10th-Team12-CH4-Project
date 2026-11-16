@@ -392,6 +392,13 @@ void ACatch_ItCharacter::OnInteractReleased()
 
 void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 {
+
+	// 탈락한 캐릭터는 이동할 수 없다.
+	if (IsOutOfHealth())
+	{
+		return;
+	}
+
 	// IA_Move에서 2D 이동 입력값을 가져옴
 	const FVector2D MovementVector = Value.Get<FVector2D>();
 
@@ -440,6 +447,10 @@ void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 {
 	APlayerController* PlayerController =
 		Cast<APlayerController>(GetController());
+	if (IsOutOfHealth())
+	{
+		return;
+	}
 
 	if (!PlayerController)
 	{
@@ -780,31 +791,21 @@ void ACatch_ItCharacter::ApplyHealthDamage(int32 DamageAmount)
 	// 체력이 0이 되었을 때
 	if (CurrentHealth == 0)
 	{
-		UE_LOG(
-			LogTemp,
-			Warning,
-			TEXT("[Health] %s HP Reached Zero"),
-			*GetName()
-		);
-
-		// 추후 사망, 기절 또는 게임 종료 시스템과 연결한다.
+		// 서버에서 탈락한 캐릭터의 이동을 즉시 정지한다.
+		ApplyEliminationMovementLock();
 	}
 }
 
 void ACatch_ItCharacter::OnRep_CurrentHealth()
 {
-	// 서버에서 변경된 체력이 클라이언트에 복제되면 호출된다.
-	// HUD에 현재 체력과 최대 체력을 전달한다.
+	// 기존 HUD 갱신 이벤트 유지
 	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
 
-	UE_LOG(
-		LogTemp,
-		Warning,
-		TEXT("[Health] Replicated - %s : %d / %d"),
-		*GetName(),
-		CurrentHealth,
-		MaxHealth
-	);
+	// 서버에서 복제된 체력이 0이면 클라이언트에서도 이동을 정지한다.
+	if (IsOutOfHealth())
+	{
+		ApplyEliminationMovementLock();
+	}
 }
 
 bool ACatch_ItCharacter::IsOutOfHealth() const
@@ -813,8 +814,44 @@ bool ACatch_ItCharacter::IsOutOfHealth() const
 	return CurrentHealth <= 0;
 }
 
+void ACatch_ItCharacter::ApplyEliminationMovementLock()
+{
+	// 체력이 남아 있다면 처리하지 않는다.
+	if (!IsOutOfHealth())
+	{
+		return;
+	}
+
+	// 이동 중이었다면 즉시 정지한다.
+	// 이후 새로운 이동 입력도 적용되지 않도록 MovementMode를 None으로 변경한다.
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+
+	// 아이템 교체를 기다리던 상태였다면 서버에서 취소한다.
+	// 가구가 교체 대기 상태로 계속 잠기는 문제를 방지한다.
+	if (HasAuthority())
+	{
+		if (UCIInventoryComponent* Inventory =
+			FindComponentByClass<UCIInventoryComponent>())
+		{
+			if (Inventory->HasPendingReplacement())
+			{
+				Inventory->ServerRespondReplace(false);
+			}
+		}
+	}
+}
+
 void ACatch_ItCharacter::OnAttack()
 {
+	// 탈락한 플레이어는 게임플레이 행동을 실행할 수 없다.
+	if (IsOutOfHealth())
+	{
+		return;
+	}
 	// 자신이 조종하는 캐릭터만 입력 처리
 	if (!IsLocallyControlled() || !GetWorld())
 	{
@@ -1127,6 +1164,12 @@ void ACatch_ItCharacter::MulticastPlayPoliceAttack_Implementation(float AttackAi
 
 void ACatch_ItCharacter::OnVault()
 {
+	// 탈락한 플레이어는 게임플레이 행동을 실행할 수 없다.
+	if (IsOutOfHealth())
+	{
+		return;
+	}
+
 	// 자신이 조종하는 캐릭터에서만 입력 요청을 처리한다.
 	if (!IsLocallyControlled())
 	{
@@ -1273,6 +1316,11 @@ void ACatch_ItCharacter::ServerTryVault_Implementation()
 
 void ACatch_ItCharacter::OnUseItem()
 {
+	// 탈락한 플레이어는 게임플레이 행동을 실행할 수 없다.
+	if (IsOutOfHealth())
+	{
+		return;
+	}
 	// 경찰과 도둑 모두 사용할 수 있는 공통 입력
 	// 실제 아이템 사용 및 인벤토리 확인은 추후 연결한다.
 	UE_LOG(
