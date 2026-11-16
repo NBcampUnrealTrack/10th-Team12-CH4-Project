@@ -35,6 +35,7 @@ protected:
 	UFUNCTION()
 	void OnRep_SpeedMultiplier();
 
+
 private:
 	// 증가/감소 배율을 곱해 최종 배율을 갱신하고 서버의 이동 속도에 반영
 	void RefreshSpeed();
@@ -57,4 +58,5 @@ private:
 	float BaseUnassignedSpeed = 0.f;
 	float BasePoliceSpeed = 0.f;
 	float BaseThiefSpeed = 0.f;
+
 };

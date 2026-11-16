@@ -142,6 +142,29 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Inventory|Debug")
 	bool bIgnoreRoleForTest = false;
 
+
+
+	// 정면 기준 좌우 허용 각도(테이저)
+	UPROPERTY(EditAnywhere, Category = "Inventory|Item", meta = (ClampMin = "0.0", ClampMax = "180.0"))
+	float TaserHalfAngle = 45.f;
+
+	// 테이저 (임시수치)
+	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
+	float TaserRange = 500.f;               // 사거리
+
+	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
+	float TaserSlowMultiplier = 0.5f;     // 이동 속도 배율
+
+	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
+	float TaserSlowDuration = 3.f;        // 감속 지속 시간
+
+	// true: 벽이나 가구에 가려진 대상은 맞지 않음
+	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
+	bool bTaserRequiresLineOfSight = false;
+
+	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
+	TEnumAsByte<ECollisionChannel> TaserFindChannel = ECC_Pawn;
+
 private:
 	// 가구에서 멀어지거나 가구가 없어지면 서버에서도 대기를 취소함
 	void CheckReplacementRange();
@@ -164,6 +187,14 @@ private:
 	// 지금 아이템을 사용할 수 있는가. 추격 중일 때만 사용하기 위함
 	bool CanUseItemNow() const;
 
+	// 테이저 사용
+	void UseTaser();
+
+	// 이 폰이 도둑인가
+	bool IsThiefTarget(const APawn* Pawn) const;
+
+	// 추격 중에만 열쇠를 획득할 수 있게
+	bool IsKeyCollectionAllowed() const;
 
 public:
 	// 이미 가지고 있는 아이템을 더 획득하지 못 할 때 호출
@@ -187,5 +218,8 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
 	float EnergyDrinkDuration = 5.f;
+
+
+
 
 };
