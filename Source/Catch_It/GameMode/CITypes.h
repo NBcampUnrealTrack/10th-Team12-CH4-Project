@@ -37,7 +37,8 @@ enum class ECIMatchEndReason : uint8
 	Escaped,
 	TimeOver,
 	Disconnected,
-	Forfeited
+	Forfeited,
+    FoundInHiding // 은신 가구에서 발각됨. 기존 종료 사유의 숫자는 그대로 둠
 };
 
 // 도둑 한 명의 현재 상태

@@ -1,4 +1,4 @@
-#include "Catch_ItPlayerController.h"
+﻿#include "Catch_ItPlayerController.h"
 #include "UI/CIOpeningPlaybackComponent.h"
 // Copyright Epic Games, Inc. All Rights Reserved.
 
@@ -208,4 +208,24 @@ void ACatch_ItPlayerController::ServerReportOpeningReady_Implementation(bool bSu
     // RPC를 보낸 컨트롤러가 이번 경기 참가자인지는 GameMode에서 확인함
     if (ACIGameModeBase* Mode = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
         Mode->NotifyOpeningReady(this, bSuccess);
+}
+
+void ACatch_ItPlayerController::ClientPrepareHidingCapture_Implementation()
+{
+    // 어느 화면에서 준비 요청을 받았는지 로그로 확인함
+    UE_LOG(LogTemp, Display, TEXT("[HidingCapture] Prepare received: %s local=%s component=%s"),
+        *GetPathName(), IsLocalController() ? TEXT("true") : TEXT("false"), *GetNameSafe(OpeningPlayback));
+    if (OpeningPlayback) OpeningPlayback->PrepareHidingCapture();
+}
+
+void ACatch_ItPlayerController::ClientPrepareEscape_Implementation()
+{
+    // 승패는 서버에서 확정된 상태임. 여기서는 화면 연출만 준비함
+    if (OpeningPlayback) OpeningPlayback->PrepareEscape();
+}
+
+void ACatch_ItPlayerController::ClientPrepareCapture_Implementation(bool bTimeOver)
+{
+    // 서버가 확정한 종료 사유는 안내 문구를 고르는 데만 씀
+    if (OpeningPlayback) OpeningPlayback->PrepareCapture(bTimeOver);
 }

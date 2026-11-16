@@ -91,6 +91,14 @@ void ACIEscapeDoor::Interact(AActor* Interactor)
 	HoldingInteractor = Interactor;
 	EscapeHoldStartTime = GetWorld()->GetTimeSeconds();
 
+    // 승인된 시작 시각과 유지 시간을 도둑 본인 UI에만 알려줌
+    if (UCIInteractionComponent* Interaction = Interactor->FindComponentByClass<UCIInteractionComponent>())
+    {
+        const ACIGameStateBase* State = GetWorld()->GetGameState<ACIGameStateBase>();
+        const double ServerStart = State ? State->GetServerWorldTimeSeconds() : EscapeHoldStartTime;
+        Interaction->NotifyEscapeHold(this, true, ServerStart, EscapeHoldDuration);
+    }
+
 	// 0.1초 간격으로 진행 상태와 조건을 확인한다.
 	GetWorldTimerManager().SetTimer(
 		EscapeHoldTimer,
@@ -140,6 +148,12 @@ void ACIEscapeDoor::CancelEscapeHold(AActor* Interactor)
 	}
 
 	GetWorldTimerManager().ClearTimer(EscapeHoldTimer);
+    // 취소와 개방 완료 모두 진행 안내를 끝냄. 승패 판정은 아래 기존 흐름이 처리함
+    if (IsValid(Interactor))
+    {
+        if (UCIInteractionComponent* Interaction = Interactor->FindComponentByClass<UCIInteractionComponent>())
+            Interaction->NotifyEscapeHold(this, false, 0.0, 0.f);
+    }
 	HoldingInteractor.Reset();
 
 	UE_LOG(
@@ -171,6 +185,12 @@ void ACIEscapeDoor::CheckEscapeHold()
 
 	// 5초 유지 성공
 	GetWorldTimerManager().ClearTimer(EscapeHoldTimer);
+    // 취소와 개방 완료 모두 진행 안내를 끝냄. 승패 판정은 아래 기존 흐름이 처리함
+    if (IsValid(Interactor))
+    {
+        if (UCIInteractionComponent* Interaction = Interactor->FindComponentByClass<UCIInteractionComponent>())
+            Interaction->NotifyEscapeHold(this, false, 0.0, 0.f);
+    }
 	HoldingInteractor.Reset();
 
 	// 서버에서 승리 처리

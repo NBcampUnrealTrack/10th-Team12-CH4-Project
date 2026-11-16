@@ -31,6 +31,9 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void ReportArrest(); // 경찰이 도둑을 체포했을 때, 호출
 
+    // 은신 가구에서 잡힌 경우를 일반 공격 체포와 구분함
+    void ReportHidingArrest();
+
 	UFUNCTION(BlueprintCallable)
 	void ReportEscape(); // 도둑이 탈출했을 때, 호출
 
@@ -51,6 +54,8 @@ protected:
 	void StartPreChase();   // 추격 직전 대기 시작
 	void StartChasing();    // 추격 시작
 
+    // 준비 중 경찰은 별도 대기실에 숨겨 두고 서버 이동도 막음
+    void ParkPolice(APlayerController* Player);
 	void BeginPoliceSpectate(); // 경찰 시점을 도둑 캐릭터로 전환 (Hiding 시작 시)
 	void EndPoliceSpectate();   // 경찰 시점을 자기 캐릭터로 되돌리고 검은 화면 (PreChase 시작 시)
 	void DeployPolice();        // 경찰을 투입 위치로 이동하고 화면 복구 (Chasing 시작 시)
@@ -79,9 +84,14 @@ private:
     // 배치 수신이 끝나기 전 직접 시작 요청이 오면 잠깐 기다림
     FTimerHandle FurnitureReadyTimer;
     // 컷신 로딩과 재생이 끝난 뒤에만 기존 준비 타이머로 넘어감
-    void BeginOpening();
+    void BeginOpening(bool bForHidingCapture = false, bool bForEscape = false, bool bForCapture = false);
     void FinishOpening();
     bool bOpeningInProgress = false; // 로딩 대기도 진행 중인 컷신에 포함됨
+    bool bCaptureSequence = false; // 일반 체포와 시간 초과는 같은 결과 컷신을 씀
+    UFUNCTION()
+    void HandleThiefHealthChanged(int32 NewHealth, int32 MaxHealth);
+    bool bEscapeSequence = false; // 탈출 연출도 준비 단계로 돌아가지 않음
+    bool bHidingCaptureSequence = false; // 결과 연출이면 종료 후 준비 단계로 돌아가지 않음
     bool bOpeningCompleted = false; // 같은 매치에서 컷신이 다시 시작되는 것을 막음
     TSet<TWeakObjectPtr<ACatch_ItPlayerController>> OpeningParticipants;
     TSet<TWeakObjectPtr<ACatch_ItPlayerController>> OpeningReadyPlayers; // 준비 응답 중복은 Set으로 제외함

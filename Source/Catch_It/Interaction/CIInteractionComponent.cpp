@@ -8,6 +8,7 @@
 #include "Components/InputComponent.h"
 #include "InputCoreTypes.h"
 #include "Engine/World.h"
+#include "State/CIGameStateBase.h"
 #include "TimerManager.h"
 
 UCIInteractionComponent::UCIInteractionComponent()
@@ -30,6 +31,7 @@ void UCIInteractionComponent::TryInteract()
 		return;
 	}
 
+    bEscapeUILocallyCancelled = false;
 	UE_LOG(LogTemp, Log, TEXT("[Interaction] F pressed"));
 	ServerInteract();
 }
@@ -135,6 +137,9 @@ void UCIInteractionComponent::StopInteract()
 		return;
 	}
 
+    // 키를 놓은 화면에서는 서버 응답을 기다리지 않고 바부터 지움
+    bEscapeUILocallyCancelled = true;
+    PresentedEscapeDoor.Reset();
 	ServerStopInteract();
 }
 
@@ -147,4 +152,31 @@ void UCIInteractionComponent::ServerStopInteract_Implementation()
 	}
 
 	ActiveEscapeDoor.Reset();
+}
+void UCIInteractionComponent::NotifyEscapeHold(ACIEscapeDoor* Door, bool bHolding, double ServerStartTime, float Duration)
+{
+    if (!GetOwner() || !GetOwner()->HasAuthority()) return;
+    ClientSetEscapeHold(Door, bHolding, ServerStartTime, Duration);
+}
+
+void UCIInteractionComponent::ClientSetEscapeHold_Implementation(ACIEscapeDoor* Door, bool bHolding, double ServerStartTime, float Duration)
+{
+    // 시작 응답이 늦게 와도 이미 키를 놓았다면 안내를 다시 켜지 않음
+    if (bHolding && bEscapeUILocallyCancelled) return;
+    PresentedEscapeDoor = bHolding ? Door : nullptr;
+    PresentedEscapeStart = ServerStartTime;
+    PresentedEscapeDuration = Duration;
+}
+
+bool UCIInteractionComponent::GetEscapeHoldUI(float& Remaining, float& Duration) const
+{
+    Remaining = 0.f;
+    Duration = PresentedEscapeDuration;
+    const ACIGameStateBase* State = GetWorld() ? GetWorld()->GetGameState<ACIGameStateBase>() : nullptr;
+    // 범위 밖, 취소, 경기 종료 때는 지난 바가 남지 않게 함
+    if (bEscapeUILocallyCancelled || !PresentedEscapeDoor.IsValid() || Duration <= 0.f ||
+        !State || State->Phase != ECIMatchPhase::Chasing ||
+        !IsActorInInteractRange(PresentedEscapeDoor.Get())) return false;
+    Remaining = FMath::Clamp(static_cast<float>(PresentedEscapeStart + Duration - State->GetServerWorldTimeSeconds()), 0.f, Duration);
+    return true;
 }

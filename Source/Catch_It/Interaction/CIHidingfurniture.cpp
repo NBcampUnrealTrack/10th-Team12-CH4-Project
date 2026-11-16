@@ -95,10 +95,11 @@ void ACIHidingFurniture::ArrestHider(AActor* Police)
 	UE_LOG(LogTemp, Log, TEXT("[Hiding][Server] %s arrested %s at %s"),
 		*GetNameSafe(Police), *GetNameSafe(HiddenActor), *GetName());
 
-	// 추격 중인지 확인과 중복 처리 방지는 GameMode의 ReportArrest/EndMatch가 함
+	// 추격 중인지 확인과 중복 처리 방지는 GameMode의 ReportHidingArrest/EndMatch가 함
 	if (ACIGameModeBase* GM = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
 	{
-		GM->ReportArrest();
+		// 은신 발각 사유로 경찰 승리를 기록해서 전용 결과 컷신으로 연결함
+		GM->ReportHidingArrest();
 	}
 }
 
