@@ -1523,3 +1523,32 @@ void ACatch_ItCharacter::MulticastPlaySearchAnimation_Implementation()
 
 	BP_PlaySearchAnimation();
 }
+
+void ACatch_ItCharacter::SetEscapeHoldAnimationFromServer(bool bStart)
+{
+	// 서버만 탈출구 상호작용 연출의 시작과 종료를 결정한다.
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	// 탈락한 캐릭터는 새 탈출 행동을 시작할 수 없다.
+	if (bStart && IsOutOfHealth())
+	{
+		return;
+	}
+
+	MulticastSetEscapeHoldAnimation(bStart);
+}
+
+void ACatch_ItCharacter::MulticastSetEscapeHoldAnimation_Implementation(
+	bool bStart)
+{
+	// Dedicated Server에서는 시각적 연출을 실행하지 않는다.
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	BP_SetEscapeHoldAnimation(bStart);
+}
