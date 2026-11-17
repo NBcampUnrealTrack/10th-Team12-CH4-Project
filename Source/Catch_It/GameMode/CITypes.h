@@ -60,8 +60,5 @@ struct FCIThiefState
 	TObjectPtr<APlayerState> PlayerState = nullptr; // 어느 플레이어인지
 
 	UPROPERTY(BlueprintReadOnly)
-	int32 HitCount = 0; // 맞은 횟수
-
-	UPROPERTY(BlueprintReadOnly)
 	ECIThiefStatus Status = ECIThiefStatus::Active; // 현재 상태
 };
