@@ -1,5 +1,6 @@
 ﻿//살려주시요.....
 #include "CIVaultWindow.h"
+#include "Catch_ItCharacter.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -283,22 +284,22 @@ bool ACIVaultWindow::TryVault(ACharacter* Character)
 
 
     // 창문 넘기 실행
-    // 서버에서 캐릭터를 반대편으로 이동시킨다.
-    // 충돌 검사를 생략하지 않도록 bNoCheck=false 사용.
-    const bool bTeleportSuccess =
-        Character->TeleportTo(
-            Destination,
-            Character->GetActorRotation(),
-            false,
-            false
-        );
+    // 기존 순간이동 대신 캐릭터의 포물선 이동을 시작한다.
+    ACatch_ItCharacter* CatchCharacter =
+        Cast<ACatch_ItCharacter>(Character);
 
-    if (!bTeleportSuccess)
+    if (!CatchCharacter)
+    {
+        return false;
+    }
+
+    // 캐릭터의 창문 넘기 이동을 시작한다.
+    if (!CatchCharacter->BeginVaultMovement(Destination))
     {
         UE_LOG(
             LogTemp,
             Warning,
-            TEXT("[Vault] Failed - TeleportTo")
+            TEXT("[Vault] Failed - BeginVaultMovement")
         );
 
         return false;
