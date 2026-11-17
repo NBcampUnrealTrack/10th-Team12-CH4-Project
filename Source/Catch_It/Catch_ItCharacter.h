@@ -168,13 +168,12 @@ protected:
 private:
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> VisionMaskInstance;
-    // 전방(첫 행)과 주변(둘째 행)의 충돌 거리를 저장하는 실행 중 전용 텍스처.
+    // 전방(첫 행)과 주변(둘째 행)의 충돌 거리와 표면 방향을 저장하는 실행 중 전용 텍스처.
     UPROPERTY(Transient)
     TObjectPtr<UCanvasRenderTarget2D> VisionTraceTarget;
-    // 전방(첫 행)과 주변(둘째 행)의 충돌 거리를 저장하는 배열.
-    TArray<float> VisionTraceDistances;
+    // R: 정규화된 충돌 거리, GBA: 0~1로 변환한 충돌면 법선.
+    TArray<FLinearColor> VisionTraceData;
 
-    //
     void UpdateVisionOcclusion(const FVector& Origin, const FVector& Forward);
 
     UFUNCTION()

@@ -267,8 +267,8 @@ void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVec
 	const float TraceRange = FMath::Max(1.0f, VisionForwardDistance);
 	// 플레이어 주변 시야 거리.
 	const float CircleRange = FMath::Max(1.0f, VisionNearRadius);
-	// 첫 번째 행은 전방 90도, 두 번째 행은 주변 360도의 충돌 거리.
-	VisionTraceDistances.SetNumUninitialized(SampleCount * 2);
+	// 첫 번째 행은 전방 90도, 두 번째 행은 주변 360도의 충돌 거리와 표면 방향.
+	VisionTraceData.SetNumUninitialized(SampleCount * 2);
 
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(PlayerVision), true, this);
 	// 다른 플레이어의 캡슐, 메시, 부착물 때문에 시야가 잘리지 않도록 제외.
@@ -282,6 +282,7 @@ void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVec
 	}
 
 	const FVector TraceStart = Origin + FVector(0.0f, 0.0f, VisionTraceHeightOffset);
+	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionTraceHeight"), TraceStart.Z);
 	const FVector Side(-Forward.Y, Forward.X, 0.0f);
 	for (int32 Index = 0; Index < SampleCount; ++Index)
 	{
@@ -296,10 +297,13 @@ void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVec
 			Hit, TraceStart, TraceStart + RayDirection * TraceRange, VisionTraceChannel, Params);
 
 		// 충돌했으면 첫 장애물까지, 아니면 최대 거리까지 시야 마스크 설정.
-		// 정밀도 오차는 안쪽으로 보정.
-		const float VisibleDistance = bBlocked ? FMath::Max(0.0f, Hit.Distance - 1.0f) : TraceRange;
+		// 표면을 복원할 수 있도록 실제 충돌 거리와 충돌면의 법선을 함께 전달.
+		const float VisibleDistance = bBlocked ? FMath::Max(0.0f, Hit.Distance) : TraceRange;
 
-		VisionTraceDistances[Index] = FMath::Clamp(VisibleDistance / TraceRange, 0.0f, 1.0f);
+		const FVector Normal = bBlocked ? Hit.ImpactNormal.GetSafeNormal() : FVector::ZeroVector;
+		// R은 정규화된 거리, GBA는 -1~1 법선을 0~1로 변환한 값. 무충돌은 (0.5, 0.5, 0.5).
+		VisionTraceData[Index] = FLinearColor(FMath::Clamp(VisibleDistance / TraceRange, 0.0f, 1.0f),
+			Normal.X * 0.5f + 0.5f, Normal.Y * 0.5f + 0.5f, Normal.Z * 0.5f + 0.5f);
 		// 주변 시야는 바라보는 방향과 무관하게 월드 XY 평면 전체를 검사.
 		// 마지막 방향 다음에는 첫 방향으로 이어지므로 360도 끝점을 중복하지 않는다.
 		const float CircleAngle = 2.0f * PI * Index / SampleCount;
@@ -308,8 +312,10 @@ void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVec
 		FHitResult CircleHit;
 		const bool bCircleBlocked = GetWorld()->LineTraceSingleByChannel(
 			CircleHit, TraceStart, TraceStart + CircleDirection * CircleRange, VisionTraceChannel, Params);
-		const float CircleDistance = bCircleBlocked ? FMath::Max(0.0f, CircleHit.Distance - 1.0f) : CircleRange;
-		VisionTraceDistances[SampleCount + Index] = FMath::Clamp(CircleDistance / CircleRange, 0.0f, 1.0f);
+		const float CircleDistance = bCircleBlocked ? FMath::Max(0.0f, CircleHit.Distance) : CircleRange;
+		const FVector CircleNormal = bCircleBlocked ? CircleHit.ImpactNormal.GetSafeNormal() : FVector::ZeroVector;
+		VisionTraceData[SampleCount + Index] = FLinearColor(FMath::Clamp(CircleDistance / CircleRange, 0.0f, 1.0f),
+			CircleNormal.X * 0.5f + 0.5f, CircleNormal.Y * 0.5f + 0.5f, CircleNormal.Z * 0.5f + 0.5f);
 	}
 
 	if (!VisionTraceTarget || VisionTraceTarget->SizeX != SampleCount || VisionTraceTarget->SizeY != 2)
@@ -324,7 +330,7 @@ void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVec
 		{
 			return;
 		}
-		// 거리 데이터이므로 색상 감마 보정, 보간, 밉맵을 사용하지 않는다.
+		// 거리와 법선 데이터이므로 색상 감마 보정, 보간, 밉맵을 사용하지 않는다.
 		VisionTraceTarget->RenderTargetFormat = RTF_RGBA16f;
 		VisionTraceTarget->bForceLinearGamma = true;
 		VisionTraceTarget->TargetGamma = 1.0f;
@@ -345,15 +351,15 @@ void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVec
 
 void ACatch_ItCharacter::DrawVisionTraceDistances(UCanvas* Canvas, int32 Width, int32 Height)
 {
-	if (!Canvas || VisionTraceDistances.Num() != Width * Height)
+	if (!Canvas || VisionTraceData.Num() != Width * Height)
 	{
 		return;
 	}
-	for (int32 Index = 0; Index < VisionTraceDistances.Num(); ++Index)
+	for (int32 Index = 0; Index < VisionTraceData.Num(); ++Index)
 	{
-		const float Distance = VisionTraceDistances[Index];
+		const FLinearColor& TraceData = VisionTraceData[Index];
 		Canvas->K2_DrawTexture(nullptr, FVector2D(Index % Width, Index / Width), FVector2D(1.0f, 1.0f),
-			FVector2D::ZeroVector, FVector2D::UnitVector, FLinearColor(Distance, Distance, Distance, 1.0f), BLEND_Opaque);
+			FVector2D::ZeroVector, FVector2D::UnitVector, TraceData, BLEND_Opaque);
 	}
 }
 
@@ -364,7 +370,7 @@ void ACatch_ItCharacter::RemoveVisionMask()
 	{
 		VisionTraceTarget->OnCanvasRenderTargetUpdate.RemoveDynamic(this, &ThisClass::DrawVisionTraceDistances);
 		VisionTraceTarget = nullptr;
-		VisionTraceDistances.Reset();
+		VisionTraceData.Reset();
 	}
 	if (VisionMaskInstance)
 	{
