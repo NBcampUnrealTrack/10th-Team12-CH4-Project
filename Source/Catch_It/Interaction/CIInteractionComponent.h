@@ -64,12 +64,12 @@ protected:
 
 	// 상호작용 가능 거리
 	UPROPERTY(EditAnywhere, Category = "Interaction")
-	float InteractRange = 100.f;
+	float InteractRange = 140.f;
 
 	// 정면 기준 좌우 허용 각도(수색가구)
 	UPROPERTY(EditAnywhere, Category = "Interaction|Search",
 		meta = (ClampMin = "0.0", ClampMax = "180.0"))
-	float SearchHalfAngle = 40.f;
+	float SearchHalfAngle = 50.f;
 
 
 	// 가구 메시가 이 채널에 Overlap 또는 Block 이어야 감지
