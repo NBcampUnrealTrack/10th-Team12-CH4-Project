@@ -107,6 +107,18 @@ public:
         return CameraBoom;
     }
 
+    // 서버에서 창문 넘기 이동을 시작한다.
+    bool BeginVaultMovement(const FVector& Destination);
+
+    // 현재 창문을 넘고 있는지 확인한다.
+    UFUNCTION(BlueprintPure, Category = "Vault")
+    bool IsVaulting() const;
+
+    virtual void OnMovementModeChanged(
+        EMovementMode PrevMovementMode,
+        uint8 PreviousCustomMode
+    ) override;
+
 private:
     // 카메라 컴포넌트
     // 탑 다운 카메라 제작하기
@@ -344,6 +356,64 @@ protected:
     // 로컬 공격 연출 중복 실행 방지용 시간
     float LastLocalPoliceAttackTime = -1000.0f;
 
+    // 서버에서 확정된 피격 연출을 모든 관련 클라이언트에 전달한다.
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastPlayHitAnimation();
+
+    // 실제 피격 Montage 재생은 Character Blueprint에서 처리한다.
+    UFUNCTION(BlueprintImplementableEvent, Category = "Animation|Hit")
+    void BP_PlayHitAnimation();
+
+    // 서버에서 승인한 창문 넘기 연출을 모든 클라이언트에 전달한다.
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastPlayVaultAnimation(
+        float Distance,
+        float Height,
+        float VaultYaw,
+        float Duration
+    );
+
+    // 실제 창문 넘기 애니메이션은 Blueprint에서 재생한다.
+    UFUNCTION(BlueprintImplementableEvent, Category = "Animation|Vault")
+    void BP_PlayVaultAnimation();
+
+// 창문을 넘는 데 걸리는 시간
+    UPROPERTY(EditDefaultsOnly, Category = "Vault",
+        meta = (ClampMin = "0.1"))
+    float VaultMoveDuration = 0.45f;
+
+    // 창문을 넘을 때 상승하는 높이
+    UPROPERTY(EditDefaultsOnly, Category = "Vault",
+        meta = (ClampMin = "0.0"))
+    float VaultJumpHeight = 120.0f;
+
+    // 서버에서 창문 넘기 진행 여부를 관리한다.
+    bool bVaultMoveInProgress = false;
+
+    // 창문 넘기 시작 위치와 착지 위치
+    FVector VaultStartLocation = FVector::ZeroVector;
+    FVector VaultTargetLocation = FVector::ZeroVector;
+
+    // 비정상적으로 이동이 길어지는 것을 방지하기 위한 시간
+    float VaultMovementTimeout = 0.0f;
+
+    // 기존 평면 이동 설정을 복구하기 위한 변수
+    bool bVaultPlaneSuspended = false;
+    bool bSavedPlaneConstraint = true;
+
+    // 점프 형태의 이동을 적용한다.
+    bool ApplyVaultRootMotion(
+        float Distance,
+        float Height,
+        float VaultYaw,
+        float Duration
+    );
+
+    // 창문 넘기 진행 상태를 확인한다.
+    void UpdateVaultMovement();
+
+    // 창문 넘기를 종료하고 기존 이동 상태를 복구한다.
+    void FinishVaultMovement();
 
     // 도둑 창문 넘기
     // Spacebar 입력을 처리한다.

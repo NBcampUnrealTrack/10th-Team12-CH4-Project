@@ -20,6 +20,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Interaction/CIInventoryComponent.h"
 
+#include "GameFramework/RootMotionSource.h"
 #include "EnhancedInputComponent.h"
 #include "InputActionValue.h"
 
@@ -31,6 +32,9 @@
 
 #include "State/CIPlayerState.h"
 #include "State/CIGameStateBase.h"
+
+// 창문 넘기 Root Motion Source 식별 이름
+static const FName CIVaultMotionName(TEXT("CI_Vault"));
 
 // 생성자
 ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializer)
@@ -189,13 +193,15 @@ void ACatch_ItCharacter::OnRep_PlayerState()
 void ACatch_ItCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	//다른 플레이어 캐릭터는 내 마우스 커서를 기준으로 회전하면(ㅈ되겠죠)안 되기 때문에 IsLocallyControlled()를 확인합시다~
+
+	// 창문 넘기 진행 상태 확인
+	UpdateVaultMovement();
+
 	if (IsLocallyControlled())
 	{
 		UpdateMouseFacing(DeltaSeconds);
 	}
 
-	// 플레이어가 마우스를 움직어 시야 방향을 바꿀 때, 시야 마스크를 업데이트 하기 위한 함수 호출.
 	UpdateVisionMask();
 }
 
@@ -500,7 +506,7 @@ void ACatch_ItCharacter::OnInteractReleased()
 
 void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 {
-	if (IsOutOfHealth())
+	if (IsOutOfHealth() || IsVaulting())
 	{
 		return;
 	}
@@ -554,7 +560,7 @@ void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 	APlayerController* PlayerController =
 		Cast<APlayerController>(GetController());
 
-	if (IsOutOfHealth())
+	if (IsOutOfHealth() || IsVaulting())
 	{
 		return;
 	}
@@ -706,6 +712,10 @@ void ACatch_ItCharacter::ServerSetFacingYaw_Implementation(
 )
 
 {
+	if (IsOutOfHealth() || IsVaulting())
+	{
+		return;
+	}
 	// 비정상적인 숫자가 들어오면 서버에서 무시 (근데 뭐가 비정상적인 숫자인지는 아직 모르겠음....)
 	if (!FMath::IsFinite(NewFacingYaw))
 	{
@@ -872,6 +882,9 @@ void ACatch_ItCharacter::ApplyHealthDamage(int32 DamageAmount)
 		return;
 	}
 
+	// 피격 전 체력을 저장한다.
+	const int32 PreviousHealthForHit = CurrentHealth;
+
 	// 피해량만큼 체력을 감소시킨다.
 	// 체력은 0보다 작아질 수 없다.
 	CurrentHealth = FMath::Clamp(
@@ -879,6 +892,14 @@ void ACatch_ItCharacter::ApplyHealthDamage(int32 DamageAmount)
 		0,
 		MaxHealth
 	);
+
+	// 체력이 실제로 감소했고 탈락하지 않았다면
+	// 모든 클라이언트에서 피격 애니메이션을 재생한다.
+	if (CurrentHealth < PreviousHealthForHit &&
+		CurrentHealth > 0)
+	{
+		MulticastPlayHitAnimation();
+	}
 
 	// 서버에서도 체력 변경 이벤트를 호출한다.
 	// OnRep 함수는 서버에서 자동으로 호출되지 않기 때문이다.
@@ -901,6 +922,19 @@ void ACatch_ItCharacter::ApplyHealthDamage(int32 DamageAmount)
 	{
 		// 서버에서 탈락한 캐릭터의 이동을 즉시 정지한다.
 		ApplyEliminationMovementLock();
+
+		if (HasAuthority() && bVaultMoveInProgress)
+		{
+			FinishVaultMovement();
+		}
+
+		if (UCharacterMovementComponent* Movement =
+			GetCharacterMovement())
+		{
+			Movement->RemoveRootMotionSource(CIVaultMotionName);
+			Movement->StopMovementImmediately();
+			Movement->DisableMovement();
+		}
 
 		UE_LOG(
 			LogTemp,
@@ -1293,7 +1327,7 @@ void ACatch_ItCharacter::MulticastPlayPoliceAttack_Implementation(float AttackAi
 void ACatch_ItCharacter::OnVault()
 {
 	// 탈락한 플레이어는 게임플레이 행동을 실행할 수 없다.
-	if (IsOutOfHealth())
+	if (IsOutOfHealth() || IsVaulting())
 	{
 		return;
 	}
@@ -1320,6 +1354,11 @@ void ACatch_ItCharacter::ServerTryVault_Implementation()
 {
 	// 서버에서만 실행한다.
 	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	if (IsOutOfHealth() || IsVaulting())
 	{
 		return;
 	}
@@ -1429,7 +1468,6 @@ void ACatch_ItCharacter::ServerTryVault_Implementation()
 		return;
 	}
 
-
 	// 성공 후 쿨다운 적용
 	LastSuccessfulVaultTime = CurrentTime;
 
@@ -1445,11 +1483,16 @@ void ACatch_ItCharacter::ServerTryVault_Implementation()
 void ACatch_ItCharacter::OnUseItem()
 {
 	// 탈락한 플레이어는 게임플레이 행동을 실행할 수 없다.
-	if (IsOutOfHealth())
+	if (IsOutOfHealth() || IsVaulting())
 	{
 		return;
 	}
 
+	if (GetController() &&
+		GetController()->IsMoveInputIgnored())
+	{
+		return;
+	}
 	// 경찰과 도둑 모두 사용할 수 있는 공통 입력
 	// 실제 아이템 사용 및 인벤토리 확인은 추후 연결한다.
 	UE_LOG(
@@ -1467,6 +1510,11 @@ void ACatch_ItCharacter::OnUseItem()
 
 void ACatch_ItCharacter::OnInteract()
 {
+	if (IsOutOfHealth() || IsVaulting())
+	{
+		return;
+	}
+
 	// 경찰과 도둑이 공통으로 사용하는 F키 입력
 	UE_LOG(
 		LogTemp,
@@ -1524,6 +1572,53 @@ void ACatch_ItCharacter::MulticastPlaySearchAnimation_Implementation()
 	BP_PlaySearchAnimation();
 }
 
+// 서버에서 전달받은 피격 애니메이션을 재생한다.
+void ACatch_ItCharacter::MulticastPlayHitAnimation_Implementation()
+{
+	// Dedicated Server에서는 시각적 연출을 실행하지 않는다.
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	// Blueprint에서 피격 Montage를 재생한다.
+	BP_PlayHitAnimation();
+}
+
+// 서버에서 승인한 창문 넘기 이동과 애니메이션을 실행한다.
+void ACatch_ItCharacter::MulticastPlayVaultAnimation_Implementation(
+	float Distance,
+	float Height,
+	float VaultYaw,
+	float Duration)
+{
+	// Dedicated Server와 탈락한 캐릭터는 연출에서 제외한다.
+	if (GetNetMode() == NM_DedicatedServer ||
+		IsOutOfHealth())
+	{
+		return;
+	}
+
+	// 창문을 넘어가는 방향으로 캐릭터를 회전시킨다.
+	ApplyFacingYaw(VaultYaw);
+
+	// 자신이 조작하는 캐릭터에도 동일한 이동을 적용한다.
+	if (!HasAuthority() && IsLocallyControlled())
+	{
+		LastSentFacingYaw = VaultYaw;
+
+		ApplyVaultRootMotion(
+			Distance,
+			Height,
+			VaultYaw,
+			Duration
+		);
+	}
+
+	// 기존 Blueprint의 창문 넘기 Montage를 재생한다.
+	BP_PlayVaultAnimation();
+}
+
 void ACatch_ItCharacter::SetEscapeHoldAnimationFromServer(bool bStart)
 {
 	// 서버만 탈출구 상호작용 연출의 시작과 종료를 결정한다.
@@ -1551,4 +1646,307 @@ void ACatch_ItCharacter::MulticastSetEscapeHoldAnimation_Implementation(
 	}
 
 	BP_SetEscapeHoldAnimation(bStart);
+}
+
+bool ACatch_ItCharacter::IsVaulting() const
+{
+	const UCharacterMovementComponent* Movement =
+		GetCharacterMovement();
+
+	return bVaultMoveInProgress ||
+		(Movement && Movement->MovementMode == MOVE_Flying);
+}
+
+bool ACatch_ItCharacter::BeginVaultMovement(
+	const FVector& Destination)
+{
+	// 실제 창문 넘기는 서버에서만 승인한다.
+	if (!HasAuthority() ||
+		IsOutOfHealth() ||
+		IsVaulting())
+	{
+		return false;
+	}
+
+	UCharacterMovementComponent* Movement =
+		GetCharacterMovement();
+
+	if (!Movement || !Movement->IsMovingOnGround())
+	{
+		return false;
+	}
+
+	// 출발 위치와 착지 위치 저장
+	VaultStartLocation = GetActorLocation();
+	VaultTargetLocation = Destination;
+
+	FVector Direction =
+		VaultTargetLocation - VaultStartLocation;
+
+	Direction.Z = 0.0f;
+
+	const float Distance = Direction.Size2D();
+
+	if (Distance <= KINDA_SMALL_NUMBER)
+	{
+		return false;
+	}
+
+	// 창문을 넘어가는 방향으로 캐릭터를 회전시킨다.
+	const float VaultYaw = Direction.Rotation().Yaw;
+
+	// 포물선 형태의 이동 적용
+	if (!ApplyVaultRootMotion(
+		Distance,
+		VaultJumpHeight,
+		VaultYaw,
+		VaultMoveDuration))
+	{
+		return false;
+	}
+
+	bVaultMoveInProgress = true;
+
+	ReplicatedFacingYaw = VaultYaw;
+
+	// 이동이 비정상적으로 길어질 경우 종료하기 위한 시간
+	VaultMovementTimeout =
+		GetWorld()->GetTimeSeconds()
+		+ VaultMoveDuration + 0.75f;
+
+	// 다른 클라이언트에도 창문 넘기 연출을 전달한다.
+	MulticastPlayVaultAnimation(
+		Distance,
+		VaultJumpHeight,
+		VaultYaw,
+		VaultMoveDuration
+	);
+
+	ForceNetUpdate();
+
+	return true;
+}
+
+bool ACatch_ItCharacter::ApplyVaultRootMotion(
+	float Distance,
+	float Height,
+	float VaultYaw,
+	float Duration)
+{
+	UCharacterMovementComponent* Movement =
+		GetCharacterMovement();
+
+	if (!Movement || IsOutOfHealth())
+	{
+		return false;
+	}
+
+	// 이미 창문 넘기 이동이 적용된 경우 중복 실행하지 않는다.
+	if (Movement->GetRootMotionSource(CIVaultMotionName).IsValid())
+	{
+		return true;
+	}
+
+	Movement->StopMovementImmediately();
+
+	// 창문을 향해 캐릭터 회전
+	ApplyFacingYaw(VaultYaw);
+
+	// 점프 형태의 Root Motion Source 생성
+	TSharedPtr<FRootMotionSource_JumpForce> VaultMotion =
+		MakeShared<FRootMotionSource_JumpForce>();
+
+	VaultMotion->InstanceName = CIVaultMotionName;
+	VaultMotion->AccumulateMode =
+		ERootMotionAccumulateMode::Override;
+
+	VaultMotion->Priority = 1000;
+	VaultMotion->Duration = Duration;
+	VaultMotion->Distance = Distance;
+	VaultMotion->Height = Height;
+	VaultMotion->Rotation = FRotator(0.0f, VaultYaw, 0.0f);
+	VaultMotion->bDisableTimeout = false;
+
+	// 창문 넘기가 끝나면 이동 속도를 초기화한다.
+	VaultMotion->FinishVelocityParams.Mode =
+		ERootMotionFinishVelocityMode::SetVelocity;
+
+	VaultMotion->FinishVelocityParams.SetVelocity =
+		FVector::ZeroVector;
+
+	const uint16 MotionId =
+		Movement->ApplyRootMotionSource(VaultMotion);
+
+	if (MotionId == 0)
+	{
+		return false;
+	}
+
+	// 창문을 넘는 동안에는 공중 이동을 허용한다.
+	Movement->SetMovementMode(MOVE_Flying);
+
+	return true;
+}
+
+void ACatch_ItCharacter::OnMovementModeChanged(
+	EMovementMode PrevMovementMode,
+	uint8 PreviousCustomMode)
+{
+	Super::OnMovementModeChanged(
+		PrevMovementMode,
+		PreviousCustomMode
+	);
+
+	UCharacterMovementComponent* Movement =
+		GetCharacterMovement();
+
+	if (!Movement)
+	{
+		return;
+	}
+
+	// 창문 넘기 시작
+	if (Movement->MovementMode == MOVE_Flying)
+	{
+		if (!bVaultPlaneSuspended)
+		{
+			bSavedPlaneConstraint =
+				Movement->bConstrainToPlane;
+
+			Movement->SetPlaneConstraintEnabled(false);
+
+			bVaultPlaneSuspended = true;
+		}
+	}
+	// 창문 넘기 종료
+	else if (bVaultPlaneSuspended)
+	{
+		Movement->RemoveRootMotionSource(CIVaultMotionName);
+
+		// 착지에 실패하여 떨어지는 중이라면
+		// 지면에 도착할 때까지 높이 이동을 허용한다.
+		if (Movement->MovementMode != MOVE_Falling)
+		{
+			Movement->SetPlaneConstraintEnabled(
+				bSavedPlaneConstraint
+			);
+
+			bVaultPlaneSuspended = false;
+		}
+	}
+}
+
+void ACatch_ItCharacter::UpdateVaultMovement()
+{
+	if (!HasAuthority() || !bVaultMoveInProgress)
+	{
+		return;
+	}
+
+	UCharacterMovementComponent* Movement =
+		GetCharacterMovement();
+
+	if (!Movement)
+	{
+		return;
+	}
+
+	const TSharedPtr<FRootMotionSource> VaultMotion =
+		Movement->GetRootMotionSource(CIVaultMotionName);
+
+	// 이동 완료 또는 제한 시간 초과 여부 확인
+	if (IsOutOfHealth() ||
+		!VaultMotion.IsValid() ||
+		VaultMotion->Status.HasFlag(
+			ERootMotionSourceStatusFlags::Finished) ||
+		GetWorld()->GetTimeSeconds() >= VaultMovementTimeout)
+	{
+		FinishVaultMovement();
+	}
+}
+
+void ACatch_ItCharacter::FinishVaultMovement()
+{
+	if (!HasAuthority() || !bVaultMoveInProgress)
+	{
+		return;
+	}
+
+	bVaultMoveInProgress = false;
+
+	UCharacterMovementComponent* Movement =
+		GetCharacterMovement();
+
+	if (!Movement)
+	{
+		return;
+	}
+
+	// 창문 넘기 이동 제거
+	Movement->RemoveRootMotionSource(CIVaultMotionName);
+	Movement->StopMovementImmediately();
+
+	bool bLandingValid = false;
+
+	// 현재 캐릭터 위치를 가져온다.
+	const FVector CurrentLocation = GetActorLocation();
+
+	// 높이를 제외한 수평 방향의 착지 위치 오차를 계산한다.
+	const float LandingDistanceSquared =
+		FVector::DistSquared2D(
+			CurrentLocation,
+			VaultTargetLocation
+		);
+
+	// 출발 위치보다 착지 위치에 가까운지 확인한다.
+	const bool bNearDestination =
+		LandingDistanceSquared <
+		FVector::DistSquared2D(
+			CurrentLocation,
+			VaultStartLocation
+		);
+
+	// 지나치게 큰 높이 차이가 발생했는지 확인한다.
+	const bool bValidHeight =
+		FMath::Abs(CurrentLocation.Z - VaultTargetLocation.Z)
+		<= VaultJumpHeight + 25.0f;
+
+	// 착지 위치에 충분히 가까워졌다면 위치를 보정한다.
+	if (bNearDestination &&
+		bValidHeight &&
+		LandingDistanceSquared <= FMath::Square(40.0f))
+	{
+		bLandingValid = TeleportTo(
+			VaultTargetLocation,
+			GetActorRotation(),
+			false,
+			false
+		);
+	}
+
+	// 이동 중 장애물에 막혔다면
+	// 반대편으로 강제 이동시키지 않고 출발 위치 복귀를 시도한다.
+	if (!bLandingValid)
+	{
+		bLandingValid = TeleportTo(
+			VaultStartLocation,
+			GetActorRotation(),
+			false,
+			false
+		);
+	}
+
+	// 탈락한 플레이어는 이동을 복구하지 않는다.
+	if (IsOutOfHealth())
+	{
+		Movement->DisableMovement();
+	}
+	else
+	{
+		Movement->SetMovementMode(
+			bLandingValid ? MOVE_Walking : MOVE_Falling
+		);
+	}
+
+	ForceNetUpdate();
 }
