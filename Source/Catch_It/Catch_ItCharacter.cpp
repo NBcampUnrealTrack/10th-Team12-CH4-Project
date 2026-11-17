@@ -1886,12 +1886,35 @@ void ACatch_ItCharacter::FinishVaultMovement()
 	Movement->RemoveRootMotionSource(CIVaultMotionName);
 	Movement->StopMovementImmediately();
 
-	// 착지 위치에 충분히 가까운 경우에만 위치를 정리한다.
 	bool bLandingValid = false;
 
-	if (FVector::DistSquared(
-		GetActorLocation(),
-		VaultTargetLocation) <= FMath::Square(25.0f))
+	// 현재 캐릭터 위치를 가져온다.
+	const FVector CurrentLocation = GetActorLocation();
+
+	// 높이를 제외한 수평 방향의 착지 위치 오차를 계산한다.
+	const float LandingDistanceSquared =
+		FVector::DistSquared2D(
+			CurrentLocation,
+			VaultTargetLocation
+		);
+
+	// 출발 위치보다 착지 위치에 가까운지 확인한다.
+	const bool bNearDestination =
+		LandingDistanceSquared <
+		FVector::DistSquared2D(
+			CurrentLocation,
+			VaultStartLocation
+		);
+
+	// 지나치게 큰 높이 차이가 발생했는지 확인한다.
+	const bool bValidHeight =
+		FMath::Abs(CurrentLocation.Z - VaultTargetLocation.Z)
+		<= VaultJumpHeight + 25.0f;
+
+	// 착지 위치에 충분히 가까워졌다면 위치를 보정한다.
+	if (bNearDestination &&
+		bValidHeight &&
+		LandingDistanceSquared <= FMath::Square(40.0f))
 	{
 		bLandingValid = TeleportTo(
 			VaultTargetLocation,
