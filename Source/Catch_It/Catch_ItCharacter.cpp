@@ -8,6 +8,8 @@
 
 #include "Interaction/CIInteractionComponent.h"
 #include "Engine/World.h"
+#include "Engine/Canvas.h"
+#include "Engine/CanvasRenderTarget2D.h"
 #include "DrawDebugHelpers.h"
 
 #include "Movement/CICharacterMovementComponent.h"
@@ -30,13 +32,7 @@
 #include "State/CIPlayerState.h"
 #include "State/CIGameStateBase.h"
 
-
-// =====================================================
-// 01. Constructor
-// =====================================================
-
-
-
+// 생성자
 ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCICharacterMovementComponent>(
 		ACharacter::CharacterMovementComponentName
@@ -247,7 +243,7 @@ void ACatch_ItCharacter::UpdateVisionMask()
 		TopDownCameraComponent->AddOrUpdateBlendable(VisionMaskInstance, 1.0f);
 	}
 
-	// 마우스 방향 회전이 끝난 뒤 위치와 방향을 갱신한다. 벽 충돌 검사는 하지 않는다.
+	// 마우스 방향 회전이 끝난 뒤 위치와 방향, 전방과 주변 장애물까지의 거리를 갱신.
 	const FVector Origin = GetActorLocation();
 	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
 	// 플레이어를 중심으로 원형 시야를 구현할 좌표.
@@ -258,12 +254,124 @@ void ACatch_ItCharacter::UpdateVisionMask()
 	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionNearRadius"), FMath::Max(0.0f, VisionNearRadius));
 	// 플레이어 전방 시야 범위.
 	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionForwardDistance"), FMath::Max(0.0f, VisionForwardDistance));
-	// 원형과 부채꼴 경계의 그라데이션 폭을 전달한다.
+	// 원형과 부채꼴 경계의 그라데이션 폭을 전달.
 	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionEdgeSoftness"), FMath::Max(0.0f, VisionEdgeSoftness));
+
+	UpdateVisionOcclusion(Origin, Forward);
+}
+
+void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVector& Forward)
+{
+	const int32 SampleCount = FMath::Clamp(VisionTraceSamples, 33, 721);
+	// 플레이어 전방 시야 거리.
+	const float TraceRange = FMath::Max(1.0f, VisionForwardDistance);
+	// 플레이어 주변 시야 거리.
+	const float CircleRange = FMath::Max(1.0f, VisionNearRadius);
+	// 첫 번째 행은 전방 90도, 두 번째 행은 주변 360도의 충돌 거리와 표면 방향.
+	VisionTraceData.SetNumUninitialized(SampleCount * 2);
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PlayerVision), true, this);
+	// 다른 플레이어의 캡슐, 메시, 부착물 때문에 시야가 잘리지 않도록 제외.
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		// 플레이어 캐릭터는 무시하도록 설정.
+		Params.AddIgnoredActor(*It);
+		TArray<AActor*> AttachedActors;
+		It->GetAttachedActors(AttachedActors, true, true);
+		Params.AddIgnoredActors(AttachedActors);
+	}
+
+	const FVector TraceStart = Origin + FVector(0.0f, 0.0f, VisionTraceHeightOffset);
+	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionTraceHeight"), TraceStart.Z);
+	const FVector Side(-Forward.Y, Forward.X, 0.0f);
+	for (int32 Index = 0; Index < SampleCount; ++Index)
+	{
+		// 플레이어 시야 각도.
+		const float Angle = FMath::DegreesToRadians(-45.0f + 90.0f * Index / (SampleCount - 1));
+		// 플레이어 시야 거리.
+		const FVector RayDirection = Forward * FMath::Cos(Angle) + Side * FMath::Sin(Angle);
+
+		FHitResult Hit;
+		// LineTrace를 쏴서 시야 범위 안에 물체 충돌 여부를 저장.
+		const bool bBlocked = GetWorld()->LineTraceSingleByChannel(
+			Hit, TraceStart, TraceStart + RayDirection * TraceRange, VisionTraceChannel, Params);
+
+		// 충돌했으면 첫 장애물까지, 아니면 최대 거리까지 시야 마스크 설정.
+		// 표면을 복원할 수 있도록 실제 충돌 거리와 충돌면의 법선을 함께 전달.
+		const float VisibleDistance = bBlocked ? FMath::Max(0.0f, Hit.Distance) : TraceRange;
+
+		const FVector Normal = bBlocked ? Hit.ImpactNormal.GetSafeNormal() : FVector::ZeroVector;
+		// R은 정규화된 거리, GBA는 -1~1 법선을 0~1로 변환한 값. 무충돌은 (0.5, 0.5, 0.5).
+		VisionTraceData[Index] = FLinearColor(FMath::Clamp(VisibleDistance / TraceRange, 0.0f, 1.0f),
+			Normal.X * 0.5f + 0.5f, Normal.Y * 0.5f + 0.5f, Normal.Z * 0.5f + 0.5f);
+		// 주변 시야는 바라보는 방향과 무관하게 월드 XY 평면 전체를 검사.
+		// 마지막 방향 다음에는 첫 방향으로 이어지므로 360도 끝점을 중복하지 않는다.
+		const float CircleAngle = 2.0f * PI * Index / SampleCount;
+		const FVector CircleDirection(FMath::Cos(CircleAngle), FMath::Sin(CircleAngle), 0.0f);
+
+		FHitResult CircleHit;
+		const bool bCircleBlocked = GetWorld()->LineTraceSingleByChannel(
+			CircleHit, TraceStart, TraceStart + CircleDirection * CircleRange, VisionTraceChannel, Params);
+		const float CircleDistance = bCircleBlocked ? FMath::Max(0.0f, CircleHit.Distance) : CircleRange;
+		const FVector CircleNormal = bCircleBlocked ? CircleHit.ImpactNormal.GetSafeNormal() : FVector::ZeroVector;
+		VisionTraceData[SampleCount + Index] = FLinearColor(FMath::Clamp(CircleDistance / CircleRange, 0.0f, 1.0f),
+			CircleNormal.X * 0.5f + 0.5f, CircleNormal.Y * 0.5f + 0.5f, CircleNormal.Z * 0.5f + 0.5f);
+	}
+
+	if (!VisionTraceTarget || VisionTraceTarget->SizeX != SampleCount || VisionTraceTarget->SizeY != 2)
+	{
+		if (VisionTraceTarget)
+		{
+			VisionTraceTarget->OnCanvasRenderTargetUpdate.RemoveDynamic(this, &ThisClass::DrawVisionTraceDistances);
+		}
+		VisionTraceTarget = UCanvasRenderTarget2D::CreateCanvasRenderTarget2D(
+			this, UCanvasRenderTarget2D::StaticClass(), SampleCount, 2);
+		if (!VisionTraceTarget)
+		{
+			return;
+		}
+		// 거리와 법선 데이터이므로 색상 감마 보정, 보간, 밉맵을 사용하지 않는다.
+		VisionTraceTarget->RenderTargetFormat = RTF_RGBA16f;
+		VisionTraceTarget->bForceLinearGamma = true;
+		VisionTraceTarget->TargetGamma = 1.0f;
+		VisionTraceTarget->Filter = TF_Nearest;
+		VisionTraceTarget->bAutoGenerateMips = false;
+		VisionTraceTarget->ClearColor = FLinearColor::Black;
+		VisionTraceTarget->OnCanvasRenderTargetUpdate.AddDynamic(this, &ThisClass::DrawVisionTraceDistances);
+		VisionTraceTarget->UpdateResource();
+		VisionMaskInstance->SetTextureParameterValue(TEXT("VisionTraceDistances"), VisionTraceTarget);
+	}
+	else
+	{
+		// 매 프레임 새 텍스처를 할당하지 않고 기존 리소스에 거리만 다시 기록한다.
+		VisionTraceTarget->FastUpdateResource();
+	}
+	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionTraceSampleCount"), SampleCount);
+}
+
+void ACatch_ItCharacter::DrawVisionTraceDistances(UCanvas* Canvas, int32 Width, int32 Height)
+{
+	if (!Canvas || VisionTraceData.Num() != Width * Height)
+	{
+		return;
+	}
+	for (int32 Index = 0; Index < VisionTraceData.Num(); ++Index)
+	{
+		const FLinearColor& TraceData = VisionTraceData[Index];
+		Canvas->K2_DrawTexture(nullptr, FVector2D(Index % Width, Index / Width), FVector2D(1.0f, 1.0f),
+			FVector2D::ZeroVector, FVector2D::UnitVector, TraceData, BLEND_Opaque);
+	}
 }
 
 void ACatch_ItCharacter::RemoveVisionMask()
 {
+	// Chasing 종료나 소유권 해제 시 전방과 주변 검사에 사용한 임시 리소스도 정리.
+	if (VisionTraceTarget)
+	{
+		VisionTraceTarget->OnCanvasRenderTargetUpdate.RemoveDynamic(this, &ThisClass::DrawVisionTraceDistances);
+		VisionTraceTarget = nullptr;
+		VisionTraceData.Reset();
+	}
 	if (VisionMaskInstance)
 	{
 		if (TopDownCameraComponent)
@@ -392,8 +500,6 @@ void ACatch_ItCharacter::OnInteractReleased()
 
 void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 {
-
-	// 탈락한 캐릭터는 이동할 수 없다.
 	if (IsOutOfHealth())
 	{
 		return;
@@ -447,6 +553,7 @@ void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 {
 	APlayerController* PlayerController =
 		Cast<APlayerController>(GetController());
+
 	if (IsOutOfHealth())
 	{
 		return;
@@ -727,6 +834,7 @@ void ACatch_ItCharacter::HandlePlayerRoleChanged(
 
 		break;
 	}
+
 	// 역할과 외형 데이터의 복제 순서가 달라도 정상 적용되도록 한다.
 	// PlayerState가 이미 외형 정보를 가지고 있다면 즉시 적용한다.
 	if (const ACIPlayerState* CIPlayerState =
@@ -793,12 +901,22 @@ void ACatch_ItCharacter::ApplyHealthDamage(int32 DamageAmount)
 	{
 		// 서버에서 탈락한 캐릭터의 이동을 즉시 정지한다.
 		ApplyEliminationMovementLock();
+
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Health] %s HP Reached Zero"),
+			*GetName()
+		);
+
+		// 추후 사망, 기절 또는 게임 종료 시스템과 연결한다.
 	}
 }
 
 void ACatch_ItCharacter::OnRep_CurrentHealth()
 {
-	// 기존 HUD 갱신 이벤트 유지
+	// 서버에서 변경된 체력이 클라이언트에 복제되면 호출.
+	// HUD에 현재 체력과 최대 체력을 전달.
 	OnHealthChanged.Broadcast(CurrentHealth, MaxHealth);
 
 	// 서버에서 복제된 체력이 0이면 클라이언트에서도 이동을 정지한다.
@@ -806,6 +924,15 @@ void ACatch_ItCharacter::OnRep_CurrentHealth()
 	{
 		ApplyEliminationMovementLock();
 	}
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[Health] Replicated - %s : %d / %d"),
+		*GetName(),
+		CurrentHealth,
+		MaxHealth
+	);
 }
 
 bool ACatch_ItCharacter::IsOutOfHealth() const
@@ -852,6 +979,7 @@ void ACatch_ItCharacter::OnAttack()
 	{
 		return;
 	}
+
 	// 자신이 조종하는 캐릭터만 입력 처리
 	if (!IsLocallyControlled() || !GetWorld())
 	{
@@ -1321,6 +1449,7 @@ void ACatch_ItCharacter::OnUseItem()
 	{
 		return;
 	}
+
 	// 경찰과 도둑 모두 사용할 수 있는 공통 입력
 	// 실제 아이템 사용 및 인벤토리 확인은 추후 연결한다.
 	UE_LOG(
