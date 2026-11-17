@@ -1,5 +1,18 @@
-﻿
-// Copyright Epic Games, Inc. All Rights Reserved.
+﻿// Copyright Epic Games, Inc. All Rights Reserved.
+
+/**
+CTRL + F를 사용하면 편함
+
+생성자 및 엔진 기본 함수
+상호작용 연출          플레이어 시야 데이터 및 갱신
+플레이어 역할          Enhanced Input
+플레이어 체력          WASD 이동
+카메라 접근            마우스 방향 회전 / 네트워크 동기화
+창문 넘기             플레이어 역할 및 외형
+카메라 컴포넌트        체력 동기화 및 탈락 처리
+플레이어 시야 설정     경찰 근접 공격
+상호작용 애니메이션    피격 애니메이션
+창문 넘기            아이템 / 상호작용**/
 
 #pragma once
 
@@ -8,7 +21,7 @@
 #include "GameMode/CITypes.h"
 #include "Catch_ItCharacter.generated.h"
 
-// 필요한 타입만 미리 선언하고
+// 전방 선언
 class UCameraComponent;
 class USpringArmComponent;
 class UInputAction;
@@ -21,7 +34,7 @@ class UCanvasRenderTarget2D;
 struct FInputActionValue;
 
 
-// [체력 시스템 추가]
+// 체력 변경 이벤트
 // 체력이 변경되었을 때 HUD에 현재 체력과 최대 체력을 전달한다.
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
     FOnCharacterHealthChanged,
@@ -35,7 +48,8 @@ class ACatch_ItCharacter : public ACharacter
     GENERATED_BODY()
 
 public:
-    // 생성자 / 엔진 기본 함수
+    //------------------------생성자 및 엔진 기본 함수------------------------
+
     ACatch_ItCharacter(
         const FObjectInitializer& ObjectInitializer
     );
@@ -45,17 +59,21 @@ public:
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     virtual void PossessedBy(AController* NewController) override;
+
     // PlayerState가 서버에서 복제되어 Character에 연결되었을 때 호출된다.
     virtual void OnRep_PlayerState() override;
-    // Character가 입력을 받을 때 인풋액션에 연결.
+
+    // 캐릭터가 입력을 입력 액션(인풋액션)에 연결한다.
     virtual void SetupPlayerInputComponent(
         class UInputComponent* PlayerInputComponent
     ) override;
 
-    // ReplicatedFacingYaw를 다른 Client에게 전달하기 위해 필요하다.
+    // 클라이언트에 복제할 속성을 등록한다.
     virtual void GetLifetimeReplicatedProps(
         TArray<FLifetimeProperty>& OutLifetimeProps
     ) const override;
+
+    //------------------------상호작용 연출------------------------
 
     // F키를 놓았을 때 진행 중인 탈출 상호작용을 취소한다.
     void StopInteract();
@@ -66,11 +84,14 @@ public:
     // 서버가 승인한 가구 수색 애니메이션을 시작한다.
     void PlaySearchAnimationFromServer();
 
-    // Character에서는 기능 분기를 편하게 하기 위해 캐싱(?)해서 사용한다.
+    //------------------------플레이어 역할------------------------
+
+    // 현재 플레이어 역할을 캐싱한다.
     UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Player Role")
     ECIPlayerRole CurrentPlayerRole = ECIPlayerRole::None;
     
-    // [체력 시스템 추가] Character Health
+    //------------------------플레이어 체력------------------------
+
     // 캐릭터 최대 체력
     // 현재 HUD의 하트가 2개이므로 기본값을 2로 설정한다.
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Health",
@@ -89,13 +110,15 @@ public:
     FOnCharacterHealthChanged OnHealthChanged;
 
     // 서버에서 캐릭터의 체력을 감소시킨다.
-    // 실제 서버 권한 검사는 CPP에서 처리한다.
+    // 실제 서버 권한 검사는 구현부(CPP)에서 처리한다.
     UFUNCTION(BlueprintCallable, Category = "Health")
     void ApplyHealthDamage(int32 DamageAmount);
 
     // 현재 체력이 0인지 확인한다.
     UFUNCTION(BlueprintPure, Category = "Health")
     bool IsOutOfHealth() const;
+
+    //------------------------카메라 접근------------------------
 
     FORCEINLINE UCameraComponent* GetTopDownCameraComponent() const
     {
@@ -106,6 +129,8 @@ public:
     {
         return CameraBoom;
     }
+
+    //------------------------창문 넘기------------------------
 
     // 서버에서 창문 넘기 이동을 시작한다.
     bool BeginVaultMovement(const FVector& Destination);
@@ -120,8 +145,9 @@ public:
     ) override;
 
 private:
-    // 카메라 컴포넌트
-    // 탑 다운 카메라 제작하기
+    //------------------------카메라 컴포넌트------------------------
+    
+    // 탑 뷰 카메라 
     UPROPERTY(
         VisibleAnywhere,
         BlueprintReadOnly,
@@ -130,7 +156,7 @@ private:
     )
     UCameraComponent* TopDownCameraComponent;
 
-    // 캐릭터와 카메라 사이의 거리 유지하기
+    // 캐릭터와 카메라 사이의 거리를 유지하는 스프링 암
     UPROPERTY(
         VisibleAnywhere,
         BlueprintReadOnly,
@@ -140,11 +166,13 @@ private:
     USpringArmComponent* CameraBoom;
 
 protected:
-    // 내 카메라에서만 사용하는 시야 마스크.
+    //------------------------플레이어 시야 설정------------------------
+    
+    // 로컬 플레이어의 카메라에 적용되는 시야 마스크 머터리얼
     UPROPERTY(EditDefaultsOnly, Category = "Player Vision")
     TObjectPtr<UMaterialInterface> VisionMaskMaterial;
 
-    // 캐릭터 뒤쪽도 볼 수 있는 주변 원형 시야의 최대 반경(cm).
+    // 캐릭터 뒤쪽을 포함하는 주변 원형 시야의 최대 반경(cm).
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision", meta = (ClampMin = "0.0", Units = "cm"))
     float VisionNearRadius = 200.0f;
 
@@ -162,19 +190,20 @@ protected:
     int32 VisionTraceSamples = 361;
 
     // 캐릭터 중심 높이를 기준으로 한 검사 높이(cm).
-    // 낮은 가구 위로 볼 때 조절.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision|Wall Occlusion", meta = (Units = "cm"))
     float VisionTraceHeightOffset = 0.0f;
 
-    // 이 채널을 Block하는 벽과 문이 전방 및 주변 시야를 막는다.
+    // 이 채널을 차단하는 벽과 문이 전방 및 주변 시야를 막는다.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision|Wall Occlusion")
     TEnumAsByte<ECollisionChannel> VisionTraceChannel = ECC_Visibility;
+
+    //------------------------상호작용 애니메이션------------------------
 
     // 서버에서 모든 클라이언트로 수색 애니메이션 재생을 전달한다.
     UFUNCTION(NetMulticast, Reliable)
     void MulticastPlaySearchAnimation();
 
-    // 실제 Animation Montage는 캐릭터 Blueprint에서 재생한다.
+    // 수색 애니메이션 몽타주는 캐릭터 Blueprint에서 재생한다.
     UFUNCTION(BlueprintImplementableEvent, Category = "Animation|Interaction")
     void BP_PlaySearchAnimation();
 
@@ -187,11 +216,15 @@ protected:
     void BP_SetEscapeHoldAnimation(bool bStart);
 
 private:
+    //------------------------플레이어 시야 데이터 및 갱신------------------------
+
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> VisionMaskInstance;
+
     // 전방(첫 행)과 주변(둘째 행)의 충돌 거리와 표면 방향을 저장하는 실행 중 전용 텍스처.
     UPROPERTY(Transient)
     TObjectPtr<UCanvasRenderTarget2D> VisionTraceTarget;
+
     // R: 정규화된 충돌 거리, GBA: 0~1로 변환한 충돌면 법선.
     TArray<FLinearColor> VisionTraceData;
 
@@ -206,16 +239,10 @@ private:
     void RemoveVisionMask();
 
 protected:
-    // =====================================================
-    // Enhanced Input
-    // =====================================================
+    //------------------------Enhanced Input------------------------
 
-    /**
-     * WASD 이동에 사용되는 Enhanced Input Action.
-     *
-     * Blueprint의 Character에서 IA_Move를 지정해야 한다. (이거 설정 안 하고 왜 안 됨? 이라는 말은 ㄴㄴ 요)
-     * Value Type은 Axis2D를 사용해야하고
-     */
+    
+    //WASD 이동에 사용되는 Enhanced Input Action.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
     UInputAction* MoveAction;
 
@@ -231,20 +258,16 @@ protected:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
     UInputAction* UseItemAction;
 
-    // [신규] 경찰 / 도둑 공통 상호작용
+    // 경찰 / 도둑 공통 상호작용
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Input")
     UInputAction* InteractAction;
 
-    // =====================================================
-    // WASD 이동
-    // =====================================================
+    //------------------------WASD 이동------------------------
 
     // IA_Move 입력을 받아 WASD 이동을 처리하시고요
     void Move(const FInputActionValue& Value);
 
-    // =====================================================
-    // 마우스 방향 회전 / 네트워크 동기화
-    // =====================================================
+    //------------------------마우스 방향 회전 / 네트워크 동기화------------------------
 
     // 서버가 가지고 있는 캐릭터의 현재 바라보는 방향.
     UPROPERTY(ReplicatedUsing = OnRep_FacingYaw)
@@ -281,8 +304,8 @@ protected:
     // 공격 입력 직전에도 사용할 수 있도록 마지막 마우스 목표 방향 보관
     float LastValidMouseAimYaw = 0.0f;
 
+    //------------------------플레이어 역할 및 외형------------------------
 
-    // 경찰 / 도둑 역할
     // 현재 Character와 CIPlayerState를 연결한다.
     void InitializePlayerRole();
 
@@ -308,7 +331,8 @@ protected:
         int32 HairColorId
     );
 
-    // [체력 시스템 추가] Health Replication
+    //------------------------체력 동기화 및 탈락 처리------------------------
+
     // 서버에서 변경한 체력이 클라이언트에 복제되면 호출된다.
     // HUD에 체력 변경 사실을 알리는 데 사용한다.
     UFUNCTION()
@@ -317,6 +341,8 @@ protected:
     // 체력 0이 확정된 캐릭터의 이동을 정지한다.
     void ApplyEliminationMovementLock();
 
+    //------------------------경찰 근접 공격------------------------
+    
     // 경찰 근접공격
     void OnAttack();
 
@@ -356,6 +382,8 @@ protected:
     // 로컬 공격 연출 중복 실행 방지용 시간
     float LastLocalPoliceAttackTime = -1000.0f;
 
+    //------------------------피격 애니메이션------------------------
+
     // 서버에서 확정된 피격 연출을 모든 관련 클라이언트에 전달한다.
     UFUNCTION(NetMulticast, Reliable)
     void MulticastPlayHitAnimation();
@@ -363,6 +391,8 @@ protected:
     // 실제 피격 Montage 재생은 Character Blueprint에서 처리한다.
     UFUNCTION(BlueprintImplementableEvent, Category = "Animation|Hit")
     void BP_PlayHitAnimation();
+
+    //------------------------창문 넘기------------------------
 
     // 서버에서 승인한 창문 넘기 연출을 모든 클라이언트에 전달한다.
     UFUNCTION(NetMulticast, Reliable)
@@ -432,9 +462,7 @@ protected:
     // 서버에서 마지막으로 창문 넘기에 성공한 시간
     float LastSuccessfulVaultTime = -1000.0f;
 
-    // =====================================================
-    // 아이템 / 상호작용
-    // =====================================================
+    //------------------------아이템 / 상호작용------------------------
 
     void OnUseItem();
     void OnInteract();
