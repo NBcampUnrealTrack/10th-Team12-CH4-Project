@@ -55,16 +55,14 @@
 #include "State/CIPlayerState.h"
 #include "State/CIGameStateBase.h"
 
- // =====================================================
- // [01] 창문 넘기 공통 식별자
- // =====================================================
+//------------------------[01] 창문 넘기 공통 식별자------------------------
 
  // 창문 넘기 Root Motion Source의 중복 검사, 조회 및 제거에 사용한다.
 static const FName CIVaultMotionName(TEXT("CI_Vault"));
 
-// =====================================================
-// [02] 생성자 및 엔진 기본 함수
-// =====================================================
+
+//------------------------[02] 생성자 및 엔진 기본 함수------------------------
+
 
 ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCICharacterMovementComponent>(
@@ -218,9 +216,8 @@ void ACatch_ItCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-// =====================================================
-// [03] 플레이어 시야 데이터 및 갱신
-// =====================================================
+
+//------------------------[03] 플레이어 시야 데이터 및 갱신------------------------
 
 void ACatch_ItCharacter::UpdateVisionMask()
 {
@@ -405,9 +402,7 @@ void ACatch_ItCharacter::RemoveVisionMask()
 	}
 }
 
-// =====================================================
-// [04] Enhanced Input
-// =====================================================
+//------------------------[04] Enhanced Input------------------------
 
 void ACatch_ItCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
@@ -488,9 +483,7 @@ void ACatch_ItCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	);
 }
 
-// =====================================================
-// [05] 네트워크 복제 설정
-// =====================================================
+//------------------------[05] 네트워크 복제 설정------------------------
 
 void ACatch_ItCharacter::GetLifetimeReplicatedProps(
 	TArray<FLifetimeProperty>& OutLifetimeProps
@@ -508,9 +501,7 @@ void ACatch_ItCharacter::GetLifetimeReplicatedProps(
 	DOREPLIFETIME(ACatch_ItCharacter, CurrentHealth);
 }
 
-// =====================================================
-// [06] 상호작용 입력 해제
-// =====================================================
+//------------------------[06] 상호작용 입력 해제------------------------
 
 void ACatch_ItCharacter::OnInteractReleased()
 {
@@ -527,9 +518,7 @@ void ACatch_ItCharacter::OnInteractReleased()
 	}
 }
 
-// =====================================================
-// [07] WASD 이동
-// =====================================================
+//------------------------[07] WASD 이동------------------------
 
 void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 {
@@ -578,9 +567,8 @@ void ACatch_ItCharacter::Move(const FInputActionValue& Value)
 	}
 }
 
-// =====================================================
-// [08] 마우스 방향 회전 / 네트워크 동기화
-// =====================================================
+
+//------------------------[08] 마우스 방향 회전 / 네트워크 동기화------------------------
 
 void ACatch_ItCharacter::UpdateMouseFacing(float DeltaSeconds)
 {
@@ -753,9 +741,7 @@ void ACatch_ItCharacter::OnRep_FacingYaw()
 	}
 }
 
-// =====================================================
-// [09] 플레이어 역할 및 외형
-// =====================================================
+//------------------------[09] 플레이어 역할 및 외형------------------------
 
 void ACatch_ItCharacter::InitializePlayerRole()
 {
@@ -850,9 +836,8 @@ void ACatch_ItCharacter::HandlePlayerRoleChanged(
 	}
 }
 
-// =====================================================
-// [10] 플레이어 체력 / 동기화 및 탈락 처리
-// =====================================================
+
+//------------------------[10] 플레이어 체력 / 동기화 및 탈락 처리------------------------
 
 void ACatch_ItCharacter::ApplyHealthDamage(int32 DamageAmount)
 {
@@ -980,9 +965,9 @@ void ACatch_ItCharacter::ApplyEliminationMovementLock()
 	}
 }
 
-// =====================================================
-// [11] 경찰 근접 공격
-// =====================================================
+
+//------------------------[11] 경찰 근접 공격------------------------
+
 
 void ACatch_ItCharacter::OnAttack()
 {
@@ -1261,9 +1246,9 @@ void ACatch_ItCharacter::MulticastPlayPoliceAttack_Implementation(float AttackAi
 	ShowPoliceAttackVisual(AttackAimYaw);
 }
 
-// =====================================================
-// [12] 창문 넘기 입력 및 서버 검증
-// =====================================================
+
+//------------------------[12] 창문 넘기 입력 및 서버 검증------------------------
+
 
 void ACatch_ItCharacter::OnVault()
 {
@@ -1400,9 +1385,7 @@ void ACatch_ItCharacter::ServerTryVault_Implementation()
 	);
 }
 
-// =====================================================
-// [13] 아이템 / 상호작용
-// =====================================================
+//------------------------[13] 아이템 / 상호작용------------------------
 
 void ACatch_ItCharacter::OnUseItem()
 {
@@ -1466,9 +1449,8 @@ void ACatch_ItCharacter::OnInteract()
 	);
 }
 
-// =====================================================
-// [14] 가구 수색 애니메이션
-// =====================================================
+//------------------------[14] 가구 수색 애니메이션------------------------
+
 
 void ACatch_ItCharacter::PlaySearchAnimationFromServer()
 {
@@ -1491,9 +1473,7 @@ void ACatch_ItCharacter::MulticastPlaySearchAnimation_Implementation()
 	BP_PlaySearchAnimation();
 }
 
-// =====================================================
-// [15] 피격 애니메이션
-// =====================================================
+//------------------------[15] 피격 애니메이션------------------------
 
 void ACatch_ItCharacter::MulticastPlayHitAnimation_Implementation()
 {
@@ -1505,9 +1485,7 @@ void ACatch_ItCharacter::MulticastPlayHitAnimation_Implementation()
 	BP_PlayHitAnimation();
 }
 
-// =====================================================
-// [16] 창문 넘기 애니메이션 및 소유 클라이언트 이동
-// =====================================================
+//------------------------[16] 창문 넘기 애니메이션 및 소유 클라이언트 이동------------------------
 
 void ACatch_ItCharacter::MulticastPlayVaultAnimation_Implementation(
 	float Distance,
@@ -1540,9 +1518,8 @@ void ACatch_ItCharacter::MulticastPlayVaultAnimation_Implementation(
 	BP_PlayVaultAnimation();
 }
 
-// =====================================================
-// [17] 탈출구 상호작용 연출
-// =====================================================
+
+//------------------------[17] 탈출구 상호작용 연출------------------------
 
 void ACatch_ItCharacter::SetEscapeHoldAnimationFromServer(bool bStart)
 {
@@ -1571,9 +1548,8 @@ void ACatch_ItCharacter::MulticastSetEscapeHoldAnimation_Implementation(
 	BP_SetEscapeHoldAnimation(bStart);
 }
 
-// =====================================================
-// [18] 창문 넘기 이동 및 착지 처리
-// =====================================================
+
+//------------------------[18] 창문 넘기 이동 및 착지 처리------------------------
 
 bool ACatch_ItCharacter::IsVaulting() const
 {
