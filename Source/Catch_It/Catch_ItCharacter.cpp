@@ -32,13 +32,7 @@
 #include "State/CIPlayerState.h"
 #include "State/CIGameStateBase.h"
 
-
-// =====================================================
-// 01. Constructor
-// =====================================================
-
-
-
+// 생성자
 ACatch_ItCharacter::ACatch_ItCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCICharacterMovementComponent>(
 		ACharacter::CharacterMovementComponentName
@@ -249,7 +243,7 @@ void ACatch_ItCharacter::UpdateVisionMask()
 		TopDownCameraComponent->AddOrUpdateBlendable(VisionMaskInstance, 1.0f);
 	}
 
-	// 마우스 방향 회전이 끝난 뒤 위치와 방향, 전방 장애물까지의 거리를 갱신.
+	// 마우스 방향 회전이 끝난 뒤 위치와 방향, 전방과 주변 장애물까지의 거리를 갱신.
 	const FVector Origin = GetActorLocation();
 	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
 	// 플레이어를 중심으로 원형 시야를 구현할 좌표.
@@ -269,13 +263,18 @@ void ACatch_ItCharacter::UpdateVisionMask()
 void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVector& Forward)
 {
 	const int32 SampleCount = FMath::Clamp(VisionTraceSamples, 33, 721);
+	// 플레이어 전방 시야 거리.
 	const float TraceRange = FMath::Max(1.0f, VisionForwardDistance);
-	VisionTraceDistances.SetNumUninitialized(SampleCount);
+	// 플레이어 주변 시야 거리.
+	const float CircleRange = FMath::Max(1.0f, VisionNearRadius);
+	// 첫 번째 행은 전방 90도, 두 번째 행은 주변 360도의 충돌 거리.
+	VisionTraceDistances.SetNumUninitialized(SampleCount * 2);
 
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(PlayerVision), true, this);
-	// 다른 플레이어의 캡슐, 메시, 부착물 때문에 시야가 잘리지 않도록 제외한다.
+	// 다른 플레이어의 캡슐, 메시, 부착물 때문에 시야가 잘리지 않도록 제외.
 	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
 	{
+		// 플레이어 캐릭터는 무시하도록 설정.
 		Params.AddIgnoredActor(*It);
 		TArray<AActor*> AttachedActors;
 		It->GetAttachedActors(AttachedActors, true, true);
@@ -286,24 +285,41 @@ void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVec
 	const FVector Side(-Forward.Y, Forward.X, 0.0f);
 	for (int32 Index = 0; Index < SampleCount; ++Index)
 	{
+		// 플레이어 시야 각도.
 		const float Angle = FMath::DegreesToRadians(-45.0f + 90.0f * Index / (SampleCount - 1));
+		// 플레이어 시야 거리.
 		const FVector RayDirection = Forward * FMath::Cos(Angle) + Side * FMath::Sin(Angle);
+
 		FHitResult Hit;
+		// LineTrace를 쏴서 시야 범위 안에 물체 충돌 여부를 저장.
 		const bool bBlocked = GetWorld()->LineTraceSingleByChannel(
 			Hit, TraceStart, TraceStart + RayDirection * TraceRange, VisionTraceChannel, Params);
-		// 충돌했으면 첫 장애물까지, 아니면 최대 거리까지 보인다. 정밀도 오차는 안쪽으로 보정한다.
+
+		// 충돌했으면 첫 장애물까지, 아니면 최대 거리까지 시야 마스크 설정.
+		// 정밀도 오차는 안쪽으로 보정.
 		const float VisibleDistance = bBlocked ? FMath::Max(0.0f, Hit.Distance - 1.0f) : TraceRange;
+
 		VisionTraceDistances[Index] = FMath::Clamp(VisibleDistance / TraceRange, 0.0f, 1.0f);
+		// 주변 시야는 바라보는 방향과 무관하게 월드 XY 평면 전체를 검사.
+		// 마지막 방향 다음에는 첫 방향으로 이어지므로 360도 끝점을 중복하지 않는다.
+		const float CircleAngle = 2.0f * PI * Index / SampleCount;
+		const FVector CircleDirection(FMath::Cos(CircleAngle), FMath::Sin(CircleAngle), 0.0f);
+
+		FHitResult CircleHit;
+		const bool bCircleBlocked = GetWorld()->LineTraceSingleByChannel(
+			CircleHit, TraceStart, TraceStart + CircleDirection * CircleRange, VisionTraceChannel, Params);
+		const float CircleDistance = bCircleBlocked ? FMath::Max(0.0f, CircleHit.Distance - 1.0f) : CircleRange;
+		VisionTraceDistances[SampleCount + Index] = FMath::Clamp(CircleDistance / CircleRange, 0.0f, 1.0f);
 	}
 
-	if (!VisionTraceTarget || VisionTraceTarget->SizeX != SampleCount)
+	if (!VisionTraceTarget || VisionTraceTarget->SizeX != SampleCount || VisionTraceTarget->SizeY != 2)
 	{
 		if (VisionTraceTarget)
 		{
 			VisionTraceTarget->OnCanvasRenderTargetUpdate.RemoveDynamic(this, &ThisClass::DrawVisionTraceDistances);
 		}
 		VisionTraceTarget = UCanvasRenderTarget2D::CreateCanvasRenderTarget2D(
-			this, UCanvasRenderTarget2D::StaticClass(), SampleCount, 1);
+			this, UCanvasRenderTarget2D::StaticClass(), SampleCount, 2);
 		if (!VisionTraceTarget)
 		{
 			return;
@@ -329,21 +345,21 @@ void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVec
 
 void ACatch_ItCharacter::DrawVisionTraceDistances(UCanvas* Canvas, int32 Width, int32 Height)
 {
-	if (!Canvas || VisionTraceDistances.Num() != Width)
+	if (!Canvas || VisionTraceDistances.Num() != Width * Height)
 	{
 		return;
 	}
-	for (int32 Index = 0; Index < Width; ++Index)
+	for (int32 Index = 0; Index < VisionTraceDistances.Num(); ++Index)
 	{
 		const float Distance = VisionTraceDistances[Index];
-		Canvas->K2_DrawTexture(nullptr, FVector2D(Index, 0.0f), FVector2D(1.0f, Height),
+		Canvas->K2_DrawTexture(nullptr, FVector2D(Index % Width, Index / Width), FVector2D(1.0f, 1.0f),
 			FVector2D::ZeroVector, FVector2D::UnitVector, FLinearColor(Distance, Distance, Distance, 1.0f), BLEND_Opaque);
 	}
 }
 
 void ACatch_ItCharacter::RemoveVisionMask()
 {
-	// Chasing 종료나 소유권 해제 시 전방 검사에 사용한 임시 리소스도 정리한다.
+	// Chasing 종료나 소유권 해제 시 전방과 주변 검사에 사용한 임시 리소스도 정리.
 	if (VisionTraceTarget)
 	{
 		VisionTraceTarget->OnCanvasRenderTargetUpdate.RemoveDynamic(this, &ThisClass::DrawVisionTraceDistances);

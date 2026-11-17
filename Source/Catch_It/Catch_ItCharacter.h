@@ -1,6 +1,6 @@
 ﻿
 // Copyright Epic Games, Inc. All Rights Reserved.
-// 혼잣말이 조금 많을 수도 있음
+
 #pragma once
 
 #include "CoreMinimal.h"
@@ -29,18 +29,6 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
     int32, InMaxHealth
 );
 
-
-/**
- * 현재 담당 기능입니다~~ 0o0
- * - Top Down 카메라
- * - WASD 이동
- *
- * 추후 추가 예정해야 하는데 아~ 졸라게 어려워질지도~
- * - 마우스 커서 방향 바라보기
- * - 캐릭터 역할(경찰 / 도둑)
- * - 상호작용
- */
-
 UCLASS(abstract)
 class ACatch_ItCharacter : public ACharacter
 {
@@ -59,7 +47,7 @@ public:
     virtual void PossessedBy(AController* NewController) override;
     // PlayerState가 서버에서 복제되어 Character에 연결되었을 때 호출된다.
     virtual void OnRep_PlayerState() override;
-    // Character가 입력을 받을 때 인풋액션에 연결
+    // Character가 입력을 받을 때 인풋액션에 연결.
     virtual void SetupPlayerInputComponent(
         class UInputComponent* PlayerInputComponent
     ) override;
@@ -139,11 +127,11 @@ private:
     USpringArmComponent* CameraBoom;
 
 protected:
-    // 내 카메라에서만 사용하는 시야 마스크. 다른 플레이어와 값이 공유되지 않는다.
+    // 내 카메라에서만 사용하는 시야 마스크.
     UPROPERTY(EditDefaultsOnly, Category = "Player Vision")
     TObjectPtr<UMaterialInterface> VisionMaskMaterial;
 
-    // 캐릭터 뒤쪽도 볼 수 있는 주변 원형 시야의 반경(cm).
+    // 캐릭터 뒤쪽도 볼 수 있는 주변 원형 시야의 최대 반경(cm).
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision", meta = (ClampMin = "0.0", Units = "cm"))
     float VisionNearRadius = 200.0f;
 
@@ -151,19 +139,21 @@ protected:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision", meta = (ClampMin = "0.0", Units = "cm"))
     float VisionForwardDistance = 1500.0f;
 
-    // 시야 경계 안쪽에서 서서히 어두워지는 폭(cm). 0이면 선명한 경계를 사용한다.
+    // 시야 경계 안쪽에서 서서히 어두워지는 폭(cm). 0이면 선명한 경계를 사용.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision", meta = (ClampMin = "0.0", Units = "cm"))
     float VisionEdgeSoftness = 75.0f;
 
-    // 전방 90도를 나누어 검사할 개수. 361개이면 0.25도 간격.
+    // 각 시야별 검사 개수.
+    // 각도를 361 등분해서 검사.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision|Wall Occlusion", meta = (ClampMin = "33", ClampMax = "721"))
     int32 VisionTraceSamples = 361;
 
-    // 캐릭터 중심 높이를 기준으로 한 검사 높이(cm). 낮은 가구 위로 볼 때 조절.
+    // 캐릭터 중심 높이를 기준으로 한 검사 높이(cm).
+    // 낮은 가구 위로 볼 때 조절.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision|Wall Occlusion", meta = (Units = "cm"))
     float VisionTraceHeightOffset = 0.0f;
 
-    // 이 채널을 Block하는 벽과 문이 전방 시야를 막는다. 플레이어는 별도로 제외.
+    // 이 채널을 Block하는 벽과 문이 전방 및 주변 시야를 막는다.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision|Wall Occlusion")
     TEnumAsByte<ECollisionChannel> VisionTraceChannel = ECC_Visibility;
 
@@ -178,12 +168,13 @@ protected:
 private:
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> VisionMaskInstance;
-    // 각 방향의 충돌 거리를 저장하는 실행 중 전용 텍스처. 에셋 파일은 만들지 않는다.
+    // 전방(첫 행)과 주변(둘째 행)의 충돌 거리를 저장하는 실행 중 전용 텍스처.
     UPROPERTY(Transient)
     TObjectPtr<UCanvasRenderTarget2D> VisionTraceTarget;
-
+    // 전방(첫 행)과 주변(둘째 행)의 충돌 거리를 저장하는 배열.
     TArray<float> VisionTraceDistances;
 
+    //
     void UpdateVisionOcclusion(const FVector& Origin, const FVector& Forward);
 
     UFUNCTION()
