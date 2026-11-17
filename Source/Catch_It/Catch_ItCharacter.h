@@ -15,6 +15,8 @@ class UInputAction;
 class ACIPlayerState;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+class UCanvas;
+class UCanvasRenderTarget2D;
 
 struct FInputActionValue;
 
@@ -153,6 +155,18 @@ protected:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision", meta = (ClampMin = "0.0", Units = "cm"))
     float VisionEdgeSoftness = 75.0f;
 
+    // 전방 90도를 나누어 검사할 개수. 361개이면 0.25도 간격.
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision|Wall Occlusion", meta = (ClampMin = "33", ClampMax = "721"))
+    int32 VisionTraceSamples = 361;
+
+    // 캐릭터 중심 높이를 기준으로 한 검사 높이(cm). 낮은 가구 위로 볼 때 조절.
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision|Wall Occlusion", meta = (Units = "cm"))
+    float VisionTraceHeightOffset = 0.0f;
+
+    // 이 채널을 Block하는 벽과 문이 전방 시야를 막는다. 플레이어는 별도로 제외.
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Player Vision|Wall Occlusion")
+    TEnumAsByte<ECollisionChannel> VisionTraceChannel = ECC_Visibility;
+
     // 서버에서 모든 클라이언트로 수색 애니메이션 재생을 전달한다.
     UFUNCTION(NetMulticast, Reliable)
     void MulticastPlaySearchAnimation();
@@ -164,6 +178,16 @@ protected:
 private:
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> VisionMaskInstance;
+    // 각 방향의 충돌 거리를 저장하는 실행 중 전용 텍스처. 에셋 파일은 만들지 않는다.
+    UPROPERTY(Transient)
+    TObjectPtr<UCanvasRenderTarget2D> VisionTraceTarget;
+
+    TArray<float> VisionTraceDistances;
+
+    void UpdateVisionOcclusion(const FVector& Origin, const FVector& Forward);
+
+    UFUNCTION()
+    void DrawVisionTraceDistances(UCanvas* Canvas, int32 Width, int32 Height);
 
     // 플레이어 시야 마스크를 업데이트 하는 함수.
     void UpdateVisionMask();
@@ -272,7 +296,6 @@ protected:
         int32 CharacterId,
         int32 HairColorId
     );
-
 
     // [체력 시스템 추가] Health Replication
     // 서버에서 변경한 체력이 클라이언트에 복제되면 호출된다.
