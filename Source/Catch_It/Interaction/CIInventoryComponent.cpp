@@ -11,6 +11,10 @@
 #include "CIStatusEffectComponent.h"
 #include "State/CIGameStateBase.h"
 #include "Engine/OverlapResult.h"
+#include "Catch_ItCharacter.h"
+#include "CITrap.h"
+#include "Kismet/GameplayStatics.h"
+#include "Components/CapsuleComponent.h"
 #include "State/CIGameStateBase.h"
 
 // 로그에 누가 출력했는지(서버/클라이언트)를 함께 찍어줌
@@ -361,6 +365,14 @@ void UCIInventoryComponent::ApplyItemEffect(EItemType Item, const FVector& AimDi
 		UseTaser();
 		break;
 
+	case EItemType::Detector:      
+		UseDetector();
+		break;
+
+	case EItemType::Trap:
+		UseTrap();
+		break;
+
 	default:
 		UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] effect not implemented: %s"),
 			GetNetRoleText(this), *UEnum::GetValueAsString(Item));
@@ -460,4 +472,177 @@ void UCIInventoryComponent::UseTaser()
 
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] taser hit %s"), GetNetRoleText(this), *GetNameSafe(BestPawn));
 	Effects->ApplySpeedSlow(TaserSlowMultiplier, TaserSlowDuration);
+}
+
+void UCIInventoryComponent::UseDetector()
+{
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	const AGameStateBase* GameState = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	if (!OwnerPawn || !GameState)
+	{
+		return;
+	}
+
+	// 숨지 않은 도둑 중 가장 가까운 한 명을 고름
+	const FVector Origin = OwnerPawn->GetActorLocation();
+	const APawn* NearestThief = nullptr;
+	double NearestDistSq = TNumericLimits<double>::Max();
+
+	for (APlayerState* PS : GameState->PlayerArray)
+	{
+		const APawn* Pawn = PS ? PS->GetPawn() : nullptr;
+		if (!Pawn || Pawn == OwnerPawn || !IsThiefTarget(Pawn))
+		{
+			continue;
+		}
+
+		// 죽은 도둑은 제외
+		const ACatch_ItCharacter* Character = Cast<ACatch_ItCharacter>(Pawn);
+		if (Character && Character->IsOutOfHealth())
+		{
+			continue;
+		}
+
+		// 가구에 숨은 도둑은 제외
+		if (Pawn->IsHidden())
+		{
+			continue;
+		}
+
+		const double DistSq = FVector::DistSquared2D(Origin, Pawn->GetActorLocation());
+		if (DistSq < NearestDistSq)
+		{
+			NearestDistSq = DistSq;
+			NearestThief = Pawn;
+		}
+	}
+
+	if (!NearestThief)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] detector: no visible thief"), GetNetRoleText(this));
+		return;
+	}
+
+	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] detector nearest = %s (dist %.0f)"),
+		GetNetRoleText(this), *GetNameSafe(NearestThief), FMath::Sqrt(NearestDistSq));
+
+	// 사용한 경찰에게만 가장 가까운 도둑 한 명의 위치를 보냄
+	TArray<FVector> Targets;
+	Targets.Add(NearestThief->GetActorLocation());
+	ClientShowDirections(Targets, DetectorDisplayDuration);
+}
+
+void UCIInventoryComponent::ClientShowDirections_Implementation(const TArray<FVector>& TargetLocations, float Duration)
+{
+	// 이 컴포넌트 주인의 클라이언트에서 실행됨
+	const AActor* Owner = GetOwner();
+	for (const FVector& Target : TargetLocations)
+	{
+		// 구독
+		OnDirectionShown.Broadcast(Target, Duration);
+
+#if ENABLE_DRAW_DEBUG
+		// 사용한 경찰 위치에서 도둑 위치로 선을 그림
+		if (bDrawDebugDirections && Owner && GetWorld())
+		{
+			DrawDebugLine(GetWorld(), Owner->GetActorLocation(), Target, FColor::Red, false, Duration, 0, 3.f);
+		}
+#endif
+	}
+}
+
+void UCIInventoryComponent::UseTrap()
+{
+	// 서버에서 실행되는 함수
+	AActor* Owner = GetOwner();
+	APawn* OwnerPawn = Cast<APawn>(Owner);
+
+	if (!Owner || !Owner->HasAuthority() || !OwnerPawn || !GetWorld())
+	{
+		return;
+	}
+
+	// 덫 클래스가 지정되어 있는지 확인
+	if (!TrapClass)
+	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("[Trap] TrapClass is not assigned"));
+		return;
+	}
+
+	// 설치를 한 플레이어의 역할 확인
+	ACIPlayerState* PS =
+		OwnerPawn->GetPlayerState<ACIPlayerState>();
+
+	if (!PS)
+	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("[Trap] PlayerState is nullptr"));
+		return;
+	}
+
+	const ECIPlayerRole OwnerRole = PS->PlayerRole;
+
+	if (!bIgnoreRoleForTest &&
+		OwnerRole != ECIPlayerRole::Police &&
+		OwnerRole != ECIPlayerRole::Thief)
+	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("[Trap] Invalid placer role: %s"),
+			*UEnum::GetValueAsString(OwnerRole));
+		return;
+	}
+
+	// 캐릭터 발밑 위치 계산
+	FVector SpawnLocation = OwnerPawn->GetActorLocation();
+
+	if (const ACharacter* Character = Cast<ACharacter>(OwnerPawn))
+	{
+		if (const UCapsuleComponent* Capsule =
+			Character->GetCapsuleComponent())
+		{
+			SpawnLocation.Z -= Capsule->GetScaledCapsuleHalfHeight();
+		}
+	}
+
+	// 원기둥 메시가 바닥에 묻히지 않도록
+	SpawnLocation.Z += 3.f;
+
+	const FTransform SpawnTransform(
+		FRotator::ZeroRotator,
+		SpawnLocation
+	);
+
+	// 설치한 플레이어 정보가 BeginPlay보다 먼저 설정되도록 지연 생성
+	ACITrap* Trap = GetWorld()->SpawnActorDeferred<ACITrap>(
+		TrapClass,
+		SpawnTransform,
+		Owner,
+		OwnerPawn,
+		ESpawnActorCollisionHandlingMethod::AlwaysSpawn
+	);
+
+	if (!Trap)
+	{
+		UE_LOG(LogTemp, Warning,
+			TEXT("[Trap] Failed to spawn trap"));
+		return;
+	}
+
+	// 설치한 플레이어와 역할 전달
+	Trap->InitTrap(
+		OwnerPawn,
+		OwnerRole,
+		bIgnoreRoleForTest
+	);
+
+	UGameplayStatics::FinishSpawningActor(
+		Trap,
+		SpawnTransform
+	);
+
+	UE_LOG(LogTemp, Log,
+		TEXT("[Trap] %s placed trap at %s"),
+		*GetNameSafe(OwnerPawn),
+		*SpawnLocation.ToString());
 }

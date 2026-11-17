@@ -3,8 +3,11 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "CIItemTypes.h"
+#include "CITrap.h"
 #include "CIInventoryComponent.generated.h"
 
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FCIOnDirectionShown, FVector, TargetLocation, float, Duration);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCIOnAlreadyHaveItem, EItemType, Item);
 
 // 아이템 획득 시도의 결과
@@ -19,6 +22,7 @@ enum class EAcquireResult : uint8
 	WrongRole,        // 역할에 따라 가질 수 없는 아이템
 	AlreadyHave   // 이미 같은 아이템을 들고 있음
 };
+
 
 // 본인 클라이언트에서 발생함. 발견한 아이템의 F 교체 안내용
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnReplaceRequested, EItemType, NewItem, EItemType, OldItem);
@@ -39,6 +43,7 @@ class UCIInventoryComponent : public UActorComponent
 
 public:
 	UCIInventoryComponent();
+
 
 	// 서버 전용. 가구에서 아이템을 발견했을 때 호출
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
@@ -98,6 +103,10 @@ public:
 	// 열쇠 개수가 바뀌면 발생. HUD 열쇠 표시 갱신용.
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FOnKeyCountChanged OnKeyCountChanged;
+
+	// 표시 대상 한 곳마다 한 번씩 호출
+	UPROPERTY(BlueprintAssignable, Category = "Inventory")
+	FCIOnDirectionShown OnDirectionShown;
 
 	// 복제할 변수 등록
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
@@ -165,6 +174,22 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
 	TEnumAsByte<ECollisionChannel> TaserFindChannel = ECC_Pawn;
 
+	// 탐지기 (임시 수치)
+	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
+	float DetectorDisplayDuration = 3.f;          // 방향 표시 유지 시간
+
+	// 디버그 선으로 방향 표시. UI/이펙트로 교체하면 끔
+	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
+	bool bDrawDebugDirections = true;
+
+	// 도둑들의 위치를 보내 방향 표시 요청
+	UFUNCTION(Client, Reliable)
+	void ClientShowDirections(const TArray<FVector>& TargetLocations, float Duration);
+
+	// 덫 아이템 설정
+	UPROPERTY(EditDefaultsOnly, Category = "Inventory|Item")
+	TSubclassOf<ACITrap> TrapClass;
+
 private:
 	// 가구에서 멀어지거나 가구가 없어지면 서버에서도 대기를 취소함
 	void CheckReplacementRange();
@@ -195,6 +220,12 @@ private:
 
 	// 추격 중에만 열쇠를 획득할 수 있게
 	bool IsKeyCollectionAllowed() const;
+
+	// 서버 전용. 탐지기 사용
+	void UseDetector();
+
+	// 덫 설치
+	void UseTrap();
 
 public:
 	// 이미 가지고 있는 아이템을 더 획득하지 못 할 때 호출
