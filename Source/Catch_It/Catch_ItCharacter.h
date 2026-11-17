@@ -323,7 +323,7 @@ protected:
     // 공격 간 최소 시간 간격 (초)
     UPROPERTY(EditDefaultsOnly, Category = "Police|Attack",
         meta = (ClampMin = "0.0"))
-    float PoliceAttackCooldown = 0.25f;
+    float PoliceAttackCooldown = 0.75f;
 
     // 마지막 공격 시간 (서버에서 관리)
     float LastPoliceAttackTime = -1000.0f;
