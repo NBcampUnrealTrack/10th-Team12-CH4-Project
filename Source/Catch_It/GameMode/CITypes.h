@@ -1,27 +1,66 @@
-//°ÔÀÓ¿¡¼­ ¾µ ´Ü°è, ¿ªÇÒ ÀÌ³Ñ
+ï»¿//ê²Œì„ì—ì„œ ì“¸ ë‹¨ê³„, ì—­í•  ì´ë„˜
 #pragma once 
 
 #include "CoreMinimal.h"
 #include "CITypes.generated.h"
 
+class APlayerState;
 
-//°ÔÀÓ ÁøÇà ´Ü°è
+
+//ê²Œì„ ì§„í–‰ ë‹¨ê³„
 UENUM(BlueprintType)
 enum class ECIMatchPhase : uint8
 {
-	WaitingForPlayers, // Á¢¼Ó ´ë±â
-	Countdown, //½ÃÀÛ Àü Ä«¿îÆ®´Ù¿î
-	Hiding, // µµµÏ¸¸ ¿òÁ÷ÀÌ´Â ½Ã°£
-	Chasing, // °æÂû ÅõÀÔ ~ °ÔÀÓ Á¾·á±îÁö
-	RoundEnd, // ¶ó¿îµå °á°ú Ç¥½Ã 
-	MatchEnd // ÀüÃ¼ °ÔÀÓ Á¾·á
+	WaitingForPlayers, // ì ‘ì† ëŒ€ê¸°
+	Countdown, //ì‹œì‘ ì „ ì¹´ìš´íŠ¸ë‹¤ìš´
+	Hiding, // ë„ë‘‘ë§Œ ì›€ì§ì´ëŠ” ì‹œê°„
+	PreChase, // ê²½ì°° ì‹œì•¼ ì°¨ë‹¨
+	Chasing, // ê²½ì°° íˆ¬ì… ~ ê²Œì„ ì¢…ë£Œê¹Œì§€
+	MatchEnd // ì „ì²´ ê²Œì„ ì¢…ë£Œ
 };
 
-// ÇÃ·¹ÀÌ¾î ¿ªÇÒ
+// í”Œë ˆì´ì–´ ì—­í• 
 UENUM(BlueprintType)
 enum class ECIPlayerRole : uint8
 {
 	None,
 	Police,
 	Thief
+};
+
+//ë§¤ì¹˜ ì¢…ë£Œ ì´ìœ 
+UENUM(BlueprintType)
+enum class ECIMatchEndReason : uint8
+{
+	None,
+	Arrested,
+	Escaped,
+	TimeOver,
+	Disconnected,
+	Forfeited
+};
+
+// ë„ë‘‘ í•œ ëª…ì˜ í˜„ì¬ ìƒíƒœ
+UENUM(BlueprintType)
+enum class ECIThiefStatus : uint8
+{
+	Active,   // í™œë™ ì¤‘
+	Arrested, // ì²´í¬ë¨
+	Escaped   // íƒˆì¶œí•¨
+};
+
+// ë„ë‘‘ í•œ ëª…ì˜ ì •ë³´ (GameStateì˜ ë„ë‘‘ ëª©ë¡ì— ì €ì¥, ë³µì œë¨)
+USTRUCT(BlueprintType)
+struct FCIThiefState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly)
+	TObjectPtr<APlayerState> PlayerState = nullptr; // ì–´ëŠ í”Œë ˆì´ì–´ì¸ì§€
+
+	UPROPERTY(BlueprintReadOnly)
+	int32 HitCount = 0; // ë§ì€ íšŸìˆ˜
+
+	UPROPERTY(BlueprintReadOnly)
+	ECIThiefStatus Status = ECIThiefStatus::Active; // í˜„ì¬ ìƒíƒœ
 };

@@ -1,0 +1,649 @@
+#include "UI/CIMatchHUD.h"
+#include "UI/CIGameAudio.h"
+#include "UI/CIInventoryPromptWidget.h"
+#include "Interaction/CIInventoryComponent.h"
+#include "Components/Image.h"
+#include "UI/CIVaultWindow.h"
+#include "Interaction/CIInteractionComponent.h"
+#include "Interaction/CIInteractable.h"
+#include "Interaction/CISearchFurniture.h"
+#include "Interaction/CIHidingFurniture.h"
+#include "Interaction/CIEscapeDoor.h"
+#include "Engine/OverlapResult.h"
+#include "Components/CapsuleComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/Character.h"
+#include "InputAction.h"
+#include "UObject/UnrealType.h"
+
+#include "Blueprint/UserWidget.h"
+#include "Components/InputComponent.h"
+#include "InputCoreTypes.h"
+#include "UI/CIMatchMenuWidget.h"
+#include "Components/TextBlock.h"
+#include "Components/WidgetSwitcher.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "State/CIGameStateBase.h"
+#include "State/CIPlayerState.h"
+#include "UObject/ConstructorHelpers.h"
+#include "HAL/IConsoleManager.h"
+#include "String/LexFromString.h"
+
+namespace CIInventoryHUD
+{
+    FText ItemName(EItemType Item)
+    {
+        switch (Item)
+        {
+        case EItemType::Taser: return NSLOCTEXT("CIInventoryUI", "Taser", "테이저건");
+        case EItemType::Detector: return NSLOCTEXT("CIInventoryUI", "Detector", "탐지기");
+        case EItemType::Trap: return NSLOCTEXT("CIInventoryUI", "Trap", "덫");
+        case EItemType::EnergyDrink: return NSLOCTEXT("CIInventoryUI", "Drink", "에너지 드링크");
+        case EItemType::SmokeBomb: return NSLOCTEXT("CIInventoryUI", "Smoke", "연막탄");
+        case EItemType::Key: return NSLOCTEXT("CIInventoryUI", "Key", "열쇠");
+        default: return NSLOCTEXT("CIInventoryUI", "Empty", "비어 있음");
+        }
+    }
+}
+
+#if WITH_EDITOR
+// PIE에서 UI 연결 확인할 때만 사용함. 실제 경기나 클라이언트에서는 아이템을 지급하지 않음
+static FAutoConsoleCommandWithWorldAndArgs CIInventoryPreviewCommand(
+    TEXT("ci.InventoryPreview"), TEXT("PIE host only: 0 clear, 1 taser, 2 detector, 3 trap, 4 drink, 5 smoke, 6 key."),
+    FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+    {
+        if (!World || World->WorldType != EWorldType::PIE || Args.Num() != 1) return;
+        APlayerController* Controller = World->GetFirstPlayerController();
+        APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+        UCIInventoryComponent* Inventory = Pawn ? Pawn->FindComponentByClass<UCIInventoryComponent>() : nullptr;
+        if (!Inventory || !Controller->IsLocalController() || !Controller->HasAuthority()) return;
+        int32 Item = INDEX_NONE;
+        if (!LexTryParseString(Item, *Args[0]) || Item < 0 || Item > 6) return;
+        if (Item == 0) Inventory->ServerUseItem(Pawn->GetActorForwardVector());
+        else Inventory->TryAcquireItem(static_cast<EItemType>(Item));
+        UE_LOG(LogTemp, Display, TEXT("[InventoryUI] Preview item=%d held=%d keys=%d"),
+            Item, static_cast<int32>(Inventory->GetCurrentItem()), Inventory->GetKeyCount());
+    }));
+#endif
+
+ACIMatchHUD::ACIMatchHUD()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    // 역할이랑 남은 시간 0.1초마다 확인
+    PrimaryActorTick.TickInterval = 0.1f;
+
+    static ConstructorHelpers::FClassFinder<UUserWidget> WidgetClass(
+        TEXT("/Game/Chanho/UI/HUD/WBP_GameHUD"));
+    HUDWidgetClass = WidgetClass.Class;
+    static ConstructorHelpers::FClassFinder<UUserWidget> PromptClass(
+        TEXT("/Game/Chanho/UI/HUD/WBP_InteractionPrompt"));
+    VaultPromptClass = PromptClass.Class;
+
+    // 기존 HUD 아이콘을 재사용함. 팀원 아이템 데이터는 수정하지 않음
+    static ConstructorHelpers::FObjectFinder<UTexture2D> Taser(TEXT("/Game/Chanho/UI/HUD/Art/T_HUD_Taser"));
+    static ConstructorHelpers::FObjectFinder<UTexture2D> Radar(TEXT("/Game/Chanho/UI/HUD/Art/T_HUD_Radar"));
+    static ConstructorHelpers::FObjectFinder<UTexture2D> Trap(TEXT("/Game/Chanho/UI/HUD/Art/T_HUD_Trap"));
+    static ConstructorHelpers::FObjectFinder<UTexture2D> Drink(TEXT("/Game/Chanho/UI/HUD/Art/T_HUD_Drink"));
+    static ConstructorHelpers::FObjectFinder<UTexture2D> Smoke(TEXT("/Game/Chanho/UI/HUD/Art/T_HUD_Smoke"));
+    static ConstructorHelpers::FObjectFinder<UTexture2D> Key(TEXT("/Game/Chanho/UI/HUD/Art/T_HUD_Key"));
+    ItemIcons.Add(EItemType::Key, Key.Object);
+    ItemIcons.Add(EItemType::Taser, Taser.Object);
+    ItemIcons.Add(EItemType::Detector, Radar.Object);
+    ItemIcons.Add(EItemType::Trap, Trap.Object);
+    ItemIcons.Add(EItemType::EnergyDrink, Drink.Object);
+    ItemIcons.Add(EItemType::SmokeBomb, Smoke.Object);
+}
+
+void ACIMatchHUD::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+
+    // 이 HUD는 내 화면에만 띄움
+    APlayerController* Controller = GetOwningPlayerController();
+    if (!Controller || !Controller->IsLocalController())
+    {
+        return;
+    }
+
+    // 컷신 중에는 위젯을 새로 만들거나 상호작용 안내를 다시 띄우지 않음
+    if (bOpeningPresentation) return;
+
+    // 로컬 플레이어 확인 후 위젯 생성은 한 번만 시도함
+    if (!MenuInput)
+    {
+        // 기존 캐릭터 입력과 별개로 내 HUD에서 ESC만 받음
+        MenuInput = NewObject<UInputComponent>(this);
+        MenuInput->RegisterComponent();
+        MenuInput->BindKey(EKeys::Escape, IE_Pressed, this, &ThisClass::OpenMatchMenu);
+        Controller->PushInputComponent(MenuInput);
+    }
+
+    if (!bTriedCreateWidget)
+    {
+        bTriedCreateWidget = true;
+        if (HUDWidgetClass)
+        {
+            HUDWidget = CreateWidget<UUserWidget>(Controller, HUDWidgetClass);
+        }
+        if (HUDWidget)
+        {
+            // 디자이너에서 붙인 이름으로 역할/시간 위젯 찾음
+            RoleSwitcher = Cast<UWidgetSwitcher>(HUDWidget->GetWidgetFromName(TEXT("RoleSwitcher")));
+            RemainingTimeText = Cast<UTextBlock>(HUDWidget->GetWidgetFromName(TEXT("Txt_RemainingTime")));
+            HUDWidget->AddToPlayerScreen();
+        }
+    }
+
+    UpdateInventoryBinding();
+    RefreshInventoryView();
+    if (InventoryPrompt && GetWorld()->GetTimeSeconds() >= InventoryNoticeUntil)
+    {
+        CloseInventoryPrompt();
+    }
+    UpdateVaultPrompt();
+
+    // 역할이 아직 안 넘어왔으면 기본값이 보이지 않게 숨김
+    const ACIPlayerState* PlayerState = Controller->GetPlayerState<ACIPlayerState>();
+    if (RoleSwitcher)
+    {
+        const ECIPlayerRole AssignedRole = PlayerState ? PlayerState->PlayerRole : ECIPlayerRole::None;
+        const bool bAssigned = AssignedRole == ECIPlayerRole::Police || AssignedRole == ECIPlayerRole::Thief;
+        RoleSwitcher->SetVisibility(bAssigned ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        if (bAssigned)
+        {
+            // 스위처에서 경찰은 0번, 도둑은 1번
+            const int32 RoleIndex = AssignedRole == ECIPlayerRole::Police ? 0 : 1;
+            if (RoleSwitcher->GetActiveWidgetIndex() != RoleIndex)
+            {
+                RoleSwitcher->SetActiveWidgetIndex(RoleIndex);
+            }
+        }
+    }
+
+    // 서버 종료 시각 기준으로 GameState에서 남은 시간 읽음
+    ACIGameStateBase* GameState = GetWorld()->GetGameState<ACIGameStateBase>();
+    UpdatePhaseAudio(GameState);
+    // 승자와 내 역할이 모두 넘어온 뒤 결과창을 한 번만 띄움
+    if (!bResultShown && GameState && GameState->Phase == ECIMatchPhase::MatchEnd &&
+        PlayerState && PlayerState->PlayerRole != ECIPlayerRole::None &&
+        GameState->WinnerRole != ECIPlayerRole::None && GameState->EndReason != ECIMatchEndReason::None &&
+        ShowMatchOverlay())
+    {
+        const bool bWon = PlayerState->PlayerRole == GameState->WinnerRole;
+        FText Reason;
+        switch (GameState->EndReason)
+        {
+        case ECIMatchEndReason::Arrested: Reason = NSLOCTEXT("CIMatch", "Arrested", "도둑이 체포됐습니다."); break;
+        case ECIMatchEndReason::Escaped: Reason = NSLOCTEXT("CIMatch", "Escaped", "도둑이 탈출했습니다."); break;
+        case ECIMatchEndReason::TimeOver: Reason = NSLOCTEXT("CIMatch", "TimeOver", "제한 시간이 끝났습니다."); break;
+        case ECIMatchEndReason::Disconnected: Reason = NSLOCTEXT("CIMatch", "Disconnected", "플레이어가 연결을 종료했습니다."); break;
+        case ECIMatchEndReason::Forfeited: Reason = bWon
+            ? NSLOCTEXT("CIMatch", "OpponentForfeit", "상대 플레이어가 포기했습니다.")
+            : NSLOCTEXT("CIMatch", "SelfForfeit", "게임을 포기했습니다."); break;
+        default: break;
+        }
+        bResultShown = true;
+        CancelItemReplacement();
+        CloseInventoryPrompt();
+        MatchMenu->ShowResult(bWon, Reason);
+    }
+
+    const bool bTimedPhase = GameState &&
+        (GameState->Phase == ECIMatchPhase::Countdown ||
+         GameState->Phase == ECIMatchPhase::Hiding ||
+         GameState->Phase == ECIMatchPhase::Chasing);
+    // 남은 초는 올림. 타이머 안 쓰는 단계는 00:00
+    const int32 Seconds = bTimedPhase ? FMath::CeilToInt(GameState->GetRemainingTime()) : 0;
+    // 표시할 초가 바뀔 때만 글자 갱신
+    if (RemainingTimeText && LastDisplayedSeconds != Seconds)
+    {
+        RemainingTimeText->SetText(FText::FromString(
+            FString::Printf(TEXT("%02d:%02d"), Seconds / 60, Seconds % 60)));
+        LastDisplayedSeconds = Seconds;
+    }
+}
+
+void ACIMatchHUD::UpdateInventoryBinding()
+{
+    APlayerController* Controller = GetOwningPlayerController();
+    APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+    UCIInventoryComponent* Inventory = Pawn ? Pawn->FindComponentByClass<UCIInventoryComponent>() : nullptr;
+    if (BoundInventory.Get() == Inventory && !BoundInventory.IsStale()) return;
+    UnbindInventory();
+    BoundInventory = Inventory;
+    if (!Inventory) return;
+    // 처음 연결할 때 이미 들고 있던 아이템에는 획득음이 나지 않도록 기준값을 맞춤
+    LastKnownKeyCount = Inventory->GetKeyCount();
+    LastKnownItem = Inventory->GetCurrentItem();
+    // 탑다운 카메라 높이 대신 캐릭터 위치로 주변 소리의 거리를 계산함
+    Controller->SetAudioListenerAttenuationOverride(Pawn->GetRootComponent(), FVector::ZeroVector);
+    BoundInteraction = Pawn->FindComponentByClass<UCIInteractionComponent>();
+    if (UCIInteractionComponent* Interaction = BoundInteraction.Get())
+        Interaction->OnAlreadySearched.AddUniqueDynamic(this, &ThisClass::OnAlreadySearched);
+
+    // 서버가 보낸 본인 인벤토리 이벤트만 구독함
+    Inventory->OnItemChanged.AddUniqueDynamic(this, &ThisClass::OnInventoryItemChanged);
+    Inventory->OnKeyCountChanged.AddUniqueDynamic(this, &ThisClass::OnInventoryKeysChanged);
+    Inventory->OnReplaceRequested.AddUniqueDynamic(this, &ThisClass::OnItemReplaceRequested);
+    Inventory->OnReplaceCancelled.AddUniqueDynamic(this, &ThisClass::OnItemReplaceCancelled);
+    Inventory->OnAlreadyHave.AddUniqueDynamic(this, &ThisClass::OnAlreadyHaveItem);
+    // 이벤트 연결 전에 복제된 값도 처음부터 표시함
+    RefreshInventoryView();
+}
+
+void ACIMatchHUD::UnbindInventory()
+{
+    CancelItemReplacement();
+    CloseInventoryPrompt();
+    if (UCIInventoryComponent* Inventory = BoundInventory.Get())
+    {
+        Inventory->OnItemChanged.RemoveDynamic(this, &ThisClass::OnInventoryItemChanged);
+        Inventory->OnKeyCountChanged.RemoveDynamic(this, &ThisClass::OnInventoryKeysChanged);
+        Inventory->OnReplaceRequested.RemoveDynamic(this, &ThisClass::OnItemReplaceRequested);
+        Inventory->OnReplaceCancelled.RemoveDynamic(this, &ThisClass::OnItemReplaceCancelled);
+        Inventory->OnAlreadyHave.RemoveDynamic(this, &ThisClass::OnAlreadyHaveItem);
+    }
+    if (UCIInteractionComponent* Interaction = BoundInteraction.Get())
+        Interaction->OnAlreadySearched.RemoveDynamic(this, &ThisClass::OnAlreadySearched);
+    BoundInteraction.Reset();
+    LastKnownKeyCount = 0;
+    LastKnownItem = EItemType::None;
+    if (APlayerController* Controller = GetOwningPlayerController())
+        Controller->ClearAudioListenerAttenuationOverride();
+    BoundInventory.Reset();
+}
+
+void ACIMatchHUD::RefreshInventoryView()
+{
+    if (!RoleSwitcher) return;
+    const UCIInventoryComponent* Inventory = BoundInventory.Get();
+    const EItemType Item = Inventory ? Inventory->GetCurrentItem() : EItemType::None;
+    const auto SetText = [](UUserWidget* Widget, const TCHAR* Name, const FText& Value)
+    {
+        if (UTextBlock* Text = Cast<UTextBlock>(Widget->GetWidgetFromName(Name))) Text->SetText(Value);
+    };
+    // 두 역할 모두 기존 한 칸을 사용함. 열쇠는 슬롯과 따로 표시함
+    for (int32 Index = 0; Index < RoleSwitcher->GetChildrenCount(); ++Index)
+    {
+        UUserWidget* RoleHUD = Cast<UUserWidget>(RoleSwitcher->GetChildAt(Index));
+        if (!RoleHUD) continue;
+        const bool bPolice = Index == 0;
+        SetText(RoleHUD, bPolice ? TEXT("Txt_TaserLabel") : TEXT("Txt_EnergyDrinkLabel"), CIInventoryHUD::ItemName(Item));
+        SetText(RoleHUD, bPolice ? TEXT("Txt_TaserCount") : TEXT("Txt_EnergyDrinkCount"),
+            Item == EItemType::None ? FText::GetEmpty() : FText::FromString(TEXT("x1")));
+        if (UImage* Icon = Cast<UImage>(RoleHUD->GetWidgetFromName(bPolice ? TEXT("Img_Taser") : TEXT("Img_EnergyDrink"))))
+        {
+            UTexture2D* Texture = ItemIcons.FindRef(Item);
+            Icon->SetBrushFromTexture(Texture, false);
+            Icon->SetVisibility(Texture ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+        }
+        // 디자인용 준비 표시가 실제 상태처럼 보이지 않게 숨김
+        if (UWidget* State = RoleHUD->GetWidgetFromName(TEXT("Txt_TaserState"))) State->SetVisibility(ESlateVisibility::Collapsed);
+        SetText(RoleHUD, TEXT("Txt_KeyCount"), FText::FromString(FString::Printf(TEXT("%d / %d"),
+            Inventory ? Inventory->GetKeyCount() : 0, RequiredKeyCount)));
+    }
+}
+
+void ACIMatchHUD::OnInventoryItemChanged(EItemType NewItem)
+{
+    const bool bAcquired = NewItem != EItemType::None && NewItem != LastKnownItem;
+    LastKnownItem = NewItem;
+    RefreshInventoryView();
+    // 본인 인벤토리의 실제 획득/교체 완료에만 반응함. 교체 질문에는 소리 안 냄
+    if (bAcquired && !bResultShown) UCIGameAudio::PlayItemAcquired(this);
+}
+void ACIMatchHUD::OnInventoryKeysChanged(int32 NewCount)
+{
+    // 개수가 늘었을 때만 획득으로 봄. 같은 값이 다시 와도 알림과 소리가 반복되지 않음
+    const bool bAcquired = NewCount > LastKnownKeyCount;
+    LastKnownKeyCount = NewCount;
+    RefreshInventoryView();
+    if (bAcquired)
+    {
+        ShowInventoryNotice(NSLOCTEXT("CIInventoryUI", "KeyFound", "열쇠를 찾았습니다."), 2.f, true);
+        if (!bResultShown) UCIGameAudio::PlayKeyAcquired(this);
+    }
+}
+
+bool ACIMatchHUD::CreateInventoryPrompt()
+{
+    if (InventoryPrompt) return true;
+    InventoryPrompt = CreateWidget<UCIInventoryPromptWidget>(GetOwningPlayerController());
+    if (!InventoryPrompt || !InventoryPrompt->AddToPlayerScreen(20))
+    {
+        InventoryPrompt = nullptr;
+        return false;
+    }
+    return true;
+}
+
+void ACIMatchHUD::OnItemReplaceRequested(EItemType NewItem, EItemType OldItem)
+{
+    if (bResultShown)
+    {
+        if (UCIInventoryComponent* Inventory = BoundInventory.Get()) Inventory->ServerRespondReplace(false);
+        return;
+    }
+    // 팝업이나 입력 모드 변경 없이 기존 가운데 상호작용 안내를 씀
+    CloseInventoryPrompt();
+    UpdateVaultPrompt();
+}
+
+void ACIMatchHUD::CancelItemReplacement()
+{
+    // 폰이 바뀌거나 경기가 끝날 때 남은 가구 잠금도 풀어줌
+    if (UCIInventoryComponent* Inventory = BoundInventory.Get(); Inventory && Inventory->IsAwaitingReplacement())
+        Inventory->ServerRespondReplace(false);
+}
+
+void ACIMatchHUD::OnItemReplaceCancelled()
+{
+    if (VaultPrompt) VaultPrompt->SetVisibility(ESlateVisibility::Collapsed);
+}
+
+void ACIMatchHUD::OnAlreadyHaveItem(EItemType Item)
+{
+    ShowInventoryNotice(FText::Format(NSLOCTEXT("CIInventoryUI", "AlreadyHave", "이미 {0}을(를) 가지고 있습니다."), CIInventoryHUD::ItemName(Item)), 2.5f);
+}
+
+void ACIMatchHUD::OnAlreadySearched()
+{
+    ShowInventoryNotice(NSLOCTEXT("CIInventoryUI", "AlreadySearched", "이미 수색한 가구입니다."), 1.5f);
+}
+
+void ACIMatchHUD::ShowInventoryNotice(const FText& Message, float Duration, bool bKey)
+{
+    if (bResultShown || !CreateInventoryPrompt()) return;
+    // 알림만 바꾸고 입력이나 인벤토리 상태는 건드리지 않음
+    InventoryPrompt->ShowNotice(Message, bKey ? ItemIcons.FindRef(EItemType::Key) : nullptr);
+    // 새 알림이 오면 표시 종료 시각을 다시 잡음. 이동과 상호작용 입력은 그대로 둠
+    InventoryNoticeUntil = GetWorld()->GetTimeSeconds() + Duration;
+}
+
+void ACIMatchHUD::CloseInventoryPrompt()
+{
+    if (!InventoryPrompt) return;
+    InventoryPrompt->RemoveFromParent();
+    InventoryPrompt = nullptr;
+}
+
+bool ACIMatchHUD::UpdateReplacementPrompt()
+{
+    const UCIInventoryComponent* Inventory = BoundInventory.Get();
+    if (!Inventory || !Inventory->IsAwaitingReplacement()) return false;
+    APlayerController* Controller = GetOwningPlayerController();
+    APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+    const UCIInteractionComponent* Interaction = Pawn ? Pawn->FindComponentByClass<UCIInteractionComponent>() : nullptr;
+    if (!Interaction || MatchMenu || bResultShown || Controller->IsMoveInputIgnored()) return true;
+    // 떠나는 순간 안내는 바로 숨김. 실제 취소와 가구 잠금 해제는 서버에서 함
+    if (AActor* Source = Inventory->GetReplacementSource(); Source && !Interaction->IsActorInInteractRange(Source)) return true;
+    const EItemType Item = Inventory->GetReplacementItem();
+    const bool bUseRo = Item == EItemType::EnergyDrink || Item == EItemType::Detector;
+    ShowInteractionAction(FText::Format(bUseRo
+        ? NSLOCTEXT("CIInventoryUI", "ReplaceWithRo", "{0}로 교체")
+        : NSLOCTEXT("CIInventoryUI", "ReplaceWithEuro", "{0}으로 교체"), CIInventoryHUD::ItemName(Item)));
+    return true;
+}
+
+void ACIMatchHUD::UpdateVaultPrompt()
+{
+    if (VaultPrompt) VaultPrompt->SetVisibility(ESlateVisibility::Collapsed);
+    if (UpdateReplacementPrompt()) return;
+    if (UpdateFurniturePrompt()) return;
+
+    APlayerController* Controller = GetOwningPlayerController();
+    const ACIPlayerState* State = Controller ? Controller->GetPlayerState<ACIPlayerState>() : nullptr;
+    ACharacter* Character = Controller ? Cast<ACharacter>(Controller->GetPawn()) : nullptr;
+    if (!State || State->PlayerRole != ECIPlayerRole::Thief || !Character ||
+        MatchMenu || bResultShown || Controller->IsMoveInputIgnored()) return;
+
+    // 팀원 캐릭터에 지정된 액션을 읽기만 함. 입력이나 넘기 동작은 여기서 실행하지 않음
+    const FObjectProperty* ActionProperty = FindFProperty<FObjectProperty>(Character->GetClass(), TEXT("VaultAction"));
+    const UInputAction* Action = ActionProperty
+        ? Cast<UInputAction>(ActionProperty->GetObjectPropertyValue_InContainer(Character)) : nullptr;
+    const ULocalPlayer* LocalPlayer = Controller->GetLocalPlayer();
+    const UEnhancedInputLocalPlayerSubsystem* Input = LocalPlayer
+        ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
+    if (!Action || !Input) return;
+
+    // 키 이름을 고정하지 않고 현재 적용된 매핑에서 가져옴
+    const TArray<FKey> Keys = Input->QueryKeysMappedToAction(Action);
+    FKey DisplayKey;
+    for (const FKey& Key : Keys)
+    {
+        if (Key.IsValid() && !Key.IsGamepadKey()) { DisplayKey = Key; break; }
+    }
+    if (!DisplayKey.IsValid()) return;
+
+    // 허리 높이에서 앞쪽을 확인함. 중간에 다른 벽이 있으면 창문 안내가 뜨지 않음
+    const UCapsuleComponent* Capsule = Character->GetCapsuleComponent();
+    FVector Start = Character->GetActorLocation();
+    Start.Z -= Capsule->GetScaledCapsuleHalfHeight() - 45.0f;
+    FHitResult Hit;
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(VaultHUD), false, Character);
+    GetWorld()->SweepSingleByChannel(Hit, Start, Start + Character->GetActorForwardVector() * 175.0f,
+        FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(20.0f), Params);
+    const ACIVaultWindow* Window = Cast<ACIVaultWindow>(Hit.GetActor());
+    if (!Window || FMath::Abs(FVector::DotProduct(Window->GetActorRightVector(), Hit.ImpactNormal)) < 0.65f) return;
+
+    // 기존 창문의 착지 검사와 같이 반대편 공간이 막혔으면 안내도 숨김
+    const FVector Across = Window->GetActorRightVector();
+    const double Side = FVector::DotProduct(Character->GetActorLocation() - Window->GetActorLocation(), Across);
+    FVector Destination = Window->GetActorLocation() + Across * (Side >= 0.0 ? -125.0 : 125.0);
+    Destination.Z = Character->GetActorLocation().Z;
+    if (GetWorld()->OverlapBlockingTestByProfile(Destination, Capsule->GetComponentQuat(),
+        Capsule->GetCollisionProfileName(), Capsule->GetCollisionShape(), Params)) return;
+
+    ShowContextPrompt(DisplayKey.GetDisplayName(), NSLOCTEXT("CIMatchHUD", "VaultAction", "벽 넘기"));
+}
+
+bool ACIMatchHUD::UpdateFurniturePrompt()
+{
+    APlayerController* Controller = GetOwningPlayerController();
+    APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+    const ACIPlayerState* State = Controller ? Controller->GetPlayerState<ACIPlayerState>() : nullptr;
+    const UCIInteractionComponent* Interaction = Pawn ? Pawn->FindComponentByClass<UCIInteractionComponent>() : nullptr;
+    if (!Pawn || !State || State->PlayerRole == ECIPlayerRole::None || !Interaction || MatchMenu || bResultShown) return false;
+
+    // 원본 컴포넌트의 설정을 읽기만 함. 실제 F 입력과 RPC는 팀원 코드가 처리함
+    const FFloatProperty* RangeProperty = FindFProperty<FFloatProperty>(Interaction->GetClass(), TEXT("InteractRange"));
+    const FByteProperty* ChannelProperty = FindFProperty<FByteProperty>(Interaction->GetClass(), TEXT("InteractChannel"));
+    if (!RangeProperty || !ChannelProperty) return false;
+    const float Range = RangeProperty->GetPropertyValue_InContainer(Interaction);
+    const ECollisionChannel Channel = static_cast<ECollisionChannel>(ChannelProperty->GetPropertyValue_InContainer(Interaction));
+    TArray<FOverlapResult> Overlaps;
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(FurnitureHUD), false, Pawn);
+    GetWorld()->OverlapMultiByChannel(Overlaps, Pawn->GetActorLocation(), FQuat::Identity,
+        Channel, FCollisionShape::MakeSphere(Range), Params);
+
+    // 서버와 같은 순서로 대상을 고름. 완료 가구가 더 가까우면 다른 안내를 띄우지 않음
+    AActor* Best = nullptr;
+    double BestDistance = TNumericLimits<double>::Max();
+    for (const FOverlapResult& Result : Overlaps)
+    {
+        AActor* Candidate = Result.GetActor();
+        const ICIInteractable* Interactable = Cast<ICIInteractable>(Candidate);
+        const ACISearchFurniture* Search = Cast<ACISearchFurniture>(Candidate);
+        const bool bAlreadySearched = Search && Search->WasSearchedBy(Pawn);
+        if (!IsValid(Candidate) || !Interactable || (!bAlreadySearched && !Interactable->CanInteract(Pawn))) continue;
+        const double Distance = FVector::DistSquared(Pawn->GetActorLocation(), Candidate->GetActorLocation());
+        if (Distance < BestDistance) { BestDistance = Distance; Best = Candidate; }
+    }
+
+    if (const ACISearchFurniture* Search = Cast<ACISearchFurniture>(Best); Search && Search->WasSearchedBy(Pawn))
+        return true;
+
+    FText ActionText;
+    if (Cast<ACIEscapeDoor>(Best) && !Controller->IsMoveInputIgnored())
+    {
+        // 경찰/열쇠 부족/준비 단계/비활성 출입구는 CanInteract에서 이미 걸러짐
+        ActionText = NSLOCTEXT("CIMatchHUD", "EscapeDoor", "탈출");
+    }
+    else if (const ACIHidingFurniture* Hiding = Cast<ACIHidingFurniture>(Best))
+    {
+        // 본인이 숨은 경우에만 나오기로 표시함. 경찰에게 안에 누가 있는지는 알려주지 않음
+        const FObjectProperty* HiderProperty = FindFProperty<FObjectProperty>(Hiding->GetClass(), TEXT("HiddenActor"));
+        const bool bInside = HiderProperty && HiderProperty->GetObjectPropertyValue_InContainer(Hiding) == Pawn;
+        if (Controller->IsMoveInputIgnored() && !bInside) return false;
+        ActionText = bInside ? NSLOCTEXT("CIMatchHUD", "LeaveHiding", "나오기")
+            : State->PlayerRole == ECIPlayerRole::Police ? NSLOCTEXT("CIMatchHUD", "CheckHiding", "확인")
+            : NSLOCTEXT("CIMatchHUD", "EnterHiding", "은신");
+    }
+    else if (Cast<ACISearchFurniture>(Best) && !Controller->IsMoveInputIgnored())
+    {
+        ActionText = NSLOCTEXT("CIMatchHUD", "SearchFurniture", "수색");
+    }
+    else return false;
+
+    return ShowInteractionAction(ActionText);
+}
+
+bool ACIMatchHUD::ShowInteractionAction(const FText& ActionText)
+{
+    APlayerController* Controller = GetOwningPlayerController();
+    APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+    if (!Pawn) return false;
+    const FObjectProperty* ActionProperty = FindFProperty<FObjectProperty>(Pawn->GetClass(), TEXT("InteractAction"));
+    const UInputAction* InputAction = ActionProperty ? Cast<UInputAction>(ActionProperty->GetObjectPropertyValue_InContainer(Pawn)) : nullptr;
+    const ULocalPlayer* LocalPlayer = Controller->GetLocalPlayer();
+    const UEnhancedInputLocalPlayerSubsystem* Input = LocalPlayer ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
+    if (!Input || !InputAction) return false;
+    for (const FKey& Key : Input->QueryKeysMappedToAction(InputAction))
+    {
+        if (Key.IsValid() && !Key.IsGamepadKey())
+        {
+            ShowContextPrompt(Key.GetDisplayName(), ActionText);
+            return true;
+        }
+    }
+    return false;
+}
+
+void ACIMatchHUD::ShowContextPrompt(const FText& Key, const FText& Action)
+{
+    if (!VaultPrompt && VaultPromptClass)
+    {
+        VaultPrompt = CreateWidget<UUserWidget>(GetOwningPlayerController(), VaultPromptClass);
+        if (VaultPrompt) VaultPrompt->AddToPlayerScreen(1);
+    }
+    if (!VaultPrompt) return;
+
+    UWidgetSwitcher* Switcher = Cast<UWidgetSwitcher>(VaultPrompt->GetWidgetFromName(TEXT("StateSwitcher")));
+    UWidget* SearchState = VaultPrompt->GetWidgetFromName(TEXT("State_Search"));
+    UTextBlock* KeyText = Cast<UTextBlock>(VaultPrompt->GetWidgetFromName(TEXT("Txt_Key_Search")));
+    UTextBlock* ActionText = Cast<UTextBlock>(VaultPrompt->GetWidgetFromName(TEXT("Txt_Action_Search")));
+    if (!Switcher || !SearchState || !KeyText || !ActionText) return;
+
+    Switcher->SetActiveWidget(SearchState);
+    // 키와 동작을 한 텍스트로 묶어서 긴 키 이름도 겹치지 않게 함
+    KeyText->SetVisibility(ESlateVisibility::Collapsed);
+    ActionText->SetAutoWrapText(false);
+    ActionText->SetText(FText::Format(NSLOCTEXT("CIMatchHUD", "ContextAction", "[{0}] {1}"), Key, Action));
+    VaultPrompt->SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+void ACIMatchHUD::OpenMatchMenu()
+{
+    if (bOpeningPresentation) return;
+    if (!bResultShown && !MatchMenu && ShowMatchOverlay())
+    {
+        MatchMenu->ShowMenu();
+    }
+}
+
+bool ACIMatchHUD::ShowMatchOverlay()
+{
+    if (MatchMenu)
+    {
+        return true;
+    }
+
+    APlayerController* Controller = GetOwningPlayerController();
+    MatchMenu = CreateWidget<UCIMatchMenuWidget>(Controller, UCIMatchMenuWidget::StaticClass());
+    if (!MatchMenu || !MatchMenu->AddToPlayerScreen(50))
+    {
+        MatchMenu = nullptr;
+        return false;
+    }
+
+    // 일시정지 없이 내 입력만 메뉴로 넘김
+    bPreviousCursor = Controller->bShowMouseCursor;
+    Controller->bShowMouseCursor = true;
+    Controller->SetIgnoreMoveInput(true);
+    Controller->SetIgnoreLookInput(true);
+    FInputModeUIOnly InputMode;
+    InputMode.SetWidgetToFocus(MatchMenu->TakeWidget());
+    Controller->SetInputMode(InputMode);
+    return true;
+}
+
+void ACIMatchHUD::CloseMatchMenu()
+{
+    if (!MatchMenu || bResultShown)
+    {
+        return;
+    }
+
+    MatchMenu->RemoveFromParent();
+    MatchMenu = nullptr;
+    if (APlayerController* Controller = GetOwningPlayerController())
+    {
+        Controller->SetIgnoreMoveInput(false);
+        Controller->SetIgnoreLookInput(false);
+        Controller->bShowMouseCursor = bPreviousCursor;
+        Controller->SetInputMode(FInputModeGameOnly());
+    }
+}
+
+void ACIMatchHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    UnbindInventory();
+    // HUD 사라질 때 화면에 붙인 위젯도 제거함
+    if (HUDWidget)
+    {
+        HUDWidget->RemoveFromParent();
+    }
+    if (VaultPrompt)
+    {
+        VaultPrompt->RemoveFromParent();
+        VaultPrompt = nullptr;
+    }
+    bResultShown = false;
+    CloseMatchMenu();
+    if (APlayerController* Controller = GetOwningPlayerController(); Controller && MenuInput)
+    {
+        Controller->PopInputComponent(MenuInput);
+    }
+    Super::EndPlay(EndPlayReason);
+}
+
+void ACIMatchHUD::UpdatePhaseAudio(ACIGameStateBase* State)
+{
+    if (AudioGameState.Get() != State)
+    {
+        // 처음 받은 단계는 기준으로만 저장함. 늦게 접속해도 지나간 시작음은 안 남
+        AudioGameState = State;
+        LastAudioPhase = State ? State->Phase : ECIMatchPhase::WaitingForPlayers;
+        return;
+    }
+    if (!State || State->Phase == LastAudioPhase) return;
+    // Tick마다 확인해도 실제 단계가 바뀐 순간만 재생함. HUD 입력이나 게임 진행은 건드리지 않음
+    LastAudioPhase = State->Phase;
+    if (LastAudioPhase == ECIMatchPhase::PreChase)
+        UCIGameAudio::PlayBlackout(this);
+    else if (LastAudioPhase == ECIMatchPhase::Chasing)
+        UCIGameAudio::PlayChaseStarted(this);
+}
+
+void ACIMatchHUD::SetOpeningPresentation(bool bHideOpeningHUD)
+{
+    // 컷신 컴포넌트가 매 프레임 확인하므로 실제 상태가 바뀔 때만 처리함
+    if (bOpeningPresentation == bHideOpeningHUD) return;
+    bOpeningPresentation = bHideOpeningHUD;
+    if (HUDWidget) HUDWidget->SetVisibility(bHideOpeningHUD ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+    // 안내 문구는 복귀 즉시 되살리지 않고 다음 HUD 갱신에서 현재 대상을 다시 확인함
+    if (VaultPrompt) VaultPrompt->SetVisibility(ESlateVisibility::Collapsed);
+    if (InventoryPrompt) InventoryPrompt->SetVisibility(ESlateVisibility::Collapsed);
+}

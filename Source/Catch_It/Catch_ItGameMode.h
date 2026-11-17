@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/GameModeBase.h"
+#include "GameMode/CIGameModeBase.h"
 #include "Catch_ItGameMode.generated.h"
 
 /**
@@ -12,7 +12,7 @@
  *  Check the Blueprint derived class for the set values
  */
 UCLASS(abstract)
-class ACatch_ItGameMode : public AGameModeBase
+class ACatch_ItGameMode : public ACIGameModeBase
 {
 	GENERATED_BODY()
 

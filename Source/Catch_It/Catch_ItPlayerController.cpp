@@ -1,20 +1,67 @@
-﻿// Copyright Epic Games, Inc. All Rights Reserved.
-
 #include "Catch_ItPlayerController.h"
+#include "UI/CIOpeningPlaybackComponent.h"
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Engine/World.h"
+#include "GameMode/CIGameModeBase.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "GameMode/CIGameModeBase.h"
+#include "State/CIGameStateBase.h"
+#include "State/CIPlayerState.h"
+#include "TimerManager.h"
 
 
 ACatch_ItPlayerController::ACatch_ItPlayerController()
 {
-	/**
-	 * 마우스 커서를 항상 표시한다.
-	 */
+	// 마우스 커서를 항상 표시한다.
 	bShowMouseCursor = true;
 
 	DefaultMouseCursor = EMouseCursor::Default;
+    // 기존 게임 입력 코드와 컷신 화면 처리를 분리해서 보관함
+    OpeningPlayback = CreateDefaultSubobject<UCIOpeningPlaybackComponent>(TEXT("OpeningPlayback"));
 }
 
+void ACatch_ItPlayerController::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!IsLocalPlayerController())
+	{
+		return;
+	}
+
+	// 메인 메뉴에서 UI Only로 설정되어 있던 입력 모드를 게임 플레이용 Game Only 모드로 되돌린다.
+
+	// [수정] Game Only + 마우스 커서 표시 조합에서
+	// 좌클릭 입력이 누락될 가능성이 있어 Game and UI 모드로 변경한다.
+	FInputModeGameAndUI GameInputMode;
+
+	// 마우스를 클릭하는 동안에도 커서가 숨겨지지 않도록 한다.
+	GameInputMode.SetHideCursorDuringCapture(false);
+
+	// 탑다운 게임이므로 마우스 이동 범위를 강제로 잠그지 않는다.
+	GameInputMode.SetLockMouseToViewportBehavior(
+		EMouseLockMode::DoNotLock
+	);
+
+	// 변경한 입력 모드를 적용한다.
+	SetInputMode(GameInputMode);
+
+	// 마우스 커서 위치를 이용해 캐릭터가 바라보는 방향을 계산하기 때문에 Game Only 상태에서도 마우스 커서는 계속 표시한다.
+	SetShowMouseCursor(true);
+
+	SetIgnoreMoveInput(false);
+	SetIgnoreLookInput(false);
+
+	UE_LOG(
+		LogTemp,
+		Warning,
+		TEXT("[PlayerController] Game and UI Input Mode Applied")
+	);
+}
 
 void ACatch_ItPlayerController::SetupInputComponent()
 {
@@ -53,4 +100,112 @@ void ACatch_ItPlayerController::SetupInputComponent()
 			0
 		);
 	}
+}
+
+void ACatch_ItPlayerController::ClientBeginMatchEntryCheck_Implementation()
+{
+	// 클라이언트 본인 인지 확인.
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+    // BeginPlay 시점에는 폰이나 PlayerState 복제가 아직 끝나지 않았을 수 있다.
+    GetWorldTimerManager().SetTimer(MatchEntryCheckTimer, this,
+        &ThisClass::CheckLocalMatchEntry, 0.2f, true);
+}
+
+void ACatch_ItPlayerController::CheckLocalMatchEntry()
+{
+	// 플레이어 캐릭터 Pawn을 저장.
+    APawn* LocalPawn = GetPawn();
+
+	// 본인의 Controller가 아니거나, 아직 게임에 진입이 되지 않았는지 확인.
+	// 플레이어 캐릭터 Pawn이 유효하지 않거나, 플레이어 캐릭터 Pawn이 준비완료 되지 않았는지 확인.
+	// 플레이어 캐릭터 Pawn이 본인의 Pawn이 아닌지 확인.
+    if (!IsLocalController() || !HasActorBegunPlay() || !IsValid(LocalPawn) ||
+        !LocalPawn->HasActorBegunPlay() || LocalPawn->GetController() != this)
+    {
+        return;
+    }
+
+	const ACIPlayerState* State = GetPlayerState<ACIPlayerState>();
+	const ACIGameStateBase* MatchState = GetWorld()->GetGameState<ACIGameStateBase>();
+
+	// PlayerState와 GameState가 유효한지 확인.
+	// Player에게 역할이 적용 되어있는지 확인.
+	if (!IsValid(State) || !IsValid(MatchState) ||
+		(State->PlayerRole != ECIPlayerRole::Police && State->PlayerRole != ECIPlayerRole::Thief))
+	{
+		return;
+	}
+
+	// 서버에 접속 응답 시도.
+    ServerReportMatchEntry(LocalPawn);
+}
+
+void ACatch_ItPlayerController::ServerReportMatchEntry_Implementation(APawn* ReadyPawn)
+{
+	// 서버 접속이 완료 되지 않았을 경우.
+	if (!IsValid(ReadyPawn) || ReadyPawn != GetPawn() || ReadyPawn->GetController() != this)
+	{
+		return;
+	}
+
+    if (ACIGameModeBase* MatchMode = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+    {
+        if (MatchMode->NotifyPlayerEnteredMatch(this))
+        {
+			// 서버 접속 확인을 종료.
+            ClientConfirmMatchEntry(ReadyPawn);
+        }
+    }
+}
+
+void ACatch_ItPlayerController::ClientConfirmMatchEntry_Implementation(APawn* ReadyPawn)
+{
+    if (IsValid(ReadyPawn) && ReadyPawn == GetPawn())
+    {
+		// 접속 확인이 완료되면 서버 접속 TimerHandle을 Clear.
+        GetWorldTimerManager().ClearTimer(MatchEntryCheckTimer);
+    }
+}
+
+void ACatch_ItPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// 서버에 접속이 완료되기 전에 접속을 해제할 경우, TimerHandle을 Clear.
+    GetWorldTimerManager().ClearTimer(MatchEntryCheckTimer);
+    Super::EndPlay(EndPlayReason);
+}
+
+void ACatch_ItPlayerController::ServerForfeitMatch_Implementation()
+{
+	if (ACIGameModeBase* Mode = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+	{
+		Mode->ReportForfeit(this);
+	}
+}
+
+// Client RPC는 이 컨트롤러를 소유한 화면에서만 실행됨. 서버 전체를 멈추지 않음
+void ACatch_ItPlayerController::ClientPrepareOpening_Implementation()
+{
+    if (OpeningPlayback) OpeningPlayback->Prepare();
+}
+
+void ACatch_ItPlayerController::ClientPlayOpening_Implementation(double ServerStartTime)
+{
+    // 재생 위치 계산은 컴포넌트에 맡기고 컨트롤러는 RPC 전달만 담당함
+    if (OpeningPlayback) OpeningPlayback->PlayAt(ServerStartTime);
+}
+
+void ACatch_ItPlayerController::ClientFinishOpening_Implementation()
+{
+    if (OpeningPlayback) OpeningPlayback->Finish();
+}
+
+void ACatch_ItPlayerController::ServerReportOpeningReady_Implementation(bool bSuccess)
+{
+    // RPC를 보낸 컨트롤러가 이번 경기 참가자인지는 GameMode에서 확인함
+    if (ACIGameModeBase* Mode = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+        Mode->NotifyOpeningReady(this, bSuccess);
 }
