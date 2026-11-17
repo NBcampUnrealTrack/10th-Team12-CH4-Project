@@ -70,11 +70,15 @@ public:
     // F키를 놓았을 때 진행 중인 탈출 상호작용을 취소한다.
     void StopInteract();
 
+    // 서버가 승인한 탈출구 상호작용 연출을 시작하거나 종료한다.
+    void SetEscapeHoldAnimationFromServer(bool bStart);
+
+    // 서버가 승인한 가구 수색 애니메이션을 시작한다.
+    void PlaySearchAnimationFromServer();
+
     // Character에서는 기능 분기를 편하게 하기 위해 캐싱(?)해서 사용한다.
     UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category = "Player Role")
     ECIPlayerRole CurrentPlayerRole = ECIPlayerRole::None;
-
-
     
     // [체력 시스템 추가] Character Health
     // 캐릭터 최대 체력
@@ -102,9 +106,6 @@ public:
     // 현재 체력이 0인지 확인한다.
     UFUNCTION(BlueprintPure, Category = "Health")
     bool IsOutOfHealth() const;
-
-    // 서버가 승인한 가구 수색 애니메이션을 시작한다.
-    void PlaySearchAnimationFromServer();
 
     FORCEINLINE UCameraComponent* GetTopDownCameraComponent() const
     {
@@ -160,6 +161,14 @@ protected:
     // 실제 Animation Montage는 캐릭터 Blueprint에서 재생한다.
     UFUNCTION(BlueprintImplementableEvent, Category = "Animation|Interaction")
     void BP_PlaySearchAnimation();
+
+    // 탈출구 상호작용 연출을 모든 클라이언트에 전달한다.
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastSetEscapeHoldAnimation(bool bStart);
+
+    // 실제 애니메이션 재생과 로컬 입력 잠금은 Blueprint에서 처리한다.
+    UFUNCTION(BlueprintImplementableEvent, Category = "Animation|Escape")
+    void BP_SetEscapeHoldAnimation(bool bStart);
 
 private:
     UPROPERTY(Transient)

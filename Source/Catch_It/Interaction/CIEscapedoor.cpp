@@ -91,6 +91,12 @@ void ACIEscapeDoor::Interact(AActor* Interactor)
 	HoldingInteractor = Interactor;
 	EscapeHoldStartTime = GetWorld()->GetTimeSeconds();
 
+	// 서버가 탈출 시작을 승인했으므로 애니메이션을 재생한다.
+	if (ACatch_ItCharacter* Character =
+		Cast<ACatch_ItCharacter>(Interactor))
+	{
+		Character->SetEscapeHoldAnimationFromServer(true);
+	}
     // 승인된 시작 시각과 유지 시간을 도둑 본인 UI에만 알려줌
     if (UCIInteractionComponent* Interaction = Interactor->FindComponentByClass<UCIInteractionComponent>())
     {
@@ -147,6 +153,13 @@ void ACIEscapeDoor::CancelEscapeHold(AActor* Interactor)
 		return;
 	}
 
+	// 탈출이 취소되었으므로 애니메이션도 중단한다.
+	if (ACatch_ItCharacter* Character =
+		Cast<ACatch_ItCharacter>(Interactor))
+	{
+		Character->SetEscapeHoldAnimationFromServer(false);
+	}
+
 	GetWorldTimerManager().ClearTimer(EscapeHoldTimer);
     // 취소와 개방 완료 모두 진행 안내를 끝냄. 승패 판정은 아래 기존 흐름이 처리함
     if (IsValid(Interactor))
@@ -191,6 +204,14 @@ void ACIEscapeDoor::CheckEscapeHold()
         if (UCIInteractionComponent* Interaction = Interactor->FindComponentByClass<UCIInteractionComponent>())
             Interaction->NotifyEscapeHold(this, false, 0.0, 0.f);
     }
+
+	// 탈출이 완료되었으므로 캐릭터의 상호작용 애니메이션을 종료한다.
+	if (ACatch_ItCharacter* Character =
+		Cast<ACatch_ItCharacter>(Interactor))
+	{
+		Character->SetEscapeHoldAnimationFromServer(false);
+	}
+
 	HoldingInteractor.Reset();
 
 	// 서버에서 승리 처리
