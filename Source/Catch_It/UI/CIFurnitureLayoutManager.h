@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "Engine/TargetPoint.h"
@@ -110,6 +110,10 @@ public:
 
     UPROPERTY(EditAnywhere, Category="Exit", meta=(ClampMin="1"))
     int32 ActiveExitCount = 2;
+
+    // 수색가구 중심끼리 최소 3m 띄움. 방마다 정한 개수와 보상은 유지함
+    UPROPERTY(EditAnywhere, Category="Furniture", meta=(ClampMin="0", Units="cm"))
+    float SearchFurnitureMinSpacing = 300.f;
 
     // -1이면 매판 다른 시드 사용함. 같은 배치를 재현할 때만 값을 지정함
     UPROPERTY(EditAnywhere, Category="Furniture")

@@ -27,6 +27,7 @@
 #include "Components/ProgressBar.h"
 #include "Components/Border.h"
 #include "Engine/World.h"
+#include "Engine/Canvas.h"
 #include "GameFramework/PlayerController.h"
 #include "State/CIGameStateBase.h"
 #include "State/CIPlayerState.h"
@@ -44,7 +45,8 @@ namespace CIInventoryHUD
         case EItemType::Detector: return NSLOCTEXT("CIInventoryUI", "Detector", "탐지기");
         case EItemType::Trap: return NSLOCTEXT("CIInventoryUI", "Trap", "덫");
         case EItemType::EnergyDrink: return NSLOCTEXT("CIInventoryUI", "Drink", "에너지 드링크");
-        case EItemType::SmokeBomb: return NSLOCTEXT("CIInventoryUI", "Smoke", "연막탄");
+        // 연막탄 제외됨. 다시 사용할 때 아래 코드 복구하면 됨
+        // case EItemType::SmokeBomb: return NSLOCTEXT("CIInventoryUI", "Smoke", "연막탄");
         case EItemType::Key: return NSLOCTEXT("CIInventoryUI", "Key", "열쇠");
         default: return NSLOCTEXT("CIInventoryUI", "Empty", "비어 있음");
         }
@@ -54,7 +56,7 @@ namespace CIInventoryHUD
 #if WITH_EDITOR
 // PIE에서 UI 연결 확인할 때만 사용함. 실제 경기나 클라이언트에서는 아이템을 지급하지 않음
 static FAutoConsoleCommandWithWorldAndArgs CIInventoryPreviewCommand(
-    TEXT("ci.InventoryPreview"), TEXT("PIE host only: 0 clear, 1 taser, 2 detector, 3 trap, 4 drink, 5 smoke, 6 key."),
+    TEXT("ci.InventoryPreview"), TEXT("PIE host only: 0 use, 1 taser, 2 detector, 3 trap, 4 drink, 6 key."),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
     {
         if (!World || World->WorldType != EWorldType::PIE || Args.Num() != 1) return;
@@ -64,6 +66,8 @@ static FAutoConsoleCommandWithWorldAndArgs CIInventoryPreviewCommand(
         if (!Inventory || !Controller->IsLocalController() || !Controller->HasAuthority()) return;
         int32 Item = INDEX_NONE;
         if (!LexTryParseString(Item, *Args[0]) || Item < 0 || Item > 6) return;
+        // 연막탄 테스트 지급은 비활성화함. 번호 5는 다른 아이템으로 재사용하지 않음
+        if (Item == 5) return;
         if (Item == 0) Inventory->ServerUseItem(Pawn->GetActorForwardVector());
         else Inventory->TryAcquireItem(static_cast<EItemType>(Item));
         UE_LOG(LogTemp, Display, TEXT("[InventoryUI] Preview item=%d held=%d keys=%d"),
@@ -89,14 +93,93 @@ ACIMatchHUD::ACIMatchHUD()
     static ConstructorHelpers::FObjectFinder<UTexture2D> Radar(TEXT("/Game/Chanho/UI/HUD/Art/T_HUD_Radar"));
     static ConstructorHelpers::FObjectFinder<UTexture2D> Trap(TEXT("/Game/Chanho/UI/HUD/Art/T_HUD_Trap"));
     static ConstructorHelpers::FObjectFinder<UTexture2D> Drink(TEXT("/Game/Chanho/UI/HUD/Art/T_HUD_Drink"));
-    static ConstructorHelpers::FObjectFinder<UTexture2D> Smoke(TEXT("/Game/Chanho/UI/HUD/Art/T_HUD_Smoke"));
+    // 연막탄 제외됨. 다시 사용할 때 아래 코드 복구하면 됨
+    // static ConstructorHelpers::FObjectFinder<UTexture2D> Smoke(TEXT("/Game/Chanho/UI/HUD/Art/T_HUD_Smoke"));
     static ConstructorHelpers::FObjectFinder<UTexture2D> Key(TEXT("/Game/Chanho/UI/HUD/Art/T_HUD_Key"));
     ItemIcons.Add(EItemType::Key, Key.Object);
     ItemIcons.Add(EItemType::Taser, Taser.Object);
     ItemIcons.Add(EItemType::Detector, Radar.Object);
     ItemIcons.Add(EItemType::Trap, Trap.Object);
     ItemIcons.Add(EItemType::EnergyDrink, Drink.Object);
-    ItemIcons.Add(EItemType::SmokeBomb, Smoke.Object);
+    // 연막탄 제외됨. 다시 사용할 때 아래 코드 복구하면 됨
+    // ItemIcons.Add(EItemType::SmokeBomb, Smoke.Object);
+}
+
+void ACIMatchHUD::OnDetectorDirectionShown(FVector TargetLocation, float Duration)
+{
+    APlayerController* Controller = GetOwningPlayerController();
+    const ACIPlayerState* DetectorPlayerState = Controller ? Controller->GetPlayerState<ACIPlayerState>() : nullptr;
+    const ACIGameStateBase* Match = GetWorld() ? GetWorld()->GetGameState<ACIGameStateBase>() : nullptr;
+    // 소유 클라이언트의 경찰 HUD만 표시함. 도둑 화면이나 결과 연출에는 안 띄움
+    if (!Controller || !Controller->IsLocalController() || !DetectorPlayerState || DetectorPlayerState->PlayerRole != ECIPlayerRole::Police ||
+        !Match || Match->Phase != ECIMatchPhase::Chasing || bOpeningPresentation || bResultShown ||
+        TargetLocation.ContainsNaN() || !FMath::IsFinite(Duration) || Duration <= 0.f) return;
+    const APawn* PolicePawn = Controller->GetPawn();
+    if (!PolicePawn) return;
+    // 거리는 버리고 사용 당시 방향만 기억함. 이후 도둑이 움직여도 따라가지 않음
+    DetectorDirection = (TargetLocation - PolicePawn->GetActorLocation()).GetSafeNormal2D();
+    if (DetectorDirection.IsNearlyZero()) return;
+    DetectorPingDuration = Duration;
+    DetectorPingStartedAt = GetWorld()->GetTimeSeconds();
+}
+
+void ACIMatchHUD::DrawHUD()
+{
+    Super::DrawHUD();
+    // HUD Tick 간격과 별개로 매 프레임 그려서 파동이 부드럽게 퍼지도록 함
+    DrawDetectorPing();
+}
+
+void ACIMatchHUD::DrawDetectorPing()
+{
+    if (DetectorPingStartedAt < 0.0 || !GetWorld()) return;
+    APlayerController* Controller = GetOwningPlayerController();
+    const ACIPlayerState* DetectorPlayerState = Controller ? Controller->GetPlayerState<ACIPlayerState>() : nullptr;
+    const ACIGameStateBase* Match = GetWorld()->GetGameState<ACIGameStateBase>();
+    const double Age = GetWorld()->GetTimeSeconds() - DetectorPingStartedAt;
+    if (!Controller || !Controller->IsLocalController() || !DetectorPlayerState || DetectorPlayerState->PlayerRole != ECIPlayerRole::Police ||
+        !Match || Match->Phase != ECIMatchPhase::Chasing || bOpeningPresentation || bResultShown ||
+        Age < 0.0 || Age >= DetectorPingDuration)
+    {
+        DetectorPingStartedAt = -1.0;
+        return;
+    }
+    if (!Canvas || MatchMenu || Canvas->SizeX < 240 || Canvas->SizeY < 180) return;
+    const APawn* PolicePawn = Controller->GetPawn();
+    if (!PolicePawn) return;
+    // 파동의 중심은 경찰 몸을 따라감. 도둑 좌표나 화면 가장자리에는 아무것도 안 그림
+    const FVector Origin = PolicePawn->GetActorLocation();
+    FVector2D Center, DirectionPoint;
+    if (!Controller->ProjectWorldLocationToScreen(Origin, Center, true) ||
+        !Controller->ProjectWorldLocationToScreen(Origin + DetectorDirection * 100.f, DirectionPoint, true)) return;
+    const FVector2D Direction = (DirectionPoint - Center).GetSafeNormal();
+    if (Direction.IsNearlyZero()) return;
+    const float Scale = FMath::Clamp(Canvas->SizeY / 1080.f, .65f, 1.5f);
+    const float Progress = static_cast<float>(Age / DetectorPingDuration);
+    const float Fade = FMath::Clamp(static_cast<float>((DetectorPingDuration - Age) / .45), 0.f, 1.f);
+    const float Heading = FMath::Atan2(Direction.Y, Direction.X);
+    // 경찰 주변에서만 짧게 퍼지는 부채꼴 파동임. 도둑까지의 거리와 무관하게 크기는 같음
+    constexpr int32 Segments = 24;
+    const float HalfAngle = FMath::DegreesToRadians(40.f);
+    for (int32 Wave = 0; Wave < 3; ++Wave)
+    {
+        const float Delay = Wave * .1f;
+        if (Progress < Delay) continue;
+        const float Radius = (38.f + (2 - Wave) * 16.f + Progress * 26.f) * Scale;
+        const float Appear = FMath::Clamp((Progress - Delay) / .08f, 0.f, 1.f);
+        for (int32 Segment = 0; Segment < Segments; ++Segment)
+        {
+            const float A = Heading - HalfAngle + 2.f * HalfAngle * Segment / Segments;
+            const float B = Heading - HalfAngle + 2.f * HalfAngle * (Segment + 1) / Segments;
+            const FVector2D From = Center + FVector2D(FMath::Cos(A), FMath::Sin(A)) * Radius;
+            const FVector2D To = Center + FVector2D(FMath::Cos(B), FMath::Sin(B)) * Radius;
+            // 밝은 바닥에서도 보이도록 테두리를 함께 그림. 끝부분은 살짝 흐리게 처리함
+            const float EdgeFade = FMath::Sin(PI * (Segment + .5f) / Segments);
+            const float Alpha = Fade * Appear * (.35f + .65f * EdgeFade);
+            DrawLine(From.X, From.Y, To.X, To.Y, FLinearColor(.02f, .015f, .02f, Alpha * .65f), 5.f * Scale);
+            DrawLine(From.X, From.Y, To.X, To.Y, FLinearColor(1.f, .12f, .23f, Alpha), 3.f * Scale);
+        }
+    }
 }
 
 void ACIMatchHUD::Tick(float DeltaSeconds)
@@ -241,12 +324,21 @@ void ACIMatchHUD::UpdateInventoryBinding()
     Inventory->OnReplaceRequested.AddUniqueDynamic(this, &ThisClass::OnItemReplaceRequested);
     Inventory->OnReplaceCancelled.AddUniqueDynamic(this, &ThisClass::OnItemReplaceCancelled);
     Inventory->OnAlreadyHave.AddUniqueDynamic(this, &ThisClass::OnAlreadyHaveItem);
+    Inventory->OnDirectionShown.AddUniqueDynamic(this, &ThisClass::OnDetectorDirectionShown);
+    // 팀원 컴포넌트의 코드는 그대로 두고 로컬 표시용 디버그 설정만 잠시 바꿈
+    if (FBoolProperty* Debug = FindFProperty<FBoolProperty>(Inventory->GetClass(), TEXT("bDrawDebugDirections")))
+    {
+        bSavedDetectorDebugSetting = true;
+        bPreviousDetectorDebugDirections = Debug->GetPropertyValue_InContainer(Inventory);
+        Debug->SetPropertyValue_InContainer(Inventory, false);
+    }
     // 이벤트 연결 전에 복제된 값도 처음부터 표시함
     RefreshInventoryView();
 }
 
 void ACIMatchHUD::UnbindInventory()
 {
+    DetectorPingStartedAt = -1.0;
     CancelItemReplacement();
     CloseInventoryPrompt();
     if (UCIInventoryComponent* Inventory = BoundInventory.Get())
@@ -256,9 +348,14 @@ void ACIMatchHUD::UnbindInventory()
         Inventory->OnReplaceRequested.RemoveDynamic(this, &ThisClass::OnItemReplaceRequested);
         Inventory->OnReplaceCancelled.RemoveDynamic(this, &ThisClass::OnItemReplaceCancelled);
         Inventory->OnAlreadyHave.RemoveDynamic(this, &ThisClass::OnAlreadyHaveItem);
+        Inventory->OnDirectionShown.RemoveDynamic(this, &ThisClass::OnDetectorDirectionShown);
+        if (bSavedDetectorDebugSetting)
+            if (FBoolProperty* Debug = FindFProperty<FBoolProperty>(Inventory->GetClass(), TEXT("bDrawDebugDirections")))
+                Debug->SetPropertyValue_InContainer(Inventory, bPreviousDetectorDebugDirections);
     }
     if (UCIInteractionComponent* Interaction = BoundInteraction.Get())
         Interaction->OnAlreadySearched.RemoveDynamic(this, &ThisClass::OnAlreadySearched);
+    bSavedDetectorDebugSetting = false;
     BoundInteraction.Reset();
     LastKnownKeyCount = 0;
     LastKnownItem = EItemType::None;
@@ -310,11 +407,16 @@ void ACIMatchHUD::RefreshInventoryView()
 
 void ACIMatchHUD::OnInventoryItemChanged(EItemType NewItem)
 {
+    // 값을 덮어쓰기 전에 사용한 아이템을 기억함. 현재 인벤토리는 사용할 때만 None으로 바뀜
+    const EItemType UsedItem = LastKnownItem;
+    const bool bUsed = NewItem == EItemType::None && UsedItem != EItemType::None;
     const bool bAcquired = NewItem != EItemType::None && NewItem != LastKnownItem;
     LastKnownItem = NewItem;
     RefreshInventoryView();
     // 본인 인벤토리의 실제 획득/교체 완료에만 반응함. 교체 질문에는 소리 안 냄
     if (bAcquired && !bResultShown) UCIGameAudio::PlayItemAcquired(this);
+    // 초기 연결과 교체는 사용으로 보지 않음. 내 슬롯의 실제 소비에만 한 번 재생함
+    if (bUsed && !bResultShown && !bOpeningPresentation) UCIGameAudio::PlayItemUsed(this, UsedItem);
 }
 void ACIMatchHUD::OnInventoryKeysChanged(int32 NewCount)
 {
@@ -473,7 +575,12 @@ bool ACIMatchHUD::UpdateFurniturePrompt()
     // 원본 컴포넌트의 설정을 읽기만 함. 실제 F 입력과 RPC는 팀원 코드가 처리함
     const FFloatProperty* RangeProperty = FindFProperty<FFloatProperty>(Interaction->GetClass(), TEXT("InteractRange"));
     const FByteProperty* ChannelProperty = FindFProperty<FByteProperty>(Interaction->GetClass(), TEXT("InteractChannel"));
-    if (!RangeProperty || !ChannelProperty) return false;
+    // 수색 방향도 서버 컴포넌트에 지정된 값을 읽음. 팀원이 각도를 바꾸면 안내에도 같이 반영됨
+    const FFloatProperty* AngleProperty = FindFProperty<FFloatProperty>(Interaction->GetClass(), TEXT("SearchHalfAngle"));
+    if (!RangeProperty || !ChannelProperty || !AngleProperty) return false;
+    const FVector Origin = Pawn->GetActorLocation();
+    const FVector Forward = Pawn->GetActorForwardVector().GetSafeNormal2D();
+    const float MinDot = FMath::Cos(FMath::DegreesToRadians(AngleProperty->GetPropertyValue_InContainer(Interaction)));
     const float Range = RangeProperty->GetPropertyValue_InContainer(Interaction);
     const ECollisionChannel Channel = static_cast<ECollisionChannel>(ChannelProperty->GetPropertyValue_InContainer(Interaction));
     TArray<FOverlapResult> Overlaps;
@@ -481,22 +588,30 @@ bool ACIMatchHUD::UpdateFurniturePrompt()
     GetWorld()->OverlapMultiByChannel(Overlaps, Pawn->GetActorLocation(), FQuat::Identity,
         Channel, FCollisionShape::MakeSphere(Range), Params);
 
-    // 서버와 같은 순서로 대상을 고름. 완료 가구가 더 가까우면 다른 안내를 띄우지 않음
+    // 서버와 같은 후보를 같은 거리 기준으로 고름. 방향에서 탈락한 가구가 다른 안내를 가리지 않게 함
     AActor* Best = nullptr;
     double BestDistance = TNumericLimits<double>::Max();
+    TSet<AActor*> CheckedActors;
     for (const FOverlapResult& Result : Overlaps)
     {
         AActor* Candidate = Result.GetActor();
+        if (!IsValid(Candidate) || CheckedActors.Contains(Candidate)) continue;
+        CheckedActors.Add(Candidate);
         const ICIInteractable* Interactable = Cast<ICIInteractable>(Candidate);
-        const ACISearchFurniture* Search = Cast<ACISearchFurniture>(Candidate);
-        const bool bAlreadySearched = Search && Search->WasSearchedBy(Pawn);
-        if (!IsValid(Candidate) || !Interactable || (!bAlreadySearched && !Interactable->CanInteract(Pawn))) continue;
-        const double Distance = FVector::DistSquared(Pawn->GetActorLocation(), Candidate->GetActorLocation());
+        if (!Interactable) continue;
+        if (const ACISearchFurniture* Search = Cast<ACISearchFurniture>(Candidate))
+        {
+            // 서버도 이미 수색한 가구는 후보에서 제외함
+            if (Search->WasSearchedBy(Pawn)) continue;
+            const FVector ToTarget = (Candidate->GetActorLocation() - Origin).GetSafeNormal2D();
+            // 은신/탈출에는 이 각도 조건을 추가하지 않음. 수색에만 서버와 동일하게 적용함
+            if (!ToTarget.IsNearlyZero() && !Forward.IsNearlyZero() &&
+                FVector::DotProduct(Forward, ToTarget) < MinDot) continue;
+        }
+        if (!Interactable->CanInteract(Pawn)) continue;
+        const double Distance = FVector::DistSquared(Origin, Candidate->GetActorLocation());
         if (Distance < BestDistance) { BestDistance = Distance; Best = Candidate; }
     }
-
-    if (const ACISearchFurniture* Search = Cast<ACISearchFurniture>(Best); Search && Search->WasSearchedBy(Pawn))
-        return true;
 
     FText ActionText;
     if (const ACIEscapeDoor* Door = Cast<ACIEscapeDoor>(Best); Door && !Controller->IsMoveInputIgnored())
@@ -665,6 +780,7 @@ void ACIMatchHUD::SetOpeningPresentation(bool bHideOpeningHUD)
     // 컷신 컴포넌트가 매 프레임 확인하므로 실제 상태가 바뀔 때만 처리함
     if (bOpeningPresentation == bHideOpeningHUD) return;
     bOpeningPresentation = bHideOpeningHUD;
+    if (bHideOpeningHUD) DetectorPingStartedAt = -1.0;
     if (HUDWidget) HUDWidget->SetVisibility(bHideOpeningHUD ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
     // 안내 문구는 복귀 즉시 되살리지 않고 다음 HUD 갱신에서 현재 대상을 다시 확인함
     if (VaultPrompt) VaultPrompt->SetVisibility(ESlateVisibility::Collapsed);

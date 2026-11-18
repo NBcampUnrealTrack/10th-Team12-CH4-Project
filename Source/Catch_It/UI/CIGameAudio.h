@@ -3,6 +3,8 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "CIGameAudio.generated.h"
 
+enum class EItemType : uint8;
+
 class UButton;
 class UAudioComponent;
 class USoundBase;
@@ -20,6 +22,8 @@ public:
     static void SetButtonClickSound(UButton* Button);
     // 획득음은 본인 화면에서만 들리는 2D 소리로 재생함
     static void PlayItemAcquired(UObject* Context);
+    // 슬롯이 실제 사용으로 비워졌을 때 본인에게만 아이템별 사용음을 들려줌
+    static void PlayItemUsed(UObject* Context, EItemType Item);
     // 메뉴 위젯이 재생 컴포넌트를 보관하고, 사라질 때 직접 멈춤
     static UAudioComponent* StartMenuMusic(UObject* Context);
     static void PlayKeyAcquired(UObject* Context);
@@ -36,6 +40,15 @@ public:
     static void PlayFootstepAtLocation(UObject* Context, const FVector& Location, int32 SampleIndex, float Pitch);
 
 private:
+    UPROPERTY()
+    TObjectPtr<USoundBase> DrinkUseSound;
+    UPROPERTY()
+    TObjectPtr<USoundBase> DetectorUseSound;
+    UPROPERTY()
+    TObjectPtr<USoundBase> TrapUseSound;
+    UPROPERTY()
+    TObjectPtr<USoundBase> TaserUseSound;
+
     // 기본 객체가 에셋 참조를 유지해서 패키징에도 포함되게 함
     UPROPERTY()
     TObjectPtr<USoundBase> ClickSound;
