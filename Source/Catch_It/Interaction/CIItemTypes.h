@@ -15,8 +15,6 @@ enum class EItemType : uint8
 	Detector,
 	Trap,
 	EnergyDrink,
-	SmokeBomb,
-
 	Key
 };
 
@@ -39,7 +37,6 @@ inline EItemOwnerRole GetItemOwnerRole(EItemType Item)
 	case EItemType::Detector:    return EItemOwnerRole::Police;  
 	case EItemType::Trap:        return EItemOwnerRole::Thief;  
 	case EItemType::EnergyDrink: return EItemOwnerRole::Thief;  
-	case EItemType::SmokeBomb:   return EItemOwnerRole::Thief;   
 	case EItemType::Key:         return EItemOwnerRole::Thief;   
 	default:                     return EItemOwnerRole::Both;
 	}
