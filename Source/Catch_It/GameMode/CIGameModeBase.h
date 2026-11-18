@@ -26,16 +26,13 @@ public:
     void NotifyOpeningReady(ACatch_ItPlayerController* Player, bool bSuccess);
 
 	UFUNCTION(BlueprintCallable)
-	void StartMatch();	// 게임이 시작될 때, 호출
+	void ReportArrest(APlayerState* ArrestedThief); // 도둑이 체포됐을 때 호출. 전원 체포 시 경찰 승
 
 	UFUNCTION(BlueprintCallable)
-	void ReportArrest(); // 경찰이 도둑을 체포했을 때, 호출
+	void ReportEscape(APlayerState* EscapedThief); // 도둑이 탈출했을 때 호출. 한 명이라도 탈출 시 도둑 승
 
-    // 은신 가구에서 잡힌 경우를 일반 공격 체포와 구분함
-    void ReportHidingArrest();
-
-	UFUNCTION(BlueprintCallable)
-	void ReportEscape(); // 도둑이 탈출했을 때, 호출
+	// 은신 가구에서 잡힌 경우를 일반 공격 체포와 구분함. 전원 체포 시 경찰 승 (FoundInHiding)
+	void ReportHidingArrest(APlayerState* FoundThief);
 
 	UFUNCTION(BlueprintCallable)
 	void ReportKeyCollected(); // 도둑이 열쇠를 주웠을 때 호출
@@ -48,7 +45,9 @@ protected:
 
 	void OnChaseTimeOver(); // 추격 시간 종료. 경찰 승
 
-	virtual void Logout(AController* Exiting) override; // 플레이어가 나갔을 때 호출. 나간 플레이어 패배
+	virtual void Logout(AController* Exiting) override; // 플레이어가 나갔을 때 호출. 그 역할이 0명이 되면 패배
+
+	virtual bool PlayerCanRestart_Implementation(APlayerController* Player) override; // 체포,탈출,포기 플레이어는 다시 스폰 불가
 
 	void StartHiding();     // 숨는 시간 시작
 	void StartPreChase();   // 추격 직전 대기 시작
@@ -60,7 +59,24 @@ protected:
 	void EndPoliceSpectate();   // 경찰 시점을 자기 캐릭터로 되돌리고 검은 화면 (PreChase 시작 시)
 	void DeployPolice();        // 경찰을 투입 위치로 이동하고 화면 복구 (Chasing 시작 시)
 
-	APawn* FindThiefPawn() const; // 도둑 캐릭터 찾기 1대1 기준.
+	APawn* FindThiefPawn() const; // 도둑 캐릭터 찾기
+
+	void InitThiefList();           // 역할이 도둑인 플레이어로 GameState의 도둑 목록 초기화
+	void CheckAllThievesArrested(ECIMatchEndReason InEndReason = ECIMatchEndReason::Arrested); // 활동 중인 도둑이 없으면 경찰 승
+	void RemoveArrestedThief(APlayerState* ArrestedThief); // 체포된 도둑의 캐릭터 제거 후 관전으로 전환
+	APawn* FindActiveThiefPawn() const;                    // 활동 중인 도둑 캐릭터 찾기 (관전 대상)
+	void RefreshThiefSpectators();                         // 체포된 도둑들의 관전 대상을 살아 있는 도둑으로 갱신
+
+	bool IsMatchInProgress() const; // 숨기, 대기, 추격 중이거나 시작 컷신 중인지
+
+	// 한 사람이 경기에서 빠질 때 공통 처리 (나감, 포기). 그 역할이 0명이 되면 그 역할 패배
+	void HandlePlayerLeave(AController* Leaving, ECIMatchEndReason InEndReason, bool bDestroyPawn);
+
+	int32 CountRemainingRoleMembers(ECIPlayerRole TargetRole, const AController* Exclude) const; // 그 역할의 남은 인원 (빠진 사람 제외)
+	APawn* FindRemainingPolicePawn(const AController* Exclude) const; // 남은 경찰 캐릭터
+	void RefreshPoliceSpectate(); // 숨는 시간 중 경찰의 관전 대상을 살아 있는 도둑으로 갱신
+
+	TSet<TWeakObjectPtr<APlayerState>> RemovedPlayers; // 포기 또는 나감으로 경기에서 빠진 플레이어
 
 	void EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason); // 매치 종료 처리
 
@@ -71,7 +87,7 @@ protected:
 	double PreChaseDuration = 5.0; // 추격 직전 대기 시간
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
-	double ChasingDuration = 180.0; // 추격 시간
+	double ChasingDuration = 300.0; // 추격 시간
 
 	UPROPERTY(EditDefaultsOnly, Category = "Match")
 	FName PoliceDeployTag = TEXT("PoliceDeploy");

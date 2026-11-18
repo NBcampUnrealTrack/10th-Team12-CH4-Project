@@ -220,8 +220,9 @@ void ACIEscapeDoor::CheckEscapeHold()
 	{
 		bUsed = true;
 
-		// 게임모드에 탈출을 알림
-		GM->ReportEscape();
+		// 게임모드에 어느 도둑이 탈출했는지 알림
+		APawn* EscapedPawn = Cast<APawn>(Interactor);
+		GM->ReportEscape(EscapedPawn ? EscapedPawn->GetPlayerState() : nullptr);
 
 		UE_LOG(
 			LogTemp,
