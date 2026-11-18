@@ -1,4 +1,5 @@
 ﻿#include "UI/CIGameAudio.h"
+#include "Interaction/CIItemTypes.h"
 #include "UI/CatchMainMenuWidget.h"
 #include "Components/Button.h"
 #include "Components/AudioComponent.h"
@@ -10,6 +11,16 @@
 
 UCIGameAudio::UCIGameAudio()
 {
+    // 사용음도 하드 참조로 보관해서 패키징할 때 빠지지 않게 함
+    static ConstructorHelpers::FObjectFinder<USoundBase> DrinkUse(TEXT("/Game/Chanho/UI/Audio/S_UseEnergyDrink.S_UseEnergyDrink"));
+    DrinkUseSound = DrinkUse.Object;
+    static ConstructorHelpers::FObjectFinder<USoundBase> DetectorUse(TEXT("/Game/Chanho/UI/Audio/S_UseDetector.S_UseDetector"));
+    DetectorUseSound = DetectorUse.Object;
+    static ConstructorHelpers::FObjectFinder<USoundBase> TrapUse(TEXT("/Game/Chanho/UI/Audio/S_UseTrap.S_UseTrap"));
+    TrapUseSound = TrapUse.Object;
+    static ConstructorHelpers::FObjectFinder<USoundBase> TaserUse(TEXT("/Game/Chanho/UI/Audio/S_UseTaser.S_UseTaser"));
+    TaserUseSound = TaserUse.Object;
+
     // 기본 객체를 만들 때 에셋을 찾아 보관함. 재생할 때마다 파일을 다시 찾지 않음
     static ConstructorHelpers::FObjectFinder<USoundBase> Click(TEXT("/Game/Chanho/UI/Audio/S_UI_Click.S_UI_Click"));
     static ConstructorHelpers::FObjectFinder<USoundBase> Item(TEXT("/Game/Chanho/UI/Audio/S_ItemAcquire.S_ItemAcquire"));
@@ -165,4 +176,24 @@ void UCIGameAudio::PlayHideAtLocation(UObject* Context, const FVector& Location)
     UGameplayStatics::PlaySoundAtLocation(Context, Audio->HideSound, Location,
         FRotator::ZeroRotator, 1.f, 1.f, 0.f, Audio->HideAttenuation);
     UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Hide actor=%s"), *Context->GetName());
+}
+
+void UCIGameAudio::PlayItemUsed(UObject* Context, EItemType Item)
+{
+    if (!Context || !Context->GetWorld() || Context->GetWorld()->GetNetMode() == NM_DedicatedServer) return;
+    const UCIGameAudio* Audio = GetDefault<UCIGameAudio>();
+    USoundBase* Sound = nullptr;
+    switch (Item)
+    {
+    case EItemType::EnergyDrink: Sound = Audio->DrinkUseSound; break;
+    case EItemType::Detector: Sound = Audio->DetectorUseSound; break;
+    case EItemType::Trap: Sound = Audio->TrapUseSound; break;
+    case EItemType::Taser: Sound = Audio->TaserUseSound; break;
+    default: return;
+    }
+    if (!Sound) return;
+    // 상대 플레이어에게 위치를 알려주는 효과는 추가하지 않고 사용 확인음만 재생함
+    UCatchMainMenuWidget::ApplySavedAudioSettings(Context);
+    UGameplayStatics::PlaySound2D(Context, Sound);
+    UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Item used type=%d"), static_cast<int32>(Item));
 }

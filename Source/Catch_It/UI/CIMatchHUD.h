@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "GameFramework/HUD.h"
 #include "Interaction/CIItemTypes.h"
@@ -24,6 +24,7 @@ class CATCH_IT_API ACIMatchHUD : public AHUD
 public:
     ACIMatchHUD();
     virtual void Tick(float DeltaSeconds) override;
+    virtual void DrawHUD() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     void CloseMatchMenu();
@@ -31,6 +32,17 @@ public:
     void SetOpeningPresentation(bool bHideOpeningHUD);
 
 private:
+    // 사용 순간의 도둑 방향만 저장함. 위치나 거리는 화면에 표시하지 않음
+    UFUNCTION()
+    void OnDetectorDirectionShown(FVector TargetLocation, float Duration);
+    void DrawDetectorPing();
+    FVector DetectorDirection = FVector::ZeroVector;
+    double DetectorPingStartedAt = -1.0;
+    float DetectorPingDuration = 0.f;
+    // 파동 표시가 연결된 동안 기존 테스트용 직선만 끄고, 연결 해제 시 원래 값으로 돌림
+    bool bSavedDetectorDebugSetting = false;
+    bool bPreviousDetectorDebugDirections = false;
+
     // 서버에서 복제된 단계만 읽음. 준비 시간이나 실제 정전 처리는 바꾸지 않음
     void UpdatePhaseAudio(ACIGameStateBase* State);
     TWeakObjectPtr<ACIGameStateBase> AudioGameState;

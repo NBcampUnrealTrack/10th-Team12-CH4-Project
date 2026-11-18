@@ -193,17 +193,33 @@ bool ACIFurnitureLayoutManager::GenerateLayout()
     Selected.Init(INDEX_NONE, Points.Num());
     TArray<FBox> Planned;
     TArray<FBox> PlannedFronts;
+    TArray<bool> PlannedSearch;
+    const double MinSearchDistanceSq = FMath::Square(static_cast<double>(FMath::Max(0.f, SearchFurnitureMinSpacing)));
     int32 Visits = 0;
     TFunction<bool(int32)> Plan = [&](int32 Depth)
     {
         if (Depth == Order.Num()) return true;
         if (++Visits > 30000) return false;
         const int32 Slot = Order[Depth];
+        const bool bSearch = Points[Slot]->FurnitureClass->IsChildOf(ACISearchFurniture::StaticClass());
         for (int32 Choice : Choices[Slot])
         {
             const FBox Box = CIFurnitureLayout::Bounds(Points[Slot], Points[Slot]->GetCandidateTransform(Choice));
             const FBox Front = CIFurnitureLayout::FrontSpace(Points[Slot], Points[Slot]->GetCandidateTransform(Choice));
             bool bOverlap = false;
+            // 수색가구끼리는 겹치지 않는 것만으로 부족해서 중심 간격도 확인함
+            // 너무 가까우면 다른 후보를 고름. 은신가구에는 이 추가 조건을 적용하지 않음
+            if (bSearch)
+            {
+                for (int32 J = 0; J < Planned.Num(); ++J)
+                {
+                    if (PlannedSearch[J] && FVector::DistSquared2D(Box.GetCenter(), Planned[J].GetCenter()) < MinSearchDistanceSq)
+                    {
+                        bOverlap = true;
+                        break;
+                    }
+                }
+            }
             for (const FBox& Other : Planned) if (Box.Intersect(Other)) { bOverlap = true; break; }
             for (int32 J=0; !bOverlap && J<Planned.Num(); ++J)
                 if (Box.Intersect(PlannedFronts[J]) || Front.Intersect(Planned[J])) bOverlap=true;
@@ -211,16 +227,18 @@ bool ACIFurnitureLayoutManager::GenerateLayout()
             Selected[Slot] = Choice;
             Planned.Add(Box);
             PlannedFronts.Add(Front);
+            PlannedSearch.Add(bSearch);
             if (Plan(Depth + 1)) return true;
             Planned.Pop();
             PlannedFronts.Pop();
+            PlannedSearch.Pop();
             Selected[Slot] = INDEX_NONE;
         }
         return false;
     };
     if (!Plan(0))
     {
-        UE_LOG(LogTemp, Error, TEXT("[FurnitureLayout] Could not find a non-overlapping layout. Match stays waiting."));
+        UE_LOG(LogTemp, Error, TEXT("[FurnitureLayout] Could not find a layout matching overlap/search spacing constraints. Match stays waiting."));
         return false;
     }
 

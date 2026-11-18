@@ -65,3 +65,12 @@ License: CC0 1.0; package license already retained as SourceArt/Chanho/Audio/Ken
 Original OGG retained as SourceArt/Chanho/Audio/S_Hide.ogg for reimport. Imported directly, volume 0.65, no looping.
 
 Plays once after the server accepts entry into a hiding furniture actor. Exiting, police checks, rejected interactions, and initial replicated state do not trigger it. Spatialized at the furniture location, full level within 1 m and fades out at 5 m. Existing hiding and arrest logic is unchanged.
+
+## Item use sounds (2026-11-18)
+
+- S_UseEnergyDrink: OwlStorm, Gulp (2), CC0. https://freesound.org/people/OwlStorm/sounds/151233/ ; HQ preview https://cdn.freesound.org/previews/151/151233_140737-hq.mp3 . Silence trimmed and two gulps joined with a short pause.
+- S_UseTrap: Kenney RPG Audio, clothBelt.ogg and metalLatch.ogg (CC0), handling plus latch layered at 0.18 s. https://kenney.nl/assets/rpg-audio . Download mirror: https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip . Existing KenneyRPG_License.txt applies.
+- S_UseDetector: original project-generated two short 1050 Hz beeps with a quiet 2100 Hz harmonic.
+- S_UseTaser: original project-generated short gated electric buzz with filtered noise, 115 Hz body and 1800 Hz edge.
+
+Original synthesized sounds may be reused under CC0. Mono 48 kHz / 16-bit WAV sources and the source recordings are retained under SourceArt/Chanho/Audio/. No looping. Sounds play once locally when the owned inventory changes from an item to None; acquisition, replacement and initial binding do not trigger use sounds. If inventory later gains a discard path, replace this consumption observation with a dedicated use event.
