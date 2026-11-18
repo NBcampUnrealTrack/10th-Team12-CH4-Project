@@ -95,11 +95,18 @@ void ACIHidingFurniture::ArrestHider(AActor* Police)
 	UE_LOG(LogTemp, Log, TEXT("[Hiding][Server] %s arrested %s at %s"),
 		*GetNameSafe(Police), *GetNameSafe(HiddenActor), *GetName());
 
-	// 추격 중인지 확인과 중복 처리 방지는 GameMode의 ReportHidingArrest/EndMatch가 함
+	// 가구를 비우기 전에 잡힌 도둑의 PlayerState를 먼저 저장
+	APawn* FoundPawn = Cast<APawn>(HiddenActor);
+	APlayerState* FoundThief = FoundPawn ? FoundPawn->GetPlayerState() : nullptr;
+
+	// 가구 비우기
+	HiddenActor = nullptr;
+	OnRep_HiddenActor();
+
+	// 추격 중인지 확인과 중복 처리 방지는 GameMode에서 함
 	if (ACIGameModeBase* GM = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
 	{
-		// 은신 발각 사유로 경찰 승리를 기록해서 전용 결과 컷신으로 연결함
-		GM->ReportHidingArrest();
+		GM->ReportHidingArrest(FoundThief);
 	}
 }
 

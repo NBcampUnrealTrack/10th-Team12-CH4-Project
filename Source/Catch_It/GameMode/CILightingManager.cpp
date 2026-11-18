@@ -51,7 +51,9 @@ void ACILightingManager::TryBindToGameState()
 
 void ACILightingManager::HandlePhaseChanged(ECIMatchPhase NewPhase)
 {
-	SetLevelLightsEnabled(NewPhase != ECIMatchPhase::Chasing); // 추격 중에만 꺼둠
+	// 추격 직전 대기(25초 시점)부터 추격 끝까지 꺼둠
+	const bool bLightsOff = (NewPhase == ECIMatchPhase::PreChase || NewPhase == ECIMatchPhase::Chasing);
+	SetLevelLightsEnabled(!bLightsOff);
 }
 
 void ACILightingManager::SetLevelLightsEnabled(bool bEnabled)

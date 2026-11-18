@@ -287,8 +287,9 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
 
     const bool bTimedPhase = GameState &&
         (GameState->Phase == ECIMatchPhase::Countdown ||
-         GameState->Phase == ECIMatchPhase::Hiding ||
-         GameState->Phase == ECIMatchPhase::Chasing);
+            GameState->Phase == ECIMatchPhase::Hiding ||
+            GameState->Phase == ECIMatchPhase::PreChase ||
+            GameState->Phase == ECIMatchPhase::Chasing);
     // 남은 초는 올림. 타이머 안 쓰는 단계는 00:00
     const int32 Seconds = bTimedPhase ? FMath::CeilToInt(GameState->GetRemainingTime()) : 0;
     // 표시할 초가 바뀔 때만 글자 갱신

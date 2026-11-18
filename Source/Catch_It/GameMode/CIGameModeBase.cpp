@@ -35,17 +35,6 @@ ACIGameStateBase* ACIGameModeBase::GetCIGameState() const
 	return GetGameState<ACIGameStateBase>(); // CIGameState로 캐스팅해서 반환. 실패 시 nullptr
 }
 
-void ACIGameModeBase::StartMatch()
-{
-	ACIGameStateBase* CIGameState = GetCIGameState();
-	if (!CIGameState || CIGameState->Phase != ECIMatchPhase::WaitingForPlayers) // 이미 시작했으면 리턴
-	{
-		return;
-	}
-
-	StartHiding(); // 숨는 시간 시작
-}
-
 void ACIGameModeBase::StartHiding()
 {
 	ACIGameStateBase* CIGameState = GetCIGameState(); // 게임 스테이트 가져오기
@@ -68,7 +57,10 @@ void ACIGameModeBase::StartHiding()
         if (!bOpeningInProgress) BeginOpening();
         return;
     }
-	CIGameState->SetPhase(ECIMatchPhase::Hiding, HidingDuration); // 숨는 시간 시작
+	// 화면 타이머는 숨는 시간 + 대기 시간을 합쳐서 표시 (30초가 이어서 흐름)
+	CIGameState->SetPhase(ECIMatchPhase::Hiding, HidingDuration + PreChaseDuration);
+
+	InitThiefList(); // 도둑 목록 초기화
 
 	BeginPoliceSpectate(); // 경찰이 도둑 시점으로 관전
 	
@@ -119,6 +111,33 @@ APawn* ACIGameModeBase::FindThiefPawn() const // 관전할 도둑 찾기
 	}
 
 	return nullptr; // 도둑 못찾음
+}
+
+void ACIGameModeBase::InitThiefList()
+{
+	ACIGameStateBase* CIGameState = GetCIGameState();
+	if (!CIGameState)
+	{
+		return;
+	}
+
+	TArray<APlayerState*> Thieves;
+
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PlayerController = It->Get();
+		ACIPlayerState* CIPlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
+
+		if (CIPlayerState && CIPlayerState->PlayerRole == ECIPlayerRole::Thief &&
+			!RemovedPlayers.Contains(CIPlayerState)) // 도둑이고 빠지지 않았으면 목록에 추가
+		{
+			Thieves.Add(CIPlayerState);
+		}
+	}
+
+	CIGameState->InitThiefStates(Thieves); // GameState에 넘겨서 전원 활동 중으로 등록
+
+	UE_LOG(LogTemp, Display, TEXT("[Thief] 도둑 목록 초기화: %d명"), Thieves.Num());
 }
 
 void ACIGameModeBase::ParkPolice(APlayerController* Player)
@@ -237,7 +256,7 @@ void ACIGameModeBase::DeployPolice() // 경찰 투입 후 화면 다시 보이�
 	}
 }
 
-void ACIGameModeBase::ReportArrest()
+void ACIGameModeBase::ReportArrest(APlayerState* ArrestedThief)
 {
 	ACIGameStateBase* CIGameState = GetCIGameState();
 	if (!CIGameState || CIGameState->Phase != ECIMatchPhase::Chasing) // 추격 중이 아니면 리턴
@@ -245,10 +264,22 @@ void ACIGameModeBase::ReportArrest()
 		return;
 	}
 
-	EndMatch(ECIPlayerRole::Police, ECIMatchEndReason::Arrested); // 경찰 승
+	if (!CIGameState->SetThiefStatus(ArrestedThief, ECIThiefStatus::Arrested)) // 활동 중인 도둑이 아니면 무시
+	{
+		return;
+	}
+
+	UE_LOG(LogTemp, Display, TEXT("[Thief] 체포: %s"), *GetNameSafe(ArrestedThief));
+
+	CheckAllThievesArrested(); // 전원 체포됐는지 확인
+
+	if (CIGameState->Phase != ECIMatchPhase::MatchEnd) // 경기가 계속되면 잡힌 도둑 제거
+	{
+		RemoveArrestedThief(ArrestedThief);
+	}
 }
 
-void ACIGameModeBase::ReportEscape()
+void ACIGameModeBase::ReportEscape(APlayerState* EscapedThief)
 {
 	ACIGameStateBase* CIGameState = GetCIGameState();
 	if (!CIGameState || CIGameState->Phase != ECIMatchPhase::Chasing) // 추격 중이 아니면 리턴
@@ -261,7 +292,254 @@ void ACIGameModeBase::ReportEscape()
 		return;
 	}
 
-	EndMatch(ECIPlayerRole::Thief, ECIMatchEndReason::Escaped); // 도둑 승
+	if (!CIGameState->SetThiefStatus(EscapedThief, ECIThiefStatus::Escaped)) // 활동 중인 도둑이 아니면 무시
+	{
+		return;
+	}
+
+	UE_LOG(LogTemp, Display, TEXT("[Thief] 탈출: %s"), *GetNameSafe(EscapedThief));
+
+	EndMatch(ECIPlayerRole::Thief, ECIMatchEndReason::Escaped); // 한 명이라도 탈출하면 도둑 승
+}
+
+void ACIGameModeBase::CheckAllThievesArrested(ECIMatchEndReason InEndReason)
+{
+	ACIGameStateBase* CIGameState = GetCIGameState();
+	if (!CIGameState)
+	{
+		return;
+	}
+
+	const int32 ActiveCount = CIGameState->GetThiefCountByStatus(ECIThiefStatus::Active);
+	const int32 ArrestedCount = CIGameState->GetThiefCountByStatus(ECIThiefStatus::Arrested);
+
+	if (ActiveCount == 0 && ArrestedCount > 0) // 활동 중인 도둑이 없고, 체포된 도둑이 있으면
+	{
+		EndMatch(ECIPlayerRole::Police, InEndReason); // 경찰 승 (마지막 체포 방식에 맞는 종료 이유)
+	}
+}
+
+void ACIGameModeBase::RemoveArrestedThief(APlayerState* ArrestedThief)
+{
+	APlayerController* PlayerController = ArrestedThief ? ArrestedThief->GetPlayerController() : nullptr;
+	if (!PlayerController)
+	{
+		return;
+	}
+
+	if (APawn* ThiefPawn = PlayerController->GetPawn())
+	{
+		PlayerController->UnPossess(); // 컨트롤러에서 캐릭터 분리
+		ThiefPawn->Destroy();          // 캐릭터 제거 (모든 화면에서 사라짐)
+	}
+
+	RefreshThiefSpectators(); // 이 도둑을 포함한 체포된 도둑들의 관전 대상 갱신
+}
+
+APawn* ACIGameModeBase::FindActiveThiefPawn() const
+{
+	const ACIGameStateBase* CIGameState = GetCIGameState();
+	if (!CIGameState)
+	{
+		return nullptr;
+	}
+
+	for (const FCIThiefState& State : CIGameState->ThiefStates)
+	{
+		if (State.Status == ECIThiefStatus::Active && State.PlayerState) // 활동 중인 도둑이면
+		{
+			if (APawn* ThiefPawn = State.PlayerState->GetPawn())
+			{
+				return ThiefPawn;
+			}
+		}
+	}
+
+	return nullptr;
+}
+
+void ACIGameModeBase::RefreshThiefSpectators()
+{
+	const ACIGameStateBase* CIGameState = GetCIGameState();
+	APawn* TargetPawn = FindActiveThiefPawn();
+	if (!CIGameState || !TargetPawn) // 관전할 도둑이 없으면 (전원 체포 시엔 경기가 끝나므로 정상적으로는 없음)
+	{
+		return;
+	}
+
+	for (const FCIThiefState& State : CIGameState->ThiefStates)
+	{
+		if (State.Status != ECIThiefStatus::Arrested || !State.PlayerState) // 체포된 도둑만
+		{
+			continue;
+		}
+
+		if (APlayerController* PlayerController = State.PlayerState->GetPlayerController())
+		{
+			// 서버와 해당 클라이언트 양쪽에 관전 대상을 전달 (팀원 코드와 같은 방식)
+			PlayerController->SetViewTarget(TargetPawn);
+			PlayerController->ClientSetViewTarget(TargetPawn);
+		}
+	}
+}
+
+bool ACIGameModeBase::IsMatchInProgress() const
+{
+	const ACIGameStateBase* CIGameState = GetCIGameState();
+	if (!CIGameState)
+	{
+		return false;
+	}
+
+	return CIGameState->Phase == ECIMatchPhase::Hiding ||
+		CIGameState->Phase == ECIMatchPhase::PreChase ||
+		CIGameState->Phase == ECIMatchPhase::Chasing ||
+		(bOpeningInProgress && CIGameState->Phase == ECIMatchPhase::WaitingForPlayers); // 시작 컷신 중
+}
+
+void ACIGameModeBase::HandlePlayerLeave(AController* Leaving, ECIMatchEndReason InEndReason, bool bDestroyPawn)
+{
+	ACIGameStateBase* CIGameState = GetCIGameState();
+	ACIPlayerState* LeavingState = Leaving ? Leaving->GetPlayerState<ACIPlayerState>() : nullptr;
+	if (!CIGameState || !LeavingState || !IsMatchInProgress()) // 경기 중이 아니면 무시
+	{
+		return;
+	}
+
+	const ECIPlayerRole LeavingRole = LeavingState->PlayerRole;
+	if (LeavingRole != ECIPlayerRole::Police && LeavingRole != ECIPlayerRole::Thief) // 역할이 없으면 무시
+	{
+		return;
+	}
+
+	if (RemovedPlayers.Contains(LeavingState)) // 이미 빠진 사람 (포기 후 나감 등)
+	{
+		return;
+	}
+
+	RemovedPlayers.Add(LeavingState);
+
+	if (LeavingRole == ECIPlayerRole::Thief)
+	{
+		CIGameState->RemoveThief(LeavingState); // 도둑 목록에서 제거
+	}
+
+	if (bDestroyPawn) // 포기: 캐릭터를 직접 제거 (나감은 엔진이 제거함)
+	{
+		if (APawn* LeavingPawn = Leaving->GetPawn())
+		{
+			Leaving->UnPossess();
+			LeavingPawn->Destroy();
+		}
+	}
+
+	UE_LOG(LogTemp, Display, TEXT("[Leave] %s 빠짐 (Role=%d, Reason=%d)"),
+		*GetNameSafe(LeavingState), static_cast<int32>(LeavingRole), static_cast<int32>(InEndReason));
+
+	// 그 역할이 0명이 되면 그 역할 패배
+	if (CountRemainingRoleMembers(LeavingRole, Leaving) == 0)
+	{
+		EndMatch(LeavingRole == ECIPlayerRole::Police ? ECIPlayerRole::Thief : ECIPlayerRole::Police, InEndReason);
+		return;
+	}
+
+	// 도둑이 빠졌으면, 남은 도둑이 전부 체포 상태인지 확인
+	if (LeavingRole == ECIPlayerRole::Thief)
+	{
+		CheckAllThievesArrested();
+		if (CIGameState->Phase == ECIMatchPhase::MatchEnd)
+		{
+			return;
+		}
+	}
+
+	// 경기가 계속되면 관전 대상 갱신 (빠진 도둑을 보고 있던 사람들)
+	RefreshThiefSpectators();
+	RefreshPoliceSpectate();
+
+	// 포기한 사람은 같은 역할의 남은 사람을 관전
+	if (bDestroyPawn)
+	{
+		if (APlayerController* LeavingController = Cast<APlayerController>(Leaving))
+		{
+			APawn* Target = (LeavingRole == ECIPlayerRole::Thief) ? FindActiveThiefPawn() : FindRemainingPolicePawn(Leaving);
+			if (Target)
+			{
+				LeavingController->SetViewTarget(Target);
+				LeavingController->ClientSetViewTarget(Target);
+			}
+		}
+	}
+}
+
+int32 ACIGameModeBase::CountRemainingRoleMembers(ECIPlayerRole TargetRole, const AController* Exclude) const
+{
+	int32 Count = 0;
+
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PlayerController = It->Get();
+		if (!PlayerController || PlayerController == Exclude) // 지금 빠지는 사람은 제외
+		{
+			continue;
+		}
+
+		ACIPlayerState* CIPlayerState = PlayerController->GetPlayerState<ACIPlayerState>();
+		if (CIPlayerState && CIPlayerState->PlayerRole == TargetRole && !RemovedPlayers.Contains(CIPlayerState)) // 같은 역할이고 아직 경기에 남아 있으면
+		{
+			++Count;
+		}
+	}
+
+	return Count;
+}
+
+APawn* ACIGameModeBase::FindRemainingPolicePawn(const AController* Exclude) const
+{
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PlayerController = It->Get();
+		if (!PlayerController || PlayerController == Exclude)
+		{
+			continue;
+		}
+
+		ACIPlayerState* CIPlayerState = PlayerController->GetPlayerState<ACIPlayerState>();
+		if (CIPlayerState && CIPlayerState->PlayerRole == ECIPlayerRole::Police &&
+			!RemovedPlayers.Contains(CIPlayerState) && PlayerController->GetPawn())
+		{
+			return PlayerController->GetPawn();
+		}
+	}
+
+	return nullptr;
+}
+
+void ACIGameModeBase::RefreshPoliceSpectate()
+{
+	const ACIGameStateBase* CIGameState = GetCIGameState();
+	if (!CIGameState || CIGameState->Phase != ECIMatchPhase::Hiding) // 숨는 시간에만 경찰이 도둑을 관전
+	{
+		return;
+	}
+
+	APawn* TargetPawn = FindActiveThiefPawn();
+	if (!TargetPawn)
+	{
+		return;
+	}
+
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PlayerController = It->Get();
+		ACIPlayerState* CIPlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
+
+		if (CIPlayerState && CIPlayerState->PlayerRole == ECIPlayerRole::Police && !RemovedPlayers.Contains(CIPlayerState))
+		{
+			PlayerController->SetViewTarget(TargetPawn);
+			PlayerController->ClientSetViewTarget(TargetPawn);
+		}
+	}
 }
 
 void ACIGameModeBase::ReportKeyCollected()
@@ -302,23 +580,8 @@ void ACIGameModeBase::ReportKeyCollected()
 
 void ACIGameModeBase::ReportForfeit(APlayerController* Player)
 {
-	const ACIGameStateBase* State = GetCIGameState();
-	const ACIPlayerState* PlayerState = Player ? Player->GetPlayerState<ACIPlayerState>() : nullptr;
-	if (!State || !PlayerState || 
-		(State->Phase != ECIMatchPhase::Hiding && 
-		 State->Phase != ECIMatchPhase::PreChase &&
-		 State->Phase != ECIMatchPhase::Chasing))
-	{
-		return;
-	}
-
-	// 요청한 쪽의 반대 역할을 승자로 기록함
-	const ECIPlayerRole ForfeitingRole = PlayerState->PlayerRole;
-	if (ForfeitingRole == ECIPlayerRole::Police || ForfeitingRole == ECIPlayerRole::Thief)
-	{
-		EndMatch(ForfeitingRole == ECIPlayerRole::Police ? ECIPlayerRole::Thief : ECIPlayerRole::Police,
-			ECIMatchEndReason::Forfeited);
-	}
+	// 포기한 사람만 빠짐. 그 역할이 0명이 되면 그 역할 패배
+	HandlePlayerLeave(Player, ECIMatchEndReason::Forfeited, true);
 }
 
 void ACIGameModeBase::OnChaseTimeOver()
@@ -328,46 +591,46 @@ void ACIGameModeBase::OnChaseTimeOver()
 
 void ACIGameModeBase::Logout(AController* Exiting)
 {
-	ACIGameStateBase* CIGameState = GetCIGameState();
-	const bool bInMatch = CIGameState && 
-		(bOpeningInProgress || CIGameState->Phase == ECIMatchPhase::Hiding ||
-	     CIGameState->Phase == ECIMatchPhase::PreChase || 
-		 CIGameState->Phase == ECIMatchPhase::Chasing); // 지금 게임이 진행중인지.
+	// 나간 사람만 빠짐. 캐릭터는 아래 Super::Logout에서 엔진이 제거함
+	HandlePlayerLeave(Exiting, ECIMatchEndReason::Disconnected, false);
 
-	if (bInMatch && Exiting)
+	// 게임 종료한 플레이어를 목록에서 제거.
+	if (UCIGameInstance* MatchInstance = GetGameInstance<UCIGameInstance>())
 	{
-		if (ACIPlayerState* ExitingPlayerState = Exiting->GetPlayerState<ACIPlayerState>())
+		if (APlayerState* State = Exiting ? Exiting->GetPlayerState<APlayerState>() : nullptr)
 		{
-			ECIPlayerRole WinnerRole = ECIPlayerRole::None;
-			// 나간 사람의 반대 역할이 승리
-			if (ExitingPlayerState->PlayerRole == ECIPlayerRole::Police)
-			{
-				WinnerRole = ECIPlayerRole::Thief;
-			}
-			else if (ExitingPlayerState->PlayerRole == ECIPlayerRole::Thief)
-			{
-				WinnerRole = ECIPlayerRole::Police;
-			}
+			MatchInstance->RemoveMatchParticipant(State->GetPlayerId());
+		}
+	}
 
-			if (WinnerRole != ECIPlayerRole::None) // 역할이 정해진 사람이 나갔을 때만 판정
+	Super::Logout(Exiting);
+	// 대기 중인 참가자의 진입 완료 여부를 다시 확인.
+	TryStartHiding();
+}
+
+bool ACIGameModeBase::PlayerCanRestart_Implementation(APlayerController* Player)
+{
+	ACIPlayerState* CIPlayerState = Player ? Player->GetPlayerState<ACIPlayerState>() : nullptr;
+
+	// 포기 또는 나감으로 빠진 플레이어는 다시 스폰 불가
+	if (CIPlayerState && RemovedPlayers.Contains(CIPlayerState))
+	{
+		return false;
+	}
+
+	// 체포됐거나 탈출한 도둑은 다시 스폰 불가
+	if (const ACIGameStateBase* CIGameState = GetCIGameState())
+	{
+		for (const FCIThiefState& State : CIGameState->ThiefStates)
+		{
+			if (State.PlayerState == CIPlayerState && State.Status != ECIThiefStatus::Active)
 			{
-				EndMatch(WinnerRole, ECIMatchEndReason::Disconnected);
+				return false;
 			}
 		}
 	}
 
-    // 게임 종료한 플레이어를 목록에서 제거.
-    if (UCIGameInstance* MatchInstance = GetGameInstance<UCIGameInstance>())
-    {
-        if (APlayerState* State = Exiting ? Exiting->GetPlayerState<APlayerState>() : nullptr)
-        {
-            MatchInstance->RemoveMatchParticipant(State->GetPlayerId());
-        }
-    }
-
-    Super::Logout(Exiting);
-    // 대기 중인 참가자의 진입 완료 여부를 다시 확인.
-    TryStartHiding();
+	return Super::PlayerCanRestart_Implementation(Player); // 나머지는 엔진 기본 판단
 }
 
 void ACIGameModeBase::EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason)
@@ -385,7 +648,12 @@ void ACIGameModeBase::EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InE
 		if (APlayerController* PlayerController = It->Get())
 		{
 			PlayerController->ClientSetCameraFade(false);
-			PlayerController->SetViewTargetWithBlend(PlayerController->GetPawn(), 0.f);
+
+			if (APawn* Pawn = PlayerController->GetPawn()) // 캐릭터가 있는 플레이어만 자기 시점으로
+			{
+				PlayerController->SetViewTarget(Pawn);
+				PlayerController->ClientSetViewTarget(Pawn);
+			}
 		}
 	}
 
@@ -616,12 +884,27 @@ void ACIGameModeBase::FinishOpening()
     if (!bWasResultSequence) StartHiding();
 }
 
-void ACIGameModeBase::ReportHidingArrest()
+void ACIGameModeBase::ReportHidingArrest(APlayerState* FoundThief)
 {
-    const ACIGameStateBase* State = GetCIGameState();
-    // 승패는 먼저 서버에서 확정함. 컷신은 확정된 결과를 보여주는 용도임
-    if (!State || State->Phase != ECIMatchPhase::Chasing) return;
-    EndMatch(ECIPlayerRole::Police, ECIMatchEndReason::FoundInHiding);
+	ACIGameStateBase* CIGameState = GetCIGameState();
+	if (!CIGameState || CIGameState->Phase != ECIMatchPhase::Chasing) // 추격 중이 아니면 리턴
+	{
+		return;
+	}
+
+	if (!CIGameState->SetThiefStatus(FoundThief, ECIThiefStatus::Arrested)) // 활동 중인 도둑이 아니면 무시
+	{
+		return;
+	}
+
+	UE_LOG(LogTemp, Display, TEXT("[Thief] 은신 발각 체포: %s"), *GetNameSafe(FoundThief));
+
+	CheckAllThievesArrested(ECIMatchEndReason::FoundInHiding); // 마지막 체포였다면 은신 발각 컷신으로 종료
+
+	if (CIGameState->Phase != ECIMatchPhase::MatchEnd) // 경기가 계속되면 잡힌 도둑 제거
+	{
+		RemoveArrestedThief(FoundThief);
+	}
 }
 
 void ACIGameModeBase::HandleThiefHealthChanged(int32 NewHealth, int32 MaxHealth)
@@ -629,16 +912,15 @@ void ACIGameModeBase::HandleThiefHealthChanged(int32 NewHealth, int32 MaxHealth)
     const ACIGameStateBase* State = GetCIGameState();
     // 서버의 체력이 0이 됐을 때만 확인함. 첫 피격이나 이미 끝난 경기는 제외함
     if (NewHealth > 0 || !State || State->Phase != ECIMatchPhase::Chasing) return;
-    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-    {
-        APlayerController* PC = It->Get();
-        const ACIPlayerState* PS = PC ? PC->GetPlayerState<ACIPlayerState>() : nullptr;
-        const ACatch_ItCharacter* Character = PC ? Cast<ACatch_ItCharacter>(PC->GetPawn()) : nullptr;
-        if (PS && PS->PlayerRole == ECIPlayerRole::Thief && Character && Character->IsOutOfHealth())
-        {
-            // 기본 체력이 2이므로 두 번째 정상 피격에서 기존 체포 판정으로 이어짐
-            ReportArrest();
-            return;
-        }
-    }
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PC = It->Get();
+		ACIPlayerState* PS = PC ? PC->GetPlayerState<ACIPlayerState>() : nullptr;
+		const ACatch_ItCharacter* Character = PC ? Cast<ACatch_ItCharacter>(PC->GetPawn()) : nullptr;
+		if (PS && PS->PlayerRole == ECIPlayerRole::Thief && Character && Character->IsOutOfHealth())
+		{
+			// HP가 0인 도둑을 전부 보고함. 이미 체포된 도둑은 SetThiefStatus에서 걸러짐
+			ReportArrest(PS);
+		}
+	}
 }
