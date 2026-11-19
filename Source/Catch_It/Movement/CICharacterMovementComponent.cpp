@@ -48,9 +48,17 @@ float UCICharacterMovementComponent::GetMaxSpeed() const
 
     default:
 
-        // 역할이 None인 경우 (이거 굳이 만들어야하나 싶은데 혹시 모르니까 일단 만들어보자)
+        // 역할이 지정되지 않은 경우의 기본 이동속도
         BaseSpeed = UnassignedWalkSpeed;
         break;
+    }
+
+    // 경찰 공격 후딜레이 감속
+    // 공격 중에는 기본 이동속도에 공격 감속 배율을 적용한다.
+    if (CatchCharacter->CurrentPlayerRole == ECIPlayerRole::Police)
+    {
+        BaseSpeed *=
+            CatchCharacter->GetPoliceAttackMovementMultiplier();
     }
 
     // 2. WASD 입력 방향 확인
