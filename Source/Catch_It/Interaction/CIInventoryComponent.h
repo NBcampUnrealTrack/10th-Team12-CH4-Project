@@ -159,7 +159,7 @@ protected:
 
 	// 테이저 (임시수치)
 	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
-	float TaserRange = 500.f;               // 사거리
+	float TaserRange = 300.f;               // 사거리
 
 	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
 	float TaserSlowMultiplier = 0.5f;     // 이동 속도 배율

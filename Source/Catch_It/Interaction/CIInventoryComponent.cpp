@@ -15,6 +15,7 @@
 #include "CITrap.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/CapsuleComponent.h"
+#include "DrawDebugHelpers.h"
 #include "State/CIGameStateBase.h"
 
 // 로그에 누가 출력했는지(서버/클라이언트)를 함께 찍어줌
@@ -78,6 +79,16 @@ EAcquireResult UCIInventoryComponent::TryAcquireItem(EItemType NewItem, AActor* 
 	const AActor* Owner = GetOwner();
 	if (!Owner || !Owner->HasAuthority() || NewItem == EItemType::None)
 	{
+		return EAcquireResult::Rejected;
+	}
+
+	// 추격 중이 아니면 아이템 획득 불가
+	if (!CanUseItemNow())
+	{
+		UE_LOG(LogTemp, Log,
+			TEXT("[Inventory][%s] acquire blocked: not in chasing phase"),
+			GetNetRoleText(this));
+
 		return EAcquireResult::Rejected;
 	}
 
@@ -403,83 +414,99 @@ bool UCIInventoryComponent::IsThiefTarget(const APawn* Pawn) const
 	return PS && PS->PlayerRole == ECIPlayerRole::Thief;
 }
 
+
 void UCIInventoryComponent::UseTaser()
 {
-	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	APawn* OwnerPawn = Cast<APawn>(GetOwner());
+
 	if (!OwnerPawn || !GetWorld())
 	{
 		return;
 	}
 
-	// 캐릭터 중심 반경 안의 물체 모두 조사
+	// 캐릭터가 실제로 바라보는 방향
+	const FVector Direction = OwnerPawn->GetActorForwardVector().GetSafeNormal2D();
 
-	const FVector Origin = OwnerPawn->GetActorLocation();
-	const FVector Forward = OwnerPawn->GetActorForwardVector().GetSafeNormal2D();   // 캐릭터 정면
-	const float MinDot = FMath::Cos(FMath::DegreesToRadians(TaserHalfAngle));        // 허용 각도 기준값
-	TArray<FOverlapResult> Overlaps;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(TaserFind), false, OwnerPawn);   // 자기 자신 제외
-	GetWorld()->OverlapMultiByChannel(
-		Overlaps, Origin, FQuat::Identity, TaserFindChannel,
-		FCollisionShape::MakeSphere(TaserRange), Params);
+	const FVector Origin =
+		OwnerPawn->GetActorLocation() + FVector(0.f, 0.f, 60.f);
 
+	const FVector End = Origin + Direction * TaserRange;
 
-	// 범위 안의 도둑 중 가장 가까운 한 명을 고름
-	APawn* BestPawn = nullptr;
-	float BestDistSq = TNumericLimits<float>::Max();
+	FCollisionQueryParams Params(
+		SCENE_QUERY_STAT(TaserTrace),
+		false,
+		OwnerPawn
+	);
 
-	for (const FOverlapResult& Result : Overlaps)
+	UE_LOG(LogTemp, Warning,
+		TEXT("[Taser] Direction = %s"),
+		*Direction.ToString());
+
+	FHitResult Hit;
+
+	const bool bHit = GetWorld()->LineTraceSingleByChannel(
+		Hit,
+		Origin,
+		End,
+		ECC_Pawn,
+		Params
+	);
+
+	const FVector DebugEnd = bHit ? Hit.Location : End;
+
+	DrawDebugLine(
+		GetWorld(),
+		Origin,
+		DebugEnd,
+		bHit ? FColor::Green : FColor::Red,
+		false,
+		1.f, // 선 지속 시간
+		0,
+		3.f // 선 두께
+	);
+
+	if (!bHit)
 	{
-		APawn* Candidate = Cast<APawn>(Result.GetActor());
-		if (!Candidate || Candidate == OwnerPawn || !IsThiefTarget(Candidate))
-		{
-			continue;
-		}
-
-		// 캐릭터가 향하는 방향의 부채꼴 안에 있는 대상만
-		const FVector ToTarget = (Candidate->GetActorLocation() - Origin).GetSafeNormal2D();
-		if (!ToTarget.IsNearlyZero() && !Forward.IsNearlyZero())   // 거의 겹쳐 있거나 방향을 알 수 없으면 통과
-		{
-			if (FVector::DotProduct(Forward, ToTarget) < MinDot)
-			{
-				continue;
-			}
-		}
-
-		// 벽이나 가구에 가려진 대상은 제외
-		if (bTaserRequiresLineOfSight)
-		{
-			FCollisionQueryParams LosParams(SCENE_QUERY_STAT(TaserLineOfSight), false, OwnerPawn);
-			LosParams.AddIgnoredActor(Candidate); 
-			FHitResult Hit;
-			if (GetWorld()->LineTraceSingleByChannel(Hit, Origin, Candidate->GetActorLocation(), ECC_Visibility, LosParams))
-			{
-				continue;
-			}
-		}
-
-		const float DistSq = FVector::DistSquared(Origin, Candidate->GetActorLocation());
-		if (DistSq < BestDistSq)
-		{
-			BestDistSq = DistSq;
-			BestPawn = Candidate;
-		}
-	}
-
-	if (!BestPawn)
-	{
-		UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] taser missed: nobody in range"), GetNetRoleText(this));
+		UE_LOG(LogTemp, Warning, TEXT("[Taser] MISS"));
 		return;
 	}
 
-	UCIStatusEffectComponent* Effects = BestPawn->FindComponentByClass<UCIStatusEffectComponent>();
+	AActor* HitActor = Hit.GetActor();
+
+	// 도둑인지 확인
+	APawn* HitPawn = Cast<APawn>(HitActor);
+
+	if (!HitPawn || !IsThiefTarget(HitPawn))
+	{
+		UE_LOG(LogTemp, Log,
+			TEXT("[Taser] HIT but not thief: %s"),
+			*GetNameSafe(HitActor));
+
+		return;
+	}
+
+	// 상태이상 컴포넌트 확인
+	UCIStatusEffectComponent* Effects =
+		HitPawn->FindComponentByClass<UCIStatusEffectComponent>();
+
 	if (!Effects)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[Inventory] %s has no CIStatusEffectComponent"), *GetNameSafe(BestPawn));
+		UE_LOG(LogTemp, Warning,
+			TEXT("[Taser] %s has no CIStatusEffectComponent"),
+			*GetNameSafe(HitPawn));
+
 		return;
 	}
 
-	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] taser hit %s"), GetNetRoleText(this), *GetNameSafe(BestPawn));
-	Effects->ApplySpeedSlow(TaserSlowMultiplier, TaserSlowDuration);
+	// 테이저 효과 적용
+	Effects->ApplySpeedSlow(
+		TaserSlowMultiplier,
+		TaserSlowDuration
+	);
+
+	UE_LOG(LogTemp, Log,
+		TEXT("[Taser] SUCCESS - Hit thief: %s"),
+		*GetNameSafe(HitPawn));
 }
 
 void UCIInventoryComponent::UseDetector()
@@ -653,4 +680,12 @@ void UCIInventoryComponent::UseTrap()
 		TEXT("[Trap] %s placed trap at %s"),
 		*GetNameSafe(OwnerPawn),
 		*SpawnLocation.ToString());
+}
+
+bool UCIInventoryComponent::CanUseItemNow() const
+{
+	const ACIGameStateBase* GS =
+		GetWorld() ? GetWorld()->GetGameState<ACIGameStateBase>() : nullptr;
+
+	return GS && GS->Phase == ECIMatchPhase::Chasing;
 }
