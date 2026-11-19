@@ -1191,47 +1191,13 @@ void ACatch_ItCharacter::ServerTryAttack_Implementation(float AttackAimYaw)
 
 void ACatch_ItCharacter::ShowPoliceAttackVisual(float AttackAimYaw)
 {
+	// Dedicated Server에서는 시각적 연출을 실행하지 않는다.
 	if (!GetWorld() || GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
 
-	const FVector Start = GetActorLocation();
-
-	const FVector AttackDirection =
-		FRotator(
-			0.0f,
-			FRotator::NormalizeAxis(AttackAimYaw),
-			0.0f
-		).Vector();
-
-	const FVector End =
-		Start + AttackDirection * PoliceAttackDistance;
-
-	// 디버그 표시: 노란 선은 공격 방향, 주황 구체는 끝 지점의 판정 반경이다.
-	DrawDebugLine(
-		GetWorld(),
-		Start,
-		End,
-		FColor::Yellow,
-		false,
-		0.2f,
-		0,
-		3.0f
-	);
-
-	DrawDebugSphere(
-		GetWorld(),
-		End,
-		PoliceAttackRadius,
-		12,
-		FColor::Orange,
-		false,
-		0.2f,
-		0,
-		2.0f
-	);
-
+	// Blueprint에서 경찰 공격 애니메이션을 재생한다.
 	BP_PlayPoliceAttackVisual();
 }
 
