@@ -692,11 +692,11 @@ void ACIGameModeBase::EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InE
 	CIGameState->SetMatchResult(InWinnerRole, InEndReason); // 결과 기록
 	CIGameState->SetPhase(ECIMatchPhase::MatchEnd, 0.0); // 다음 단계로 설정
 
-    // 서버의 승패 확정 시점부터 60초를 센다.
+    // 서버의 승패 확정 시점부터 30초 후, 서버 초기화를 진행.
     if (GetNetMode() == NM_DedicatedServer)
     {
         GetWorldTimerManager().SetTimer(MatchReturnTimer, this,
-            &ThisClass::ReturnPlayersAfterMatch, 60.f, false);
+            &ThisClass::ReturnPlayersAfterMatch, 30.f, false);
         UE_LOG(LogTemp, Display, TEXT("[MatchReset] Match ended; returning clients in 60 seconds."));
     }
 
