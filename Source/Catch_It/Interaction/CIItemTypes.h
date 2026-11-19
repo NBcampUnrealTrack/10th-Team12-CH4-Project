@@ -2,10 +2,8 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
-#include "Engine/Texture2D.h"
 #include "CIItemTypes.generated.h"
 
- 
 // 아이템 종류
 UENUM(BlueprintType)
 enum class EItemType : uint8
@@ -13,7 +11,7 @@ enum class EItemType : uint8
 	None,
 	Taser,
 	Detector,
-	Trap,
+	Trap,	
 	EnergyDrink,
 	Key
 };
@@ -28,24 +26,29 @@ enum class EItemOwnerRole : uint8
 };
 
 
-// 아이템별 역할. 나중에 DataTable 조회로 바꿀 때 여기만 고치면 됨
+
 inline EItemOwnerRole GetItemOwnerRole(EItemType Item)
 {
 	switch (Item)
 	{
-	case EItemType::Taser:       return EItemOwnerRole::Police; 
-	case EItemType::Detector:    return EItemOwnerRole::Police;  
-	case EItemType::Trap:        return EItemOwnerRole::Thief;  
-	case EItemType::EnergyDrink: return EItemOwnerRole::Thief;  
-	case EItemType::Key:         return EItemOwnerRole::Thief;   
-	default:                     return EItemOwnerRole::Both;
+	case EItemType::Taser:
+	case EItemType::Detector:
+		return EItemOwnerRole::Police;
+
+	case EItemType::Trap:
+	case EItemType::EnergyDrink:
+	case EItemType::Key:
+		return EItemOwnerRole::Thief;
+
+	default:
+		return EItemOwnerRole::Both;
 	}
 }
 
 
-	// 아이템 정보. DataTable로 넘기기
-	USTRUCT(BlueprintType)
-	struct FItemData : public FTableRowBase
+// 아이템 정보. DataTable의 한 줄이 된다.
+USTRUCT(BlueprintType)
+struct FItemData : public FTableRowBase
 {
 	GENERATED_BODY()
 
@@ -58,3 +61,4 @@ inline EItemOwnerRole GetItemOwnerRole(EItemType Item)
 	EItemOwnerRole AllowedRole = EItemOwnerRole::Both;
 
 };
+
