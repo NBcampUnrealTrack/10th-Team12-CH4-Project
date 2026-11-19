@@ -6,6 +6,8 @@
 #include "UI/CIMatchHUD.h"
 #include "UI/CIFurnitureLayoutManager.h"
 #include "Engine/World.h"
+#include "Engine/NetConnection.h"
+#include "Engine/NetDriver.h"
 #include "HAL/IConsoleManager.h"
 #include "TimerManager.h"
 #include "Catch_ItPlayerController.h"
@@ -28,6 +30,36 @@ ACIGameModeBase::ACIGameModeBase()
 	GameStateClass = ACIGameStateBase::StaticClass(); 
 	PlayerStateClass = ACIPlayerState::StaticClass();
 	HUDClass = ACIMatchHUD::StaticClass();
+}
+
+void ACIGameModeBase::PreLogin(const FString& Options, const FString& Address,
+    const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
+{
+    Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
+
+    // 로딩 대기와 경기 종료를 포함해 본 게임 맵에서는 새로운 접속을 받지 않는다.
+    if (ErrorMessage.IsEmpty())
+    {
+        ErrorMessage = TEXT("MatchJoinClosed");
+        UE_LOG(LogTemp, Display, TEXT("[MatchEntry] Connection rejected: match admission is closed."));
+    }
+}
+
+APlayerController* ACIGameModeBase::Login(UPlayer* NewPlayer, ENetRole InRemoteRole,
+    const FString& Portal, const FString& Options,
+    const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
+{
+    // 로비에서 PreLogin을 통과한 직후 맵이 바뀐 접속도 컨트롤러 생성 전에 차단한다.
+    // 기존 참가자의 Seamless Travel은 Login을 거치지 않는다.
+    if (Cast<UNetConnection>(NewPlayer))
+    {
+        ErrorMessage = TEXT("MatchJoinClosed");
+        UE_LOG(LogTemp, Display, TEXT("[MatchEntry] Login rejected: match admission is closed."));
+        return nullptr;
+    }
+
+    // 에디터나 Standalone에서 직접 실행하는 로컬 플레이어 생성은 유지한다.
+    return Super::Login(NewPlayer, InRemoteRole, Portal, Options, UniqueId, ErrorMessage);
 }
 
 ACIGameStateBase* ACIGameModeBase::GetCIGameState() const
@@ -659,12 +691,81 @@ void ACIGameModeBase::EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InE
 
 	CIGameState->SetMatchResult(InWinnerRole, InEndReason); // 결과 기록
 	CIGameState->SetPhase(ECIMatchPhase::MatchEnd, 0.0); // 다음 단계로 설정
+
+    // 서버의 승패 확정 시점부터 60초를 센다.
+    if (GetNetMode() == NM_DedicatedServer)
+    {
+        GetWorldTimerManager().SetTimer(MatchReturnTimer, this,
+            &ThisClass::ReturnPlayersAfterMatch, 60.f, false);
+        UE_LOG(LogTemp, Display, TEXT("[MatchReset] Match ended; returning clients in 60 seconds."));
+    }
+
     if (bOpeningInProgress) FinishOpening(); // 중도 퇴장 시에도 카메라와 입력을 돌려놓음
     // 종료 사유에 맞는 결과 장면만 재생함
     if (InEndReason == ECIMatchEndReason::FoundInHiding) BeginOpening(true);
     else if (InEndReason == ECIMatchEndReason::Escaped) BeginOpening(false, true);
     else if (InEndReason == ECIMatchEndReason::Arrested || InEndReason == ECIMatchEndReason::TimeOver)
         BeginOpening(false, false, true);
+}
+
+void ACIGameModeBase::ReturnPlayersAfterMatch()
+{
+    // 엔진의 기존 Client RPC가 접속을 해제하고 GameDefaultMap(MainMenu)으로 이동.
+    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+    {
+        APlayerController* Player = It->Get();
+        if (IsValid(Player) && Player->GetNetConnection())
+        {
+            Player->ClientReturnToMainMenuWithTextReason(FText::GetEmpty());
+        }
+    }
+
+    UE_LOG(LogTemp, Display, TEXT("[MatchReset] 60 seconds elapsed; returning remaining clients to main menu."));
+
+    // 정상적인 복귀 RPC 전달을 기다리고, 응답 없는 연결도 5초 뒤 서버에서 종료.
+    DisconnectDeadline = GetWorld()->GetTimeSeconds() + 5.0;
+    GetWorldTimerManager().SetTimer(MatchResetCheckTimer, this,
+        &ThisClass::CheckMatchServerReset, 0.25f, true);
+}
+
+void ACIGameModeBase::CheckMatchServerReset()
+{
+    // Logout 안에서는 퇴장 중인 Controller가 남을 수 있어 다음 틱들에서 실제 연결을 확인.
+    UNetDriver* Driver = GetWorld()->GetNetDriver();
+    if (Driver && !Driver->ClientConnections.IsEmpty())
+    {
+        if (GetWorld()->GetTimeSeconds() >= DisconnectDeadline)
+        {
+            // 정리 중 원본 연결 배열이 바뀌므로 복사본을 순회.
+            const auto Connections = Driver->ClientConnections;
+            for (UNetConnection* Connection : Connections)
+            {
+                if (IsValid(Connection))
+                {
+                    Connection->CleanUp();
+                }
+            }
+        }
+        return;
+    }
+
+    if (UCIGameInstance* Instance = GetGameInstance<UCIGameInstance>())
+    {
+        Instance->ResetMatchEntry();
+    }
+
+    // 새 월드의 GameMode/GameState로 경기 상태를 초기화.
+    bUseSeamlessTravel = false;
+    if (GetWorld()->ServerTravel(TEXT("/Game/YunHongIn/Maps/L_Lobby"), true))
+    {
+        GetWorldTimerManager().ClearTimer(MatchResetCheckTimer);
+        UE_LOG(LogTemp, Display, TEXT("[MatchReset] All clients disconnected; loading a fresh lobby."));
+    }
+    else
+    {
+        GetWorldTimerManager().ClearTimer(MatchResetCheckTimer);
+        UE_LOG(LogTemp, Error, TEXT("[MatchReset] Could not start lobby travel."));
+    }
 }
 
 void ACIGameModeBase::PostLogin(APlayerController* NewPlayer)

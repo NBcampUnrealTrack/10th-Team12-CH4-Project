@@ -17,6 +17,16 @@ class CATCH_IT_API ACIGameModeBase : public AGameModeBase
 public:
 	ACIGameModeBase();
 	
+    // 본 게임에서는 새 네트워크 접속을 거절.
+	// 로비 참가자는 Seamless Travel로 진입.
+    virtual void PreLogin(const FString& Options, const FString& Address,
+        const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
+
+	// 동시 접속 요청을 한 경우를 위해 실제 입장 직전에 정원을 다시 검사하는 함수.
+    virtual APlayerController* Login(UPlayer* NewPlayer, ENetRole InRemoteRole,
+        const FString& Portal, const FString& Options,
+        const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
+
     virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 
@@ -95,6 +105,19 @@ protected:
 	FTimerHandle PhaseTimerHandle; // 단계 전환용 타이머
 
 private:
+    // 승패 판정 60초 후 클라이언트를 내보내는 함수.
+    void ReturnPlayersAfterMatch();
+	// 연결 종료를 확인해 새 로비를 여는 함수.
+    void CheckMatchServerReset();
+
+	// 클라이언트 접속 해제 타이머.
+    FTimerHandle MatchReturnTimer;
+	// 새 로비 확인 타이머.
+    FTimerHandle MatchResetCheckTimer;
+
+	// 응답 없는 플레이어 클라이언트 강제 접속 종료 변수.
+    double DisconnectDeadline = 0.0;
+
 	// 도둑 준비 시간을 시작하는 함수.
     void TryStartHiding();
     // 배치 수신이 끝나기 전 직접 시작 요청이 오면 잠깐 기다림

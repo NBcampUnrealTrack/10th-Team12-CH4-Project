@@ -118,17 +118,12 @@ void UCIInteractionComponent::ServerInteract_Implementation()
             continue;
         }
 
-        // 이미 본인이 수색한 가구는 후보에서 제외
+        // 완료한 가구도 정면/거리로 고른 뒤 재수색 안내만 보냄
         const ACISearchFurniture* Search =
             Cast<ACISearchFurniture>(Candidate);
 
         if (Search)
         {
-            if (Search->WasSearchedBy(Owner))
-            {
-                continue;
-            }
-
             // 수색 가구에만 정면 각도 판정 적용
             const FVector ToTarget =
                 (Candidate->GetActorLocation() - Origin)
@@ -148,7 +143,7 @@ void UCIInteractionComponent::ServerInteract_Implementation()
         }
 
         // 상호작용 불가능한 가구 제외
-        if (!Interactable->CanInteract(Owner))
+        if (!(Search && Search->WasSearchedBy(Owner)) && !Interactable->CanInteract(Owner))
         {
             continue;
         }
@@ -181,6 +176,14 @@ void UCIInteractionComponent::ServerInteract_Implementation()
         *GetNameSafe(BestActor),
         FMath::Sqrt(BestDistSq)
     );
+
+    // 완료 가구에는 실제 수색 대신 본인 화면에 안내만 띄움
+    if (const ACISearchFurniture* Search = Cast<ACISearchFurniture>(BestActor);
+        Search && Search->WasSearchedBy(Owner))
+    {
+        ClientNotifyAlreadySearched();
+        return;
+    }
 
     ActiveEscapeDoor = Cast<ACIEscapeDoor>(BestActor);
 
