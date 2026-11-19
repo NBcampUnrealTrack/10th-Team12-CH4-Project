@@ -37,6 +37,7 @@
 #include "Movement/CICharacterMovementComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -949,6 +950,20 @@ void ACatch_ItCharacter::ApplyEliminationMovementLock()
 	{
 		Movement->StopMovementImmediately();
 		Movement->DisableMovement();
+	}
+	// 탈락한 캐릭터의 충돌 비활성화
+	// 다른 플레이어가 탈락한 캐릭터를 통과할 수 있도록
+	// 캡슐 컴포넌트의 충돌을 비활성화한다.
+	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+
+	// 캐릭터 메시의 충돌을 비활성화한다.
+	// 탈락 애니메이션과 외형은 유지한다.
+	if (USkeletalMeshComponent* CharacterMesh = GetMesh())
+	{
+		CharacterMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	}
 
 	// 아이템 교체 대기를 취소하여 가구가 잠긴 상태로 남지 않도록 한다.
