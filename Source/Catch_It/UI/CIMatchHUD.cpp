@@ -602,17 +602,21 @@ bool ACIMatchHUD::UpdateFurniturePrompt()
         if (!Interactable) continue;
         if (const ACISearchFurniture* Search = Cast<ACISearchFurniture>(Candidate))
         {
-            // 서버도 이미 수색한 가구는 후보에서 제외함
-            if (Search->WasSearchedBy(Pawn)) continue;
+            // 완료 가구도 거리 비교에 넣어서 뒤쪽 가구의 수색 안내가 대신 뜨지 않게 함
             const FVector ToTarget = (Candidate->GetActorLocation() - Origin).GetSafeNormal2D();
             // 은신/탈출에는 이 각도 조건을 추가하지 않음. 수색에만 서버와 동일하게 적용함
             if (!ToTarget.IsNearlyZero() && !Forward.IsNearlyZero() &&
                 FVector::DotProduct(Forward, ToTarget) < MinDot) continue;
         }
-        if (!Interactable->CanInteract(Pawn)) continue;
+        const ACISearchFurniture* Search = Cast<ACISearchFurniture>(Candidate);
+        if (!(Search && Search->WasSearchedBy(Pawn)) && !Interactable->CanInteract(Pawn)) continue;
         const double Distance = FVector::DistSquared(Origin, Candidate->GetActorLocation());
         if (Distance < BestDistance) { BestDistance = Distance; Best = Candidate; }
     }
+
+    // 이미 확인한 가구 앞에서는 F 수색을 숨김. 다시 누르면 서버가 완료 알림을 보냄
+    if (const ACISearchFurniture* Search = Cast<ACISearchFurniture>(Best);
+        Search && Search->WasSearchedBy(Pawn)) return false;
 
     FText ActionText;
     if (const ACIEscapeDoor* Door = Cast<ACIEscapeDoor>(Best); Door && !Controller->IsMoveInputIgnored())
