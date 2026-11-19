@@ -553,6 +553,10 @@ void ACIMatchHUD::UpdateVaultPrompt()
         FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(20.0f), Params);
     const ACIVaultWindow* Window = Cast<ACIVaultWindow>(Hit.GetActor());
     if (!Window || FMath::Abs(FVector::DotProduct(Window->GetActorRightVector(), Hit.ImpactNormal)) < 0.65f) return;
+    if (!Window->IsWithinVaultRange(Character))
+    {
+        return;
+    }
 
     // 기존 창문의 착지 검사와 같이 반대편 공간이 막혔으면 안내도 숨김
     const FVector Across = Window->GetActorRightVector();
