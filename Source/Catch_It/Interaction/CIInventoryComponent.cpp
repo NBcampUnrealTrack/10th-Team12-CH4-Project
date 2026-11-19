@@ -172,7 +172,15 @@ bool UCIInventoryComponent::IsKeyCollectionAllowed() const
 {
 	// 추격 중일 때만 열쇠 획득 가능
 	const ACIGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState<ACIGameStateBase>() : nullptr;
-	return GS && GS->Phase == ECIMatchPhase::Chasing;
+	if (!GS || GS->Phase != ECIMatchPhase::Chasing)
+	{
+		return false;
+	}
+
+	// 열쇠는 도둑만 획득 가능
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	const ACIPlayerState* PS = OwnerPawn ? OwnerPawn->GetPlayerState<ACIPlayerState>() : nullptr;
+	return PS && PS->PlayerRole == ECIPlayerRole::Thief;
 }
 
 void UCIInventoryComponent::ClientRequestReplace_Implementation(EItemType NewItem, EItemType OldItem, AActor* Source)

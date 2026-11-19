@@ -793,7 +793,8 @@ bool ACIMatchHUD::UpdateEscapeHoldPrompt()
     APlayerController* Controller = GetOwningPlayerController();
     APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
     const UCIInteractionComponent* Interaction = Pawn ? Pawn->FindComponentByClass<UCIInteractionComponent>() : nullptr;
-    if (!Interaction || MatchMenu || bResultShown || Controller->IsMoveInputIgnored()) return false;
+    // 탈출 애니메이션에서 이동을 잠가도 서버가 승인한 진행 바는 계속 보여줌
+    if (!Interaction || MatchMenu || bResultShown) return false;
     float Remaining = 0.f, Duration = 0.f;
     return Interaction->GetEscapeHoldUI(Remaining, Duration) && ShowEscapePrompt(Duration, true, Remaining);
 }
