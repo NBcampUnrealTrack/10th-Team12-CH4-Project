@@ -40,6 +40,9 @@ public:
 	// 진행 중인 경기에서만 포기 처리
 	void ReportForfeit(APlayerController* Player);
 
+	// 관전 대상 도둑 변경 (Direction: -1 이전, +1 다음). 숨는 시간의 경찰, 캐릭터가 없는 도둑(체포, 포기)만 가능
+	void CycleSpectateTarget(APlayerController* Spectator, int32 Direction);
+
 protected:
 	ACIGameStateBase* GetCIGameState() const;
 
@@ -63,9 +66,15 @@ protected:
 
 	void InitThiefList();           // 역할이 도둑인 플레이어로 GameState의 도둑 목록 초기화
 	void CheckAllThievesArrested(ECIMatchEndReason InEndReason = ECIMatchEndReason::Arrested); // 활동 중인 도둑이 없으면 경찰 승
-	void RemoveArrestedThief(APlayerState* ArrestedThief); // 체포된 도둑의 캐릭터 제거 후 관전으로 전환
+	void RemoveArrestedThief(APlayerState* ArrestedThief); // 체포된 도둑의 조종을 끊고(시체로 남김) 관전으로 전환
 	APawn* FindActiveThiefPawn() const;                    // 활동 중인 도둑 캐릭터 찾기 (관전 대상)
-	void RefreshThiefSpectators();                         // 체포된 도둑들의 관전 대상을 살아 있는 도둑으로 갱신
+	void RefreshThiefSpectators();                         // 캐릭터가 없는 도둑(체포, 포기)들의 관전 대상 갱신
+
+	TArray<APawn*> GetActiveThiefPawns() const;              // 활동 중인 도둑 캐릭터 전체 (관전 후보)
+	APawn* GetSpectateTargetFor(APlayerController* Spectator); // 이 관전자가 지금 봐야 할 도둑 (A/D로 고른 번호 유지)
+	void ApplySpectateView(APlayerController* Spectator, APawn* Target); // 서버와 클라이언트에 관전 대상 적용
+	void RefreshAllSpectators();                             // 경찰 관전과 도둑 관전을 모두 갱신 (지연 재지정용)
+	void ScheduleSpectateRefresh();                          // 잠시 뒤 관전 대상을 한 번 더 지정 (까만 화면 방지)
 
 	bool IsMatchInProgress() const; // 숨기, 대기, 추격 중이거나 시작 컷신 중인지
 
@@ -77,6 +86,10 @@ protected:
 	void RefreshPoliceSpectate(); // 숨는 시간 중 경찰의 관전 대상을 살아 있는 도둑으로 갱신
 
 	TSet<TWeakObjectPtr<APlayerState>> RemovedPlayers; // 포기 또는 나감으로 경기에서 빠진 플레이어
+
+	TMap<TWeakObjectPtr<APlayerController>, int32> SpectateIndices; // 관전자별로 지금 몇 번째 도둑을 보는지
+
+	FTimerHandle SpectateRefreshTimer; // 관전 대상 재지정용 타이머
 
 	void EndMatch(ECIPlayerRole InWinnerRole, ECIMatchEndReason InEndReason); // 매치 종료 처리
 

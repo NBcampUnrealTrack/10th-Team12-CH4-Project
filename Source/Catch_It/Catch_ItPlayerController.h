@@ -35,6 +35,10 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerForfeitMatch();
 
+	// 관전 중 A/D로 관전 대상 도둑 변경 요청 (Direction: -1 이전, +1 다음). 가능 여부는 서버의 GameMode가 확인함
+	UFUNCTION(Server, Reliable)
+	void ServerCycleSpectateTarget(int32 Direction);
+
 
     // 서버가 준비 완료를 모은 뒤 두 화면의 컷신을 같이 시작함
     UFUNCTION(Client, Reliable)
@@ -73,4 +77,10 @@ private:
 
     // 접속을 확인하기 위한 TimerHandle.
     FTimerHandle MatchEntryCheckTimer;
+
+	// 관전 대상 변경 키 입력 (A: 이전 도둑, D: 다음 도둑)
+	void OnSpectatePrevPressed();
+	void OnSpectateNextPressed();
+	// 지금 관전 중일 때만 서버에 변경 요청을 보냄
+	void RequestSpectateCycle(int32 Direction);
 };

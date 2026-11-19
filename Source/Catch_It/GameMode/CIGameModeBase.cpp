@@ -167,8 +167,9 @@ void ACIGameModeBase::ParkPolice(APlayerController* Player)
 
 void ACIGameModeBase::BeginPoliceSpectate() // 숨는 시간동안 경찰을 도둑시점으로
 {
-	APawn* ThiefPawn = FindThiefPawn();
-	if (!ThiefPawn)
+	SpectateIndices.Reset(); // 새 숨는 시간이 시작되면 모두 첫 번째 도둑부터 봄
+
+	if (GetActiveThiefPawns().Num() == 0)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[Spectate] 관전할 도둑 캐릭터를 찾지 못함"));
 		return;
@@ -177,16 +178,17 @@ void ACIGameModeBase::BeginPoliceSpectate() // 숨는 시간동안 경찰을 도
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		APlayerController* PlayerController = It->Get();
-		const ACIPlayerState* CIPlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
+		ACIPlayerState* CIPlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
 
-		if (CIPlayerState && CIPlayerState->PlayerRole == ECIPlayerRole::Police) // 경찰이면
+		if (CIPlayerState && CIPlayerState->PlayerRole == ECIPlayerRole::Police && !RemovedPlayers.Contains(CIPlayerState)) // 경기 중인 경찰이면
 		{
 			ParkPolice(PlayerController);
-            // 원격 경찰 클라이언트에도 관전 대상을 직접 전달함
-            PlayerController->SetViewTarget(ThiefPawn);
-            PlayerController->ClientSetViewTarget(ThiefPawn);
+			// 원격 경찰 클라이언트에도 관전 대상을 직접 전달함
+			ApplySpectateView(PlayerController, GetSpectateTargetFor(PlayerController));
 		}
 	}
+
+	ScheduleSpectateRefresh(); // 대기실 이동 직후 시점이 덮어써지는 경우를 대비해 한 번 더 지정
 }
 
 void ACIGameModeBase::EndPoliceSpectate() // 숨는 시간 이후 5초간 화면을 검게 만듦
@@ -329,11 +331,20 @@ void ACIGameModeBase::RemoveArrestedThief(APlayerState* ArrestedThief)
 
 	if (APawn* ThiefPawn = PlayerController->GetPawn())
 	{
-		PlayerController->UnPossess(); // 컨트롤러에서 캐릭터 분리
-		ThiefPawn->Destroy();          // 캐릭터 제거 (모든 화면에서 사라짐)
+		PlayerController->UnPossess(); // 조종만 끊음. 캐릭터는 시체로 맵에 남김 (시체 연출은 캐릭터 쪽 코드가 처리)
+
+		if (ACharacter* Character = Cast<ACharacter>(ThiefPawn))
+		{
+			Character->GetCharacterMovement()->StopMovementImmediately(); // 미끄러지지 않게 정지
+			Character->GetCharacterMovement()->DisableMovement();         // 이후 이동 불가
+		}
 	}
 
-	RefreshThiefSpectators(); // 이 도둑을 포함한 체포된 도둑들의 관전 대상 갱신
+	RefreshThiefSpectators(); // 이 도둑을 포함한 캐릭터 없는 도둑들의 관전 대상 갱신
+
+	// 조종을 끊으면 엔진이 시점을 컨트롤러로 되돌리는데, 그게 늦게 도착하면 관전 지정이 덮어써져 까만 화면이 됨
+	// 잠시 뒤 한 번 더 지정해서 관전 대상이 마지막에 적용되게 함
+	ScheduleSpectateRefresh();
 }
 
 APawn* ACIGameModeBase::FindActiveThiefPawn() const
@@ -360,27 +371,124 @@ APawn* ACIGameModeBase::FindActiveThiefPawn() const
 
 void ACIGameModeBase::RefreshThiefSpectators()
 {
-	const ACIGameStateBase* CIGameState = GetCIGameState();
-	APawn* TargetPawn = FindActiveThiefPawn();
-	if (!CIGameState || !TargetPawn) // 관전할 도둑이 없으면 (전원 체포 시엔 경기가 끝나므로 정상적으로는 없음)
+	if (!IsMatchInProgress()) // 경기가 끝났으면 결과 화면 처리에 맡김
 	{
 		return;
 	}
 
-	for (const FCIThiefState& State : CIGameState->ThiefStates)
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
-		if (State.Status != ECIThiefStatus::Arrested || !State.PlayerState) // 체포된 도둑만
-		{
-			continue;
-		}
+		APlayerController* PlayerController = It->Get();
+		ACIPlayerState* CIPlayerState = PlayerController ? PlayerController->GetPlayerState<ACIPlayerState>() : nullptr;
 
-		if (APlayerController* PlayerController = State.PlayerState->GetPlayerController())
+		// 조종 중인 캐릭터가 없는 도둑 = 체포됐거나 포기한 도둑 → 살아 있는 도둑을 관전
+		if (CIPlayerState && CIPlayerState->PlayerRole == ECIPlayerRole::Thief && !PlayerController->GetPawn())
 		{
-			// 서버와 해당 클라이언트 양쪽에 관전 대상을 전달 (팀원 코드와 같은 방식)
-			PlayerController->SetViewTarget(TargetPawn);
-			PlayerController->ClientSetViewTarget(TargetPawn);
+			ApplySpectateView(PlayerController, GetSpectateTargetFor(PlayerController));
 		}
 	}
+}
+
+TArray<APawn*> ACIGameModeBase::GetActiveThiefPawns() const
+{
+	TArray<APawn*> Result;
+
+	const ACIGameStateBase* CIGameState = GetCIGameState();
+	if (!CIGameState)
+	{
+		return Result;
+	}
+
+	for (const FCIThiefState& State : CIGameState->ThiefStates)
+	{
+		if (State.Status == ECIThiefStatus::Active && State.PlayerState) // 활동 중인 도둑이면
+		{
+			if (APawn* ThiefPawn = State.PlayerState->GetPawn())
+			{
+				Result.Add(ThiefPawn);
+			}
+		}
+	}
+
+	return Result;
+}
+
+APawn* ACIGameModeBase::GetSpectateTargetFor(APlayerController* Spectator)
+{
+	TArray<APawn*> Targets = GetActiveThiefPawns();
+	if (!Spectator || Targets.Num() == 0)
+	{
+		return nullptr;
+	}
+
+	// 이 관전자가 고른 번호를 유지. 도둑 수가 줄어 범위를 벗어나면 마지막 도둑으로 맞춤
+	int32& Index = SpectateIndices.FindOrAdd(Spectator);
+	Index = FMath::Clamp(Index, 0, Targets.Num() - 1);
+
+	return Targets[Index];
+}
+
+void ACIGameModeBase::ApplySpectateView(APlayerController* Spectator, APawn* Target)
+{
+	if (!Spectator || !Target)
+	{
+		return;
+	}
+
+	// 거리와 상관없이 관전 대상이 모든 클라이언트에 복제되도록 함 (없으면 클라이언트에서 대상이 없어 까만 화면)
+	Target->bAlwaysRelevant = true;
+	Target->ForceNetUpdate();
+
+	// 서버와 해당 클라이언트 양쪽에 관전 대상을 전달 (팀원 코드와 같은 방식)
+	Spectator->SetViewTarget(Target);
+	Spectator->ClientSetViewTarget(Target);
+}
+
+void ACIGameModeBase::RefreshAllSpectators()
+{
+	RefreshPoliceSpectate();
+	RefreshThiefSpectators();
+}
+
+void ACIGameModeBase::ScheduleSpectateRefresh()
+{
+	// 같은 핸들을 쓰므로 짧은 시간에 여러 번 불려도 마지막 한 번만 실행됨
+	GetWorldTimerManager().SetTimer(SpectateRefreshTimer, this, &ACIGameModeBase::RefreshAllSpectators, 0.3f, false);
+}
+
+void ACIGameModeBase::CycleSpectateTarget(APlayerController* Spectator, int32 Direction)
+{
+	const ACIGameStateBase* CIGameState = GetCIGameState();
+	ACIPlayerState* SpectatorState = Spectator ? Spectator->GetPlayerState<ACIPlayerState>() : nullptr;
+	if (!CIGameState || !SpectatorState || Direction == 0)
+	{
+		return;
+	}
+
+	// 관전 중인 사람만 바꿀 수 있음
+	const bool bPoliceSpectating = SpectatorState->PlayerRole == ECIPlayerRole::Police &&
+		CIGameState->Phase == ECIMatchPhase::Hiding && !RemovedPlayers.Contains(SpectatorState);
+	const bool bThiefSpectating = SpectatorState->PlayerRole == ECIPlayerRole::Thief &&
+		IsMatchInProgress() && !Spectator->GetPawn(); // 조종 중인 캐릭터가 없음 = 체포 또는 포기
+	if (!bPoliceSpectating && !bThiefSpectating)
+	{
+		return;
+	}
+
+	TArray<APawn*> Targets = GetActiveThiefPawns();
+	if (Targets.Num() == 0)
+	{
+		return;
+	}
+
+	// 현재 번호에서 Direction만큼 이동, 끝에 닿으면 반대쪽으로 순환 (음수 나머지 방지)
+	int32& Index = SpectateIndices.FindOrAdd(Spectator);
+	Index = ((Index + Direction) % Targets.Num() + Targets.Num()) % Targets.Num();
+
+	ApplySpectateView(Spectator, Targets[Index]);
+
+	UE_LOG(LogTemp, Display, TEXT("[Spectate] %s → %d/%d번 도둑 관전"),
+		*GetNameSafe(SpectatorState), Index + 1, Targets.Num());
 }
 
 bool ACIGameModeBase::IsMatchInProgress() const
@@ -453,23 +561,17 @@ void ACIGameModeBase::HandlePlayerLeave(AController* Leaving, ECIMatchEndReason 
 		}
 	}
 
-	// 경기가 계속되면 관전 대상 갱신 (빠진 도둑을 보고 있던 사람들)
+	// 경기가 계속되면 관전 대상 갱신 (빠진 도둑을 보고 있던 사람들, 포기한 도둑 본인 포함)
 	RefreshThiefSpectators();
 	RefreshPoliceSpectate();
 
-	// 포기한 사람은 같은 역할의 남은 사람을 관전
-	if (bDestroyPawn)
+	// 포기한 경찰은 남은 경찰을 관전 (포기한 도둑은 위의 RefreshThiefSpectators에서 처리됨)
+	if (bDestroyPawn && LeavingRole == ECIPlayerRole::Police)
 	{
-		if (APlayerController* LeavingController = Cast<APlayerController>(Leaving))
-		{
-			APawn* Target = (LeavingRole == ECIPlayerRole::Thief) ? FindActiveThiefPawn() : FindRemainingPolicePawn(Leaving);
-			if (Target)
-			{
-				LeavingController->SetViewTarget(Target);
-				LeavingController->ClientSetViewTarget(Target);
-			}
-		}
+		ApplySpectateView(Cast<APlayerController>(Leaving), FindRemainingPolicePawn(Leaving));
 	}
+
+	ScheduleSpectateRefresh(); // 조종 해제로 시점이 덮어써지는 경우를 대비해 한 번 더 지정
 }
 
 int32 ACIGameModeBase::CountRemainingRoleMembers(ECIPlayerRole TargetRole, const AController* Exclude) const
@@ -523,12 +625,6 @@ void ACIGameModeBase::RefreshPoliceSpectate()
 		return;
 	}
 
-	APawn* TargetPawn = FindActiveThiefPawn();
-	if (!TargetPawn)
-	{
-		return;
-	}
-
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		APlayerController* PlayerController = It->Get();
@@ -536,8 +632,8 @@ void ACIGameModeBase::RefreshPoliceSpectate()
 
 		if (CIPlayerState && CIPlayerState->PlayerRole == ECIPlayerRole::Police && !RemovedPlayers.Contains(CIPlayerState))
 		{
-			PlayerController->SetViewTarget(TargetPawn);
-			PlayerController->ClientSetViewTarget(TargetPawn);
+			// 경찰마다 A/D로 고른 도둑을 유지하면서 갱신
+			ApplySpectateView(PlayerController, GetSpectateTargetFor(PlayerController));
 		}
 	}
 }
