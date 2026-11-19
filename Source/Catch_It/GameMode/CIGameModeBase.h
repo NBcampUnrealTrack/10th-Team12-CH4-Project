@@ -17,6 +17,16 @@ class CATCH_IT_API ACIGameModeBase : public AGameModeBase
 public:
 	ACIGameModeBase();
 	
+    // 본 게임에서는 새 네트워크 접속을 거절.
+	// 로비 참가자는 Seamless Travel로 진입.
+    virtual void PreLogin(const FString& Options, const FString& Address,
+        const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
+
+	// 동시 접속 요청을 한 경우를 위해 실제 입장 직전에 정원을 다시 검사하는 함수.
+    virtual APlayerController* Login(UPlayer* NewPlayer, ENetRole InRemoteRole,
+        const FString& Portal, const FString& Options,
+        const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage) override;
+
     virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 

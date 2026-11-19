@@ -6,6 +6,7 @@
 #include "UI/CIMatchHUD.h"
 #include "UI/CIFurnitureLayoutManager.h"
 #include "Engine/World.h"
+#include "Engine/NetConnection.h"
 #include "HAL/IConsoleManager.h"
 #include "TimerManager.h"
 #include "Catch_ItPlayerController.h"
@@ -28,6 +29,36 @@ ACIGameModeBase::ACIGameModeBase()
 	GameStateClass = ACIGameStateBase::StaticClass(); 
 	PlayerStateClass = ACIPlayerState::StaticClass();
 	HUDClass = ACIMatchHUD::StaticClass();
+}
+
+void ACIGameModeBase::PreLogin(const FString& Options, const FString& Address,
+    const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
+{
+    Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
+
+    // 로딩 대기와 경기 종료를 포함해 본 게임 맵에서는 새로운 접속을 받지 않는다.
+    if (ErrorMessage.IsEmpty())
+    {
+        ErrorMessage = TEXT("MatchJoinClosed");
+        UE_LOG(LogTemp, Display, TEXT("[MatchEntry] Connection rejected: match admission is closed."));
+    }
+}
+
+APlayerController* ACIGameModeBase::Login(UPlayer* NewPlayer, ENetRole InRemoteRole,
+    const FString& Portal, const FString& Options,
+    const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
+{
+    // 로비에서 PreLogin을 통과한 직후 맵이 바뀐 접속도 컨트롤러 생성 전에 차단한다.
+    // 기존 참가자의 Seamless Travel은 Login을 거치지 않는다.
+    if (Cast<UNetConnection>(NewPlayer))
+    {
+        ErrorMessage = TEXT("MatchJoinClosed");
+        UE_LOG(LogTemp, Display, TEXT("[MatchEntry] Login rejected: match admission is closed."));
+        return nullptr;
+    }
+
+    // 에디터나 Standalone에서 직접 실행하는 로컬 플레이어 생성은 유지한다.
+    return Super::Login(NewPlayer, InRemoteRole, Portal, Options, UniqueId, ErrorMessage);
 }
 
 ACIGameStateBase* ACIGameModeBase::GetCIGameState() const
