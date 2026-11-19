@@ -15,6 +15,7 @@
 #include "CITrap.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/CapsuleComponent.h"
+#include "DrawDebugHelpers.h"
 #include "State/CIGameStateBase.h"
 
 // 로그에 누가 출력했는지(서버/클라이언트)를 함께 찍어줌
@@ -416,44 +417,57 @@ bool UCIInventoryComponent::IsThiefTarget(const APawn* Pawn) const
 
 void UCIInventoryComponent::UseTaser()
 {
-	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	APawn* OwnerPawn = Cast<APawn>(GetOwner());
+
 	if (!OwnerPawn || !GetWorld())
 	{
 		return;
 	}
 
-	// 캐릭터 위치에서 시작
-	const FVector Origin = OwnerPawn->GetActorLocation();
-	// 바라보는 방향
-	const FVector Direction =
-		OwnerPawn->GetActorForwardVector().GetSafeNormal();
-	// 사거리
+	// 캐릭터가 실제로 바라보는 방향
+	const FVector Direction = OwnerPawn->GetActorForwardVector().GetSafeNormal2D();
+
+	const FVector Origin =
+		OwnerPawn->GetActorLocation() + FVector(0.f, 0.f, 60.f);
+
 	const FVector End = Origin + Direction * TaserRange;
 
-	// 자기 자신은 제외
 	FCollisionQueryParams Params(
 		SCENE_QUERY_STAT(TaserTrace),
-		true,
+		false,
 		OwnerPawn
 	);
 
+	UE_LOG(LogTemp, Warning,
+		TEXT("[Taser] Direction = %s"),
+		*Direction.ToString());
+
 	FHitResult Hit;
 
-	// 단일 라인트레이스
 	const bool bHit = GetWorld()->LineTraceSingleByChannel(
 		Hit,
 		Origin,
 		End,
-		ECC_Visibility,
+		ECC_Pawn,
 		Params
 	);
 
-	// 아무것도 맞지 않음
+	const FVector DebugEnd = bHit ? Hit.Location : End;
+
+	DrawDebugLine(
+		GetWorld(),
+		Origin,
+		DebugEnd,
+		bHit ? FColor::Green : FColor::Red,
+		false,
+		1.f, // 선 지속 시간
+		0,
+		3.f // 선 두께
+	);
+
 	if (!bHit)
 	{
-		UE_LOG(LogTemp, Log,
-			TEXT("[Taser] MISS - Nothing hit"));
-
+		UE_LOG(LogTemp, Warning, TEXT("[Taser] MISS"));
 		return;
 	}
 
