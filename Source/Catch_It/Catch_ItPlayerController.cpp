@@ -12,6 +12,8 @@
 #include "State/CIGameStateBase.h"
 #include "State/CIPlayerState.h"
 #include "TimerManager.h"
+#include "Components/InputComponent.h"
+#include "InputCoreTypes.h"
 
 
 ACatch_ItPlayerController::ACatch_ItPlayerController()
@@ -99,6 +101,61 @@ void ACatch_ItPlayerController::SetupInputComponent()
 			DefaultMappingContext,
 			0
 		);
+	}
+
+	// 관전 대상 변경 키 (A: 이전 도둑, D: 다음 도둑)
+	// bConsumeInput = false: 이 키를 여기서 소비하지 않아서, 관전 중이 아닐 때의 A/D 이동 입력에 영향을 주지 않음
+	if (InputComponent)
+	{
+		FInputKeyBinding& PrevBinding = InputComponent->BindKey(EKeys::A, IE_Pressed, this, &ThisClass::OnSpectatePrevPressed);
+		PrevBinding.bConsumeInput = false;
+
+		FInputKeyBinding& NextBinding = InputComponent->BindKey(EKeys::D, IE_Pressed, this, &ThisClass::OnSpectateNextPressed);
+		NextBinding.bConsumeInput = false;
+	}
+}
+
+void ACatch_ItPlayerController::OnSpectatePrevPressed()
+{
+	RequestSpectateCycle(-1);
+}
+
+void ACatch_ItPlayerController::OnSpectateNextPressed()
+{
+	RequestSpectateCycle(1);
+}
+
+void ACatch_ItPlayerController::RequestSpectateCycle(int32 Direction)
+{
+	const ACIPlayerState* State = GetPlayerState<ACIPlayerState>();
+	const ACIGameStateBase* MatchState = GetWorld() ? GetWorld()->GetGameState<ACIGameStateBase>() : nullptr;
+	if (!State || !MatchState)
+	{
+		return;
+	}
+
+	// 관전 중일 때만 요청 (평소 A/D 이동 중에는 서버로 보내지 않음). 최종 판단은 서버의 GameMode가 다시 함
+	const bool bPoliceSpectating = State->PlayerRole == ECIPlayerRole::Police && MatchState->Phase == ECIMatchPhase::Hiding;
+	const bool bThiefSpectating = State->PlayerRole == ECIPlayerRole::Thief && !GetPawn() &&
+		(MatchState->Phase == ECIMatchPhase::Hiding ||
+		 MatchState->Phase == ECIMatchPhase::PreChase ||
+		 MatchState->Phase == ECIMatchPhase::Chasing);
+	if (!bPoliceSpectating && !bThiefSpectating)
+	{
+		return;
+	}
+
+	ServerCycleSpectateTarget(Direction);
+}
+
+void ACatch_ItPlayerController::ServerCycleSpectateTarget_Implementation(int32 Direction)
+{
+	// 값 범위를 -1, +1로 제한 (조작된 값 방지)
+	const int32 ClampedDirection = FMath::Clamp(Direction, -1, 1);
+
+	if (ACIGameModeBase* Mode = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+	{
+		Mode->CycleSpectateTarget(this, ClampedDirection);
 	}
 }
 
