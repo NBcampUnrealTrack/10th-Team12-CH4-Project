@@ -226,13 +226,15 @@ void UCatchLobbyWidget::RefreshLobby()
     {
         ACIPlayerState* CIPlayer = Cast<ACIPlayerState>(PlayerState);
         Signature += FString::Printf(
-            TEXT("%s|%s|%d;"),
+            TEXT("%s|%s|%d|%d;"),
 			// PlayerState의 경로
             *PlayerState->GetPathName(),
             // 플레이어 이름
             *PlayerState->GetPlayerName(),
             // 플레이어 역할
-            CIPlayer ? static_cast<int32>(CIPlayer->PreferredRole) : 0
+            CIPlayer ? static_cast<int32>(CIPlayer->PreferredRole) : 0,
+            // Ready 변경도 목록에 반영하여 모든 화면의 강조 색을 갱신.
+            CIPlayer && CIPlayer->bLobbyReady ? 1 : 0
         );
     }
 

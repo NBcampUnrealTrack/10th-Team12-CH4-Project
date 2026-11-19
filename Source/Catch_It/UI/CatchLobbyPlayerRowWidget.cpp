@@ -126,16 +126,20 @@ void UCatchLobbyPlayerRowWidget::SetPlayerInfo(APlayerState* State, bool bSelf)
 
     // 본인이면 "나" 표시를 보여주고, 다른 플레이어이면 숨기면서 해당 공간도 제거.
     SelfText->SetVisibility(bSelf ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-    // 본인의 행은 청록색 계열 배경과 테두리로 강조하고, 다른 행은 어두운 색으로 표시.
-    const FLinearColor Fill = bSelf ? FLinearColor(.018f,.095f,.12f,1) : FLinearColor(.026f,.037f,.052f,1);
-    const FLinearColor Outline = bSelf ? CatchLobbyRowPrivate::Cyan : FLinearColor(.12f,.16f,.20f,1);
+
+    // 접속한 플레이어의 Ready 상태를 bool 자료형으로 저장.
+    const ACIPlayerState* PlayerState = Cast<ACIPlayerState>(State);
+    const bool bReady = PlayerState && PlayerState->bLobbyReady;
+
+    // Ready한 행만 청록색으로 강조하고, 준비를 해제하면 기본 색으로 되돌린다.
+    const FLinearColor Fill = bReady ? FLinearColor(.018f,.095f,.12f,1) : FLinearColor(.026f,.037f,.052f,1);
+    const FLinearColor Outline = bReady ? CatchLobbyRowPrivate::Cyan : FLinearColor(.12f,.16f,.20f,1);
 
     // 모서리 반경 10, 테두리 두께 1.5의 둥근 배경 브러시를 적용.
     Background->SetBrush(FSlateRoundedBoxBrush(Fill, 10.f, Outline, 1.5f));
     // 브러시에 곱해지는 색상을 흰색으로 설정하여 지정한 배경과 테두리 색상을 유지.
     Background->SetBrushColor(FLinearColor::White);
 
-    const ACIPlayerState* PlayerState = Cast<ACIPlayerState>(State);
     // PlayerState에서 선택한 역할을 가져와 PlayerRole에 저장.
     const ECIPlayerRole PlayerRole = PlayerState ? PlayerState->PreferredRole : ECIPlayerRole::None;
 
