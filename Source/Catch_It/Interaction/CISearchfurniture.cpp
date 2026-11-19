@@ -113,6 +113,8 @@ void ACISearchFurniture::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ACISearchFurniture, bSearched);
+	DOREPLIFETIME(ACISearchFurniture, SearchedWithoutRewardActors);
+	DOREPLIFETIME(ACISearchFurniture, ReplacingActor);
 }
 
 bool ACISearchFurniture::WasSearchedBy(AActor* Interactor) const

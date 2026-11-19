@@ -43,10 +43,12 @@ protected:
 	bool bContentDecided = false;
 
 	// 교체 질문에 답하는 동안 다른 플레이어는 이 가구를 못 엶
+	UPROPERTY(Replicated)
 	TWeakObjectPtr<AActor> ReplacingActor;
 
-	// 보상은 다른 역할에게 남겨두고, 확인한 캐릭터만 기억함. 서버에서만 사용함
-	TSet<TWeakObjectPtr<AActor>> SearchedWithoutRewardActors;
+	// 보상은 남겨두고 확인한 캐릭터만 기억함. 본인 HUD도 같은 상태를 읽게 복제함
+	UPROPERTY(Replicated)
+	TArray<TObjectPtr<AActor>> SearchedWithoutRewardActors;
 
 	// 같은 캐릭터가 교체를 취소하고 다시 눌러도 서랍 소리가 반복되지 않게 함
 	TSet<TWeakObjectPtr<AActor>> SearchSoundPlayedFor;
