@@ -35,13 +35,13 @@ private:
     // 창문 중심에서 앞뒤로 접근할 수 있는 최대 거리 (cm)
     UPROPERTY(EditAnywhere, Category = "Window|Vault",
         meta = (ClampMin = "50.0"))
-    float MaxApproachDistance = 180.0f;
+    float MaxApproachDistance = 150.0f;
 
     // 창문 중심에서 좌우로 허용할 거리 (cm)
     // 창문 길이의 절반 정도를 기준으로 설정한다.
     UPROPERTY(EditAnywhere, Category = "Window|Vault",
         meta = (ClampMin = "10.0"))
-    float WindowHalfWidth = 100.0f;
+    float WindowHalfWidth = 35.0f;
 
     // 캐릭터와 창문 사이에 허용할 최대 높이 차이 (cm)
     UPROPERTY(EditAnywhere, Category = "Window|Vault",

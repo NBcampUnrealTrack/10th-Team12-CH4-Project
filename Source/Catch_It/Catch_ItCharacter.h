@@ -84,6 +84,10 @@ public:
     // 서버가 승인한 가구 수색 애니메이션을 시작한다.
     void PlaySearchAnimationFromServer();
 
+    // 경찰의 공격 상태에 따른 이동속도 배율을 반환한다.
+    UFUNCTION(BlueprintPure, Category = "Police|Attack")
+    float GetPoliceAttackMovementMultiplier() const;
+
     //------------------------플레이어 역할------------------------
 
     // 현재 플레이어 역할을 캐싱한다.
@@ -375,6 +379,17 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "Police|Attack",
         meta = (ClampMin = "0.0"))
     float PoliceAttackCooldown = 0.75f;
+
+    // 공격 후 이동속도가 감소하는 지속 시간(초)
+    UPROPERTY(EditDefaultsOnly, Category = "Police|Attack",
+        meta = (ClampMin = "0.0"))
+    float PoliceAttackSlowDuration = 0.4f;
+
+    // 공격 후 이동속도 배율
+    // 0.25는 기존 이동속도의 25%를 의미한다.
+    UPROPERTY(EditDefaultsOnly, Category = "Police|Attack",
+        meta = (ClampMin = "0.0", ClampMax = "1.0"))
+    float PoliceAttackSpeedMultiplier = 0.25f;
 
     // 마지막 공격 시간 (서버에서 관리)
     float LastPoliceAttackTime = -1000.0f;

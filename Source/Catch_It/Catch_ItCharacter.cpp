@@ -1189,49 +1189,48 @@ void ACatch_ItCharacter::ServerTryAttack_Implementation(float AttackAimYaw)
 	HitCharacter->ApplyHealthDamage(1);
 }
 
+float ACatch_ItCharacter::GetPoliceAttackMovementMultiplier() const
+{
+	// 경찰에게만 공격 후딜레이를 적용한다.
+	if (CurrentPlayerRole != ECIPlayerRole::Police || !GetWorld())
+	{
+		return 1.0f;
+	}
+
+	// 서버와 소유 클라이언트에서 각각 공격 시간을 기준으로 계산한다.
+	if (!HasAuthority() && !IsLocallyControlled())
+	{
+		return 1.0f;
+	}
+
+	const float LastAttackTime =
+		HasAuthority()
+		? LastPoliceAttackTime
+		: LastLocalPoliceAttackTime;
+
+	const float ElapsedTime =
+		GetWorld()->GetTimeSeconds() - LastAttackTime;
+
+	// 공격 후딜레이 동안 이동속도를 감소시킨다.
+	if (ElapsedTime >= 0.0f &&
+		ElapsedTime < PoliceAttackSlowDuration)
+	{
+		return PoliceAttackSpeedMultiplier;
+	}
+
+	// 후딜레이가 종료되면 정상 이동속도를 사용한다.
+	return 1.0f;
+}
+
 void ACatch_ItCharacter::ShowPoliceAttackVisual(float AttackAimYaw)
 {
+	// Dedicated Server에서는 시각적 연출을 실행하지 않는다.
 	if (!GetWorld() || GetNetMode() == NM_DedicatedServer)
 	{
 		return;
 	}
 
-	const FVector Start = GetActorLocation();
-
-	const FVector AttackDirection =
-		FRotator(
-			0.0f,
-			FRotator::NormalizeAxis(AttackAimYaw),
-			0.0f
-		).Vector();
-
-	const FVector End =
-		Start + AttackDirection * PoliceAttackDistance;
-
-	// 디버그 표시: 노란 선은 공격 방향, 주황 구체는 끝 지점의 판정 반경이다.
-	DrawDebugLine(
-		GetWorld(),
-		Start,
-		End,
-		FColor::Yellow,
-		false,
-		0.2f,
-		0,
-		3.0f
-	);
-
-	DrawDebugSphere(
-		GetWorld(),
-		End,
-		PoliceAttackRadius,
-		12,
-		FColor::Orange,
-		false,
-		0.2f,
-		0,
-		2.0f
-	);
-
+	// Blueprint에서 경찰 공격 애니메이션을 재생한다.
 	BP_PlayPoliceAttackVisual();
 }
 
