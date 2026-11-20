@@ -253,8 +253,9 @@ void UCatchLobbyWidget::RefreshLobby()
             auto* RowWidget = CreateWidget<UCatchLobbyPlayerRowWidget>(PlayerController);
             // 플레이어 정보 UI에 플레이어 정보 업데이트.
             RowWidget->SetPlayerInfo(PlayerState, PlayerState == CIPlayerState);
-            // 플레이어 목록의 하위 위젯으로 이동.
-            PlayerList->AddChildToVerticalBox(RowWidget)->SetPadding(FMargin(0,0,0,14));
+            // 플레이어 정보 마지막 값 아래 여백.
+            // (최대 플레이어가 4명인 경우, (0,0,0,14)를 적용)
+            PlayerList->AddChildToVerticalBox(RowWidget)->SetPadding(FMargin(0,0,0,8));
         }
 
         UE_LOG(LogTemp, Display, TEXT("[Lobby] Players=%d CIPlayerState=%s Role=%d"), Players.Num(),

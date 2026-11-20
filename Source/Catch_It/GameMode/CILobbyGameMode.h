@@ -52,7 +52,7 @@ private:
 private:
 	// 최대 로비 플레이어 수
     // 설정 가능 최대 정원: 0 ~ 255
-    static constexpr uint8 MaxLobbyPlayers = 4;
+    static constexpr uint8 MaxLobbyPlayers = 5;
 
     FTimerHandle TravelTimer;
     bool bTravelRequested = false;

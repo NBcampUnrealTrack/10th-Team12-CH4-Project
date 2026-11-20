@@ -47,8 +47,9 @@ TSharedRef<SWidget> UCatchLobbyPlayerRowWidget::RebuildWidget()
     if (!WidgetTree->RootWidget)
     {
         auto* Size = WidgetTree->ConstructWidget<USizeBox>();
-        // 행의 높이를 86으로 지정.
-        Size->SetHeightOverride(86);
+        // 행의 높이를 72으로 지정.
+        // (최대 인원이 4명인 경우, 86으로 지정)
+        Size->SetHeightOverride(72);
         // SizeBox를 최상위 위젯으로 지정.
         WidgetTree->RootWidget = Size;
 
