@@ -75,10 +75,24 @@ void UCIInventoryComponent::SetCurrentItem(EItemType NewItem)
 
 EAcquireResult UCIInventoryComponent::TryAcquireItem(EItemType NewItem, AActor* Source)
 {
-	// 유효한 아이템일 때만 처리(서버)
 	const AActor* Owner = GetOwner();
-	if (!Owner || !Owner->HasAuthority() || NewItem == EItemType::None)
+
+	if (!Owner || !Owner->HasAuthority())
 	{
+		return EAcquireResult::Rejected;
+	}
+
+	// None이거나 현재 enum에 등록되지 않은 값이면 거부
+	const UEnum* ItemEnum = StaticEnum<EItemType>();
+
+	if (NewItem == EItemType::None ||
+		!ItemEnum ||
+		!ItemEnum->IsValidEnumValue(static_cast<int64>(NewItem)))
+	{
+		UE_LOG(LogTemp, Error,
+			TEXT("[Inventory] Invalid item value received: %d"),
+			static_cast<int32>(NewItem));
+
 		return EAcquireResult::Rejected;
 	}
 
@@ -422,6 +436,13 @@ void UCIInventoryComponent::UseTaser()
 	if (!OwnerPawn || !GetWorld())
 	{
 		return;
+	}
+
+	// 테이저 발사자 자신도 1초간 정지
+	if (UCIStatusEffectComponent* SelfEffects =
+		OwnerPawn->FindComponentByClass<UCIStatusEffectComponent>())
+	{
+		SelfEffects->ApplyTaserSelfStop(1.f);
 	}
 
 	// 캐릭터가 실제로 바라보는 방향
