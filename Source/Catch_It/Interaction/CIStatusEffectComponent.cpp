@@ -35,6 +35,7 @@ void UCIStatusEffectComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		World->GetTimerManager().ClearTimer(BoostTimer);
 		World->GetTimerManager().ClearTimer(SlowTimer);
+		World->GetTimerManager().ClearTimer(TaserSelfStopTimer);
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -81,8 +82,8 @@ void UCIStatusEffectComponent::EndSlow()
 
 void UCIStatusEffectComponent::RefreshSpeed()
 {
-	//  최종 배율
-	SpeedMultiplier = BoostMultiplier * SlowMultiplier;
+	// 최종 배율
+	SpeedMultiplier = BoostMultiplier * SlowMultiplier * TaserSelfStopMultiplier;
 
 	// RepNotify 직접 호출
 	OnRep_SpeedMultiplier();
@@ -119,4 +120,30 @@ void UCIStatusEffectComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	// 이동 속도는 서버와 본인 클라이언트만 알면 됨
 	DOREPLIFETIME_CONDITION(UCIStatusEffectComponent, SpeedMultiplier, COND_OwnerOnly);
+}
+
+void UCIStatusEffectComponent::ApplyTaserSelfStop(float Duration)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority() || Duration <= 0.f)
+	{
+		return;
+	}
+
+	TaserSelfStopMultiplier = 0.f;
+
+	GetWorld()->GetTimerManager().SetTimer(
+		TaserSelfStopTimer,
+		this,
+		&UCIStatusEffectComponent::EndTaserSelfStop,
+		Duration,
+		false
+	);
+
+	RefreshSpeed();
+}
+
+void UCIStatusEffectComponent::EndTaserSelfStop()
+{
+	TaserSelfStopMultiplier = 1.f;
+	RefreshSpeed();
 }

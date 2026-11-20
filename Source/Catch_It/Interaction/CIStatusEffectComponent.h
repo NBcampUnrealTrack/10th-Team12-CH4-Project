@@ -22,6 +22,10 @@ public:
 	// Duration초 동안 이동 속도를 Multiplier배로 (테이저: 1보다 작은 값, 덫: 0이면 이동 불가)
 	void ApplySpeedSlow(float Multiplier, float Duration);
 
+	// 테이저 쏜 사람도 정지
+	void ApplyTaserSelfStop(float Duration);
+	void EndTaserSelfStop();
+
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 protected:
@@ -58,5 +62,11 @@ private:
 	float BaseUnassignedSpeed = 0.f;
 	float BasePoliceSpeed = 0.f;
 	float BaseThiefSpeed = 0.f;
+
+
+
+	FTimerHandle TaserSelfStopTimer;
+
+	float TaserSelfStopMultiplier = 1.f;
 
 };
