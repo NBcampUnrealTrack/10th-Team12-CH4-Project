@@ -10,6 +10,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Engine/Level.h"
+#include "Engine/OverlapResult.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Misc/Crc.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -26,7 +28,11 @@ namespace CIFurnitureLayout
 {
     FBox Bounds(const ACIFurnitureSpawnPoint* Point, const FTransform& Transform)
     {
-        return Point->FurnitureMesh->GetBoundingBox().TransformBy(Transform);
+        FBox Box = Point->FurnitureMesh->GetBoundingBox().TransformBy(Transform);
+        // 보이는 메시보다 단순 충돌이 큰 에셋도 실제 차지하는 면적에 포함함
+        if (const UBodySetup* Body = Point->FurnitureMesh->GetBodySetup(); Body && Body->AggGeom.GetElementCount() > 0)
+            Box += Body->AggGeom.CalcAABB(Transform);
+        return Box;
     }
 
     FBox FrontSpace(const ACIFurnitureSpawnPoint* Point, const FTransform& Transform)
@@ -45,6 +51,21 @@ namespace CIFurnitureLayout
             Space += P+FVector(0,0,90);
         }
         return Space;
+    }
+
+    double Gap2D(const FBox& A, const FBox& B)
+    {
+        const double X = FMath::Max(0.0, FMath::Max(A.Min.X-B.Max.X, B.Min.X-A.Max.X));
+        const double Y = FMath::Max(0.0, FMath::Max(A.Min.Y-B.Max.Y, B.Min.Y-A.Max.Y));
+        return FMath::Sqrt(X*X + Y*Y);
+    }
+
+    bool NarrowGap(const FBox& A, const FBox& B, double Minimum)
+    {
+        if (A.Max.Z <= B.Min.Z + 5.0 || B.Max.Z <= A.Min.Z + 5.0) return false;
+        const double Gap = Gap2D(A, B);
+        // 8cm 이하는 맞붙은 덩어리로 봄. 지나갈 듯 보이는 중간 폭의 틈만 제외함
+        return Gap > 8.0 && Gap < Minimum;
     }
 
     void Shuffle(TArray<int32>& Indices, FRandomStream& Random)
@@ -102,6 +123,29 @@ void ACIFurnitureLayoutManager::BeginPlay()
     if (HasAuthority()) GenerateLayout();
 }
 
+FTransform ACIFurnitureLayoutManager::ResolveWallPlacement(const ACIFurnitureSpawnPoint* Point,
+    const FTransform& Transform, const FCollisionQueryParams& Params, bool& bWallSide) const
+{
+    bWallSide = false;
+    const FBox Box = CIFurnitureLayout::Bounds(Point, Transform);
+    const FVector Back = -Transform.TransformVectorNoScale(FRotator(0,Point->FrontYaw,0).Vector());
+    const FVector Extent = (Box.GetExtent()-FVector(1.0)).ComponentMax(FVector(1.0));
+    FHitResult Hit;
+    // 정면은 방 쪽으로 남겨두고 뒤쪽 벽에만 붙임. 중간 장애물을 뚫고 이동하지 않음
+    if (!GetWorld()->SweepSingleByChannel(Hit, Box.GetCenter(), Box.GetCenter()+Back*300.f,
+        FQuat::Identity, ECC_Pawn, FCollisionShape::MakeBox(Extent), Params) || Hit.bStartPenetrating) return Transform;
+    const AActor* Obstacle = Hit.GetActor();
+    if (!Obstacle) return Transform;
+    const FBox Wall = Obstacle->GetComponentsBoundingBox(true);
+    const FVector Size = Wall.GetSize();
+    // 얇고 긴 수직 벽만 대상으로 함. 책상/낮은 전시대에는 벽처럼 붙이지 않음
+    if (Size.Z < 130.f || FMath::Min(Size.X,Size.Y)>50.f || FMath::Max(Size.X,Size.Y)<180.f) return Transform;
+    bWallSide = true;
+    FTransform Result = Transform;
+    Result.AddToTranslation(Back * FMath::Max(0.f, Hit.Distance-5.f));
+    return Result;
+}
+
 bool ACIFurnitureLayoutManager::IsSpaceClear(const ACIFurnitureSpawnPoint* Point, const FTransform& Transform,
     const FCollisionQueryParams& Params) const
 {
@@ -136,6 +180,16 @@ bool ACIFurnitureLayoutManager::IsSpaceClear(const ACIFurnitureSpawnPoint* Point
     const FVector Extent = (Box.GetExtent() - FVector(2.0)).ComponentMax(FVector(1.0));
     if (GetWorld()->OverlapBlockingTestByChannel(Box.GetCenter(), FQuat::Identity, ECC_Visibility,
         FCollisionShape::MakeBox(Extent), Params)) return false;
+    // 벽/고정 가구와의 틈도 확인함. 충돌이 꺼진 꽃병/액자 등은 통로 장애물로 세지 않음
+    TArray<FOverlapResult> Neighbours;
+    GetWorld()->OverlapMultiByChannel(Neighbours, Box.GetCenter(), FQuat::Identity, ECC_Pawn,
+        FCollisionShape::MakeBox(Box.GetExtent()+FVector(FurniturePassageWidth,FurniturePassageWidth,0)), Params);
+    for (const FOverlapResult& Neighbour : Neighbours)
+    {
+        const UPrimitiveComponent* Component = Neighbour.GetComponent();
+        if (!Component || Component->GetCollisionResponseToChannel(ECC_Pawn)!=ECR_Block) continue;
+        if (CIFurnitureLayout::NarrowGap(Box, Component->Bounds.GetBox(), FurniturePassageWidth)) return false;
+    }
     // 아무 쪽 한 군데가 아니라 실제 서랍 앞쪽에 캐릭터가 설 자리가 있어야 함
     const FVector Front = Transform.TransformVectorNoScale(FRotator(0,Point->FrontYaw,0).Vector());
     const double Depth = FMath::Abs(Front.X)*Box.GetExtent().X + FMath::Abs(Front.Y)*Box.GetExtent().Y;
@@ -166,17 +220,34 @@ bool ACIFurnitureLayoutManager::GenerateLayout()
     FRandomStream Random(LayoutSeed);
     const FCollisionQueryParams Params(SCENE_QUERY_STAT(RandomFurniture), false, this);
     TArray<TArray<int32>> Choices;
+    TArray<TArray<FTransform>> ResolvedCandidates;
     for (ACIFurnitureSpawnPoint* Point : Points)
     {
         TArray<int32> Valid;
+        TArray<bool> WallSide;
+        TArray<FTransform>& Resolved = ResolvedCandidates.AddDefaulted_GetRef();
+        Resolved.SetNum(Point->CandidateOffsets.Num());
+        WallSide.Init(false, Point->CandidateOffsets.Num());
         if (Point->FurnitureClass && Point->FurnitureMesh)
         {
             for (int32 I = 0; I < Point->CandidateOffsets.Num(); ++I)
             {
-                if (IsSpaceClear(Point, Point->GetCandidateTransform(I), Params)) Valid.Add(I);
+                bool bWall = false;
+                Resolved[I] = ResolveWallPlacement(Point, Point->GetCandidateTransform(I), Params, bWall);
+                WallSide[I] = bWall;
+                if (IsSpaceClear(Point, Resolved[I], Params)) Valid.Add(I);
+                else
+                {
+                    // 벽에 붙이면 출입구를 막는 후보는 원래의 안전한 위치로 다시 검사함
+                    WallSide[I] = false;
+                    Resolved[I] = Point->GetCandidateTransform(I);
+                    if (IsSpaceClear(Point, Resolved[I], Params)) Valid.Add(I);
+                }
             }
         }
         CIFurnitureLayout::Shuffle(Valid, Random);
+        // 같은 조건 안에서는 랜덤 순서를 유지하되 벽에 붙는 후보부터 시도함
+        Valid.StableSort([&WallSide](int32 A, int32 B) { return WallSide[A] && !WallSide[B]; });
         if (Valid.IsEmpty())
         {
             UE_LOG(LogTemp, Error, TEXT("[FurnitureLayout] No clear candidate: %s. Match stays waiting."), *Point->GetName());
@@ -204,8 +275,8 @@ bool ACIFurnitureLayoutManager::GenerateLayout()
         const bool bSearch = Points[Slot]->FurnitureClass->IsChildOf(ACISearchFurniture::StaticClass());
         for (int32 Choice : Choices[Slot])
         {
-            const FBox Box = CIFurnitureLayout::Bounds(Points[Slot], Points[Slot]->GetCandidateTransform(Choice));
-            const FBox Front = CIFurnitureLayout::FrontSpace(Points[Slot], Points[Slot]->GetCandidateTransform(Choice));
+            const FBox Box = CIFurnitureLayout::Bounds(Points[Slot], ResolvedCandidates[Slot][Choice]);
+            const FBox Front = CIFurnitureLayout::FrontSpace(Points[Slot], ResolvedCandidates[Slot][Choice]);
             bool bOverlap = false;
             // 수색가구끼리는 겹치지 않는 것만으로 부족해서 중심 간격도 확인함
             // 너무 가까우면 다른 후보를 고름. 은신가구에는 이 추가 조건을 적용하지 않음
@@ -220,7 +291,8 @@ bool ACIFurnitureLayoutManager::GenerateLayout()
                     }
                 }
             }
-            for (const FBox& Other : Planned) if (Box.Intersect(Other)) { bOverlap = true; break; }
+            for (const FBox& Other : Planned)
+                if (Box.Intersect(Other) || CIFurnitureLayout::NarrowGap(Box, Other, FurniturePassageWidth)) { bOverlap = true; break; }
             for (int32 J=0; !bOverlap && J<Planned.Num(); ++J)
                 if (Box.Intersect(PlannedFronts[J]) || Front.Intersect(Planned[J])) bOverlap=true;
             if (bOverlap) continue;
@@ -259,7 +331,7 @@ bool ACIFurnitureLayoutManager::GenerateLayout()
     for (int32 I = 0; I < Points.Num(); ++I)
     {
         ACIFurnitureSpawnPoint* Point = Points[I];
-        const FTransform Transform = Point->GetCandidateTransform(Selected[I]);
+        const FTransform Transform = ResolvedCandidates[I][Selected[I]];
         ACIFurniture* Furniture = GetWorld()->SpawnActorDeferred<ACIFurniture>(Point->FurnitureClass, Transform,
             nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn, ESpawnActorScaleMethod::OverrideRootScale);
         if (!Furniture)
