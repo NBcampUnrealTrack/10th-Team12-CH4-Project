@@ -4,6 +4,9 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/ScrollBox.h"
 #include "Components/AudioComponent.h"
 #include "Components/CheckBox.h"
 #include "Components/EditableTextBox.h"
@@ -146,6 +149,32 @@ void UCatchMainMenuWidget::NativeConstruct()
         Font.Size = 16;
         Credit->SetFont(Font);
         Credit->SetAutoWrapText(true);
+
+        // 출처가 길어져도 돌아가기 버튼을 덮지 않도록 글 영역만 스크롤함
+        UCanvasPanel* Panel = Cast<UCanvasPanel>(Credit->GetParent());
+        UCanvasPanelSlot* CreditSlot = Cast<UCanvasPanelSlot>(Credit->Slot);
+        UWidget* BackButton = GetWidgetFromName(TEXT("Btn_Back4"));
+        UCanvasPanelSlot* BackSlot = BackButton ? Cast<UCanvasPanelSlot>(BackButton->Slot) : nullptr;
+        if (Panel && CreditSlot && BackSlot && BackButton->GetParent() == Panel)
+        {
+            const FAnchorData Layout = CreditSlot->GetLayout();
+            const int32 ZOrder = CreditSlot->GetZOrder();
+            const FVector2D Position = CreditSlot->GetPosition();
+            const FVector2D Size = CreditSlot->GetSize();
+            const float Height = FMath::Max(1.0f, BackSlot->GetPosition().Y - Position.Y - 24.0f);
+
+            UScrollBox* Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("Credits_AssetScroll"));
+            Scroll->SetAllowOverscroll(false);
+            Scroll->SetClipping(EWidgetClipping::ClipToBoundsAlways);
+            Credit->RemoveFromParent();
+            UCanvasPanelSlot* ScrollSlot = Panel->AddChildToCanvas(Scroll);
+            ScrollSlot->SetLayout(Layout);
+            ScrollSlot->SetAutoSize(false);
+            ScrollSlot->SetSize(FVector2D(Size.X, Height));
+            ScrollSlot->SetZOrder(ZOrder);
+            Scroll->AddChild(Credit);
+        }
+
     }
     ShowMenuPage(0);
 }
