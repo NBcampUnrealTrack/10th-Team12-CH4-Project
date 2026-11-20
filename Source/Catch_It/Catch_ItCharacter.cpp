@@ -24,6 +24,7 @@
  */
 
 #include "Catch_ItCharacter.h"
+#include "UI/CIGameAudio.h"
 #include "EngineUtils.h"
 #include "UI/CIVaultWindow.h"
 #include "Interaction/CIEscapeDoor.h"
@@ -867,6 +868,9 @@ void ACatch_ItCharacter::ApplyHealthDamage(int32 DamageAmount)
 	);
 
 	// 피해를 받은 뒤 생존한 경우에만 피격 애니메이션을 재생한다.
+	// 서버에서 체력이 실제로 줄었을 때만 피격음을 보냄. 마지막 타격도 포함함
+	if (CurrentHealth < PreviousHealthForHit) MulticastPlayDamageSound();
+
 	if (CurrentHealth < PreviousHealthForHit &&
 		CurrentHealth > 0)
 	{
@@ -1244,6 +1248,9 @@ void ACatch_ItCharacter::ShowPoliceAttackVisual(float AttackAimYaw)
 	{
 		return;
 	}
+
+	// 기존 로컬 예측/멀티캐스트 경로를 따라 화면마다 한 번만 재생함
+	UCIGameAudio::PlayBatonSwingAtLocation(this, GetActorLocation());
 
 	// Blueprint에서 경찰 공격 애니메이션을 재생한다.
 	BP_PlayPoliceAttackVisual();
@@ -1855,4 +1862,8 @@ void ACatch_ItCharacter::FinishVaultMovement()
 	}
 
 	ForceNetUpdate();
+}
+void ACatch_ItCharacter::MulticastPlayDamageSound_Implementation()
+{
+	UCIGameAudio::PlayHitAtLocation(this, GetActorLocation());
 }

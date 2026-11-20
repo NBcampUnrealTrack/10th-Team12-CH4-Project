@@ -36,10 +36,17 @@ public:
     static void PlaySearchAtLocation(UObject* Context, const FVector& Location);
     // 문도 수색음과 같은 거리 설정으로 재생함
     static void PlayDoorAtLocation(UObject* Context, const FVector& Location, bool bOpening);
+    // 휘두르기는 공격 연출에서, 피격음은 서버가 피해를 확정한 뒤 재생함
+    static void PlayBatonSwingAtLocation(UObject* Context, const FVector& Location);
+    static void PlayHitAtLocation(UObject* Context, const FVector& Location);
     // SampleIndex는 발소리 종류, Pitch는 이번 걸음의 음높이임
     static void PlayFootstepAtLocation(UObject* Context, const FVector& Location, int32 SampleIndex, float Pitch);
 
 private:
+    UPROPERTY()
+    TObjectPtr<USoundBase> BatonSwingSound;
+    UPROPERTY()
+    TObjectPtr<USoundBase> HitCuteSound;
     UPROPERTY()
     TObjectPtr<USoundBase> DrinkUseSound;
     UPROPERTY()

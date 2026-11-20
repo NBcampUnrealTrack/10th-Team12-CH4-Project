@@ -1,4 +1,5 @@
 ﻿#include "CIInventoryComponent.h"
+#include "UI/CITaserBeamEffect.h"
 #include "Net/UnrealNetwork.h"
 #include "GameFramework/Actor.h"
 #include "CIFurniture.h"
@@ -475,16 +476,8 @@ void UCIInventoryComponent::UseTaser()
 
 	const FVector DebugEnd = bHit ? Hit.Location : End;
 
-	DrawDebugLine(
-		GetWorld(),
-		Origin,
-		DebugEnd,
-		bHit ? FColor::Green : FColor::Red,
-		false,
-		1.f, // 선 지속 시간
-		0,
-		3.f // 선 두께
-	);
+	// 디버그 선 대신 실제 판정 끝점을 복제해서 양쪽 화면에 전기 연출을 띄움
+	ACITaserBeamEffect::SpawnBeam(this, Origin, DebugEnd, bHit);
 
 	if (!bHit)
 	{
