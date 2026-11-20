@@ -106,7 +106,8 @@ void ACIHidingFurniture::ArrestHider(AActor* Police)
 	// 추격 중인지 확인과 중복 처리 방지는 GameMode에서 함
 	if (ACIGameModeBase* GM = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
 	{
-		GM->ReportHidingArrest(FoundThief);
+		const APawn* PolicePawn = Cast<APawn>(Police);
+		GM->ReportHidingArrest(FoundThief, PolicePawn ? Cast<APlayerController>(PolicePawn->GetController()) : nullptr);
 	}
 }
 

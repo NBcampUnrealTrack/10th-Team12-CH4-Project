@@ -43,12 +43,14 @@ void UCIInventoryComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		World->GetTimerManager().ClearTimer(ReplaceTimer);
 		World->GetTimerManager().ClearTimer(ReplacementRangeTimer);
+        World->GetTimerManager().ClearTimer(DetectorTrackingTimer);
 	}
 	Super::EndPlay(EndPlayReason);
 }
 
 bool UCIInventoryComponent::IsItemAllowedForOwner(EItemType Item) const
 {
+	if (!IsValidCIItemType(Item) || Item == EItemType::None) return false;
 	const EItemOwnerRole Allowed = GetItemOwnerRole(Item);
 	if (Allowed == EItemOwnerRole::Both || bIgnoreRoleForTest)
 	{
@@ -69,7 +71,8 @@ bool UCIInventoryComponent::IsItemAllowedForOwner(EItemType Item) const
 
 void UCIInventoryComponent::SetCurrentItem(EItemType NewItem)
 {
-	CurrentItem = NewItem;
+	// 유효하지 않은 저장값이 들어와도 빈 슬롯으로 정리함
+	CurrentItem = IsValidCIItemType(NewItem) ? NewItem : EItemType::None;
 	// 서버에서는 RepNotify가 자동 호출되지 않으므로 직접 호출
 	OnRep_CurrentItem();
 }
@@ -86,7 +89,7 @@ EAcquireResult UCIInventoryComponent::TryAcquireItem(EItemType NewItem, AActor* 
 	// None이거나 현재 enum에 등록되지 않은 값이면 거부
 	const UEnum* ItemEnum = StaticEnum<EItemType>();
 
-	if (NewItem == EItemType::None ||
+	if (!IsValidCIItemType(NewItem) || NewItem == EItemType::None ||
 		!ItemEnum ||
 		!ItemEnum->IsValidEnumValue(static_cast<int64>(NewItem)))
 	{
@@ -525,6 +528,7 @@ void UCIInventoryComponent::UseTaser()
 
 void UCIInventoryComponent::UseDetector()
 {
+    StopDetectorTracking();
 	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
 	const AGameStateBase* GameState = GetWorld() ? GetWorld()->GetGameState() : nullptr;
 	if (!OwnerPawn || !GameState)
@@ -534,12 +538,12 @@ void UCIInventoryComponent::UseDetector()
 
 	// 숨지 않은 도둑 중 가장 가까운 한 명을 고름
 	const FVector Origin = OwnerPawn->GetActorLocation();
-	const APawn* NearestThief = nullptr;
+	APawn* NearestThief = nullptr;
 	double NearestDistSq = TNumericLimits<double>::Max();
 
 	for (APlayerState* PS : GameState->PlayerArray)
 	{
-		const APawn* Pawn = PS ? PS->GetPawn() : nullptr;
+		APawn* Pawn = PS ? PS->GetPawn() : nullptr;
 		if (!Pawn || Pawn == OwnerPawn || !IsThiefTarget(Pawn))
 		{
 			continue;
@@ -566,7 +570,7 @@ void UCIInventoryComponent::UseDetector()
 		}
 	}
 
-	if (!NearestThief)
+	if (!NearestThief || !FMath::IsFinite(DetectorDisplayDuration) || DetectorDisplayDuration <= 0.f)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] detector: no visible thief"), GetNetRoleText(this));
 		return;
@@ -575,10 +579,14 @@ void UCIInventoryComponent::UseDetector()
 	UE_LOG(LogTemp, Log, TEXT("[Inventory][%s] detector nearest = %s (dist %.0f)"),
 		GetNetRoleText(this), *GetNameSafe(NearestThief), FMath::Sqrt(NearestDistSq));
 
-	// 사용한 경찰에게만 가장 가까운 도둑 한 명의 위치를 보냄
+	// 시작할 때만 파동을 켜고, 이후에는 같은 도둑의 좌표만 갱신함
 	TArray<FVector> Targets;
 	Targets.Add(NearestThief->GetActorLocation());
-	ClientShowDirections(Targets, DetectorDisplayDuration);
+    DetectorTrackedPawn = NearestThief;
+    DetectorTrackingEndsAt = GetWorld()->GetTimeSeconds() + DetectorDisplayDuration;
+    ClientShowDirections(Targets, DetectorDisplayDuration);
+    GetWorld()->GetTimerManager().SetTimer(DetectorTrackingTimer, this,
+        &ThisClass::UpdateDetectorTracking, .1f, true);
 }
 
 void UCIInventoryComponent::ClientShowDirections_Implementation(const TArray<FVector>& TargetLocations, float Duration)
@@ -702,4 +710,36 @@ bool UCIInventoryComponent::CanUseItemNow() const
 		GetWorld() ? GetWorld()->GetGameState<ACIGameStateBase>() : nullptr;
 
 	return GS && GS->Phase == ECIMatchPhase::Chasing;
+}
+void UCIInventoryComponent::UpdateDetectorTracking()
+{
+    const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+    const APawn* Target = DetectorTrackedPawn.Get();
+    const ACatch_ItCharacter* TargetCharacter = Cast<ACatch_ItCharacter>(Target);
+    const ACatch_ItCharacter* OwnerCharacter = Cast<ACatch_ItCharacter>(OwnerPawn);
+    // 숨은 도둑은 기존처럼 탐지하지 않음. 대상 소멸/체포/경기 종료 때도 지난 방향을 지움
+    if (!OwnerPawn || !OwnerPawn->HasAuthority() || !GetWorld() || !CanUseItemNow() ||
+        GetWorld()->GetTimeSeconds() >= DetectorTrackingEndsAt || !IsValid(Target) ||
+        !IsThiefTarget(Target) || Target->IsHidden() ||
+        (TargetCharacter && TargetCharacter->IsOutOfHealth()) || (OwnerCharacter && OwnerCharacter->IsOutOfHealth()))
+    {
+        StopDetectorTracking();
+        return;
+    }
+    ClientUpdateDetectorLocation(Target->GetActorLocation(), true);
+}
+
+void UCIInventoryComponent::StopDetectorTracking()
+{
+    const bool bWasTracking = DetectorTrackingEndsAt > 0.0;
+    if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(DetectorTrackingTimer);
+    DetectorTrackedPawn.Reset();
+    DetectorTrackingEndsAt = 0.0;
+    if (bWasTracking && GetOwner() && GetOwner()->HasAuthority()) ClientUpdateDetectorLocation(FVector::ZeroVector, false);
+}
+
+void UCIInventoryComponent::ClientUpdateDetectorLocation_Implementation(FVector_NetQuantize TargetLocation, bool bTracking)
+{
+    // 사용한 경찰의 HUD에만 전달함. 아이템 사용음과 파동 시작 이벤트는 다시 호출하지 않음
+    OnDetectorLocationUpdated.Broadcast(TargetLocation, bTracking);
 }

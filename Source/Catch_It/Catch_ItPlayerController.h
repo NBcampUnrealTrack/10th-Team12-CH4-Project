@@ -46,6 +46,12 @@ public:
     // 은신 발각 결과는 같은 재생 컴포넌트에서 전용 장면을 로딩함
     UFUNCTION(Client, Reliable)
     void ClientPrepareHidingCapture();
+    // 중간 은신 체포는 이 컨트롤러만 별도 로딩/종료함. 전체 오프닝 상태를 건드리지 않음
+    void BeginPersonalHidingCapture();
+    void FinishPersonalHidingCapture();
+    bool IsPersonalHidingCaptureActive() const { return bPersonalHidingCapture; }
+    UFUNCTION(Client, Reliable)
+    void ClientPreparePersonalHidingCapture();
     // 탈출 성공을 본인 화면의 컷신 컴포넌트에 전달함
     UFUNCTION(Client, Reliable)
     void ClientPrepareEscape();
@@ -57,7 +63,7 @@ public:
     UFUNCTION(Client, Reliable)
     void ClientFinishOpening(); // 내 카메라, HUD, 입력 상태를 복구함
     UFUNCTION(Server, Reliable)
-    void ServerReportOpeningReady(bool bSuccess); // 내 로딩 성공 여부만 서버에 전달함
+    void ServerReportOpeningReady(bool bSuccess, bool bPersonal = false); // 내 로딩 성공 여부만 서버에 전달함
 
 protected:
     UPROPERTY(VisibleAnywhere, Category="Opening")
@@ -77,6 +83,11 @@ private:
 
     // 접속을 확인하기 위한 TimerHandle.
     FTimerHandle MatchEntryCheckTimer;
+    FTimerHandle PersonalCaptureTimer;
+    bool bPersonalHidingCapture = false;
+    bool bPersonalCaptureReady = false;
+    TWeakObjectPtr<APawn> PersonalCapturePawn;
+    FIntPoint PersonalCaptureMovement = FIntPoint::ZeroValue;
 
 	// 관전 대상 변경 키 입력 (A: 이전 도둑, D: 다음 도둑)
 	void OnSpectatePrevPressed();

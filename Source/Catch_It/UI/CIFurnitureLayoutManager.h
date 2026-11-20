@@ -45,6 +45,7 @@ public:
     // 현재 Kenney 서랍과 캐비닛 앞면은 로컬 -Y 방향임
     UPROPERTY(EditAnywhere, Category="Furniture")
     float FrontYaw = -90.0f;
+    // 이 지점에 고정 지급하는 값이 아니라, 전체 보상 추첨 풀에 하나 추가하는 값임
     UPROPERTY(EditAnywhere, Category="Furniture")
     EItemType SearchReward = EItemType::None;
     UPROPERTY(EditAnywhere, Category="Furniture")

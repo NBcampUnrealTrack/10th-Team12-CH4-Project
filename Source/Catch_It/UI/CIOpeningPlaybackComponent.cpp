@@ -47,8 +47,10 @@ void UCIOpeningPlaybackComponent::Prepare()
     PrepareScene(false);
 }
 
-void UCIOpeningPlaybackComponent::PrepareHidingCapture()
+void UCIOpeningPlaybackComponent::PrepareHidingCapture(bool bPersonal)
 {
+    if (bActive) Finish();
+    bPersonalCapture = bPersonal;
     PrepareScene(true);
 }
 
@@ -96,7 +98,7 @@ void UCIOpeningPlaybackComponent::PrepareScene(bool bForHidingCapture, bool bFor
     if (!bSuccess)
     {
         bReportedReady = true;
-        PC->ServerReportOpeningReady(false);
+        PC->ServerReportOpeningReady(false, bPersonalCapture);
     }
 }
 
@@ -177,13 +179,13 @@ void UCIOpeningPlaybackComponent::TickComponent(float DeltaTime, ELevelTick Tick
         if (BindStage())
         {
             bReportedReady = true;
-            PC->ServerReportOpeningReady(true);
+            PC->ServerReportOpeningReady(true, bPersonalCapture);
         }
         // 로컬에서는 18초 후 실패를 알림. 서버에도 별도 20초 대기 제한이 있음
         else if (GetWorld()->GetTimeSeconds() - LoadStartedAt > 18.0)
         {
             bReportedReady = true;
-            PC->ServerReportOpeningReady(false);
+            PC->ServerReportOpeningReady(false, bPersonalCapture);
         }
     }
     // PC마다 다른 로컬 시작 시간이 아니라 동기화된 서버 시각을 비교함
@@ -213,6 +215,7 @@ void UCIOpeningPlaybackComponent::Finish()
     if (bHidingCaptureActive) bHidingCaptureFinished = true;
     bHidingCaptureActive = false;
     bActive = false;
+    bPersonalCapture = false;
     SetComponentTickEnabled(false);
     if (SequenceActor && SequenceActor->GetSequencePlayer()) SequenceActor->GetSequencePlayer()->Stop();
     if (ACatch_ItPlayerController* PC = Controller(); PC && PC->IsLocalController())
