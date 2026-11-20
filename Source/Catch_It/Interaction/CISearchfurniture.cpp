@@ -8,7 +8,8 @@
 EItemType ACISearchFurniture::DecideItem() const
 {
 	//랜덤 아이템 뽑기 함수와 연결
-	return ItemToGive;
+	// 옛 연막탄 보상이 남은 가구는 빈 가구로 처리함
+	return IsValidCIItemType(ItemToGive) ? ItemToGive : EItemType::None;
 }
 
 void ACISearchFurniture::Interact(AActor* Interactor)

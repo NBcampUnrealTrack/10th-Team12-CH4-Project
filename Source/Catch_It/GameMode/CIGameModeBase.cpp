@@ -472,6 +472,9 @@ void ACIGameModeBase::ApplySpectateView(APlayerController* Spectator, APawn* Tar
 	Target->ForceNetUpdate();
 
 	// 서버와 해당 클라이언트 양쪽에 관전 대상을 전달 (팀원 코드와 같은 방식)
+    // 개인 컷신 중에는 관전 갱신 RPC가 컷신 카메라를 덮어쓰지 않게 함
+    if (const ACatch_ItPlayerController* PC = Cast<ACatch_ItPlayerController>(Spectator);
+        PC && PC->IsPersonalHidingCaptureActive()) return;
 	Spectator->SetViewTarget(Target);
 	Spectator->ClientSetViewTarget(Target);
 }
@@ -995,6 +998,9 @@ void ACIGameModeBase::TryStartHiding()
 // GameMode는 서버에만 있으므로 참가자 확정과 전체 시작 순서는 여기서 결정함
 void ACIGameModeBase::BeginOpening(bool bForHidingCapture, bool bForEscape, bool bForCapture)
 {
+    // 개인 연출 중 최종 체포가 발생해도 전체 결과 컷신으로 정상 전환함
+    for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+        if (ACatch_ItPlayerController* PC = Cast<ACatch_ItPlayerController>(It->Get())) PC->FinishPersonalHidingCapture();
     bCaptureSequence = bForCapture;
     bEscapeSequence = bForEscape;
     bHidingCaptureSequence = bForHidingCapture;
@@ -1081,7 +1087,7 @@ void ACIGameModeBase::FinishOpening()
     if (!bWasResultSequence) StartHiding();
 }
 
-void ACIGameModeBase::ReportHidingArrest(APlayerState* FoundThief)
+void ACIGameModeBase::ReportHidingArrest(APlayerState* FoundThief, APlayerController* CatchingPolice)
 {
 	ACIGameStateBase* CIGameState = GetCIGameState();
 	if (!CIGameState || CIGameState->Phase != ECIMatchPhase::Chasing) // 추격 중이 아니면 리턴
@@ -1100,7 +1106,14 @@ void ACIGameModeBase::ReportHidingArrest(APlayerState* FoundThief)
 
 	if (CIGameState->Phase != ECIMatchPhase::MatchEnd) // 경기가 계속되면 잡힌 도둑 제거
 	{
-		RemoveArrestedThief(FoundThief);
+        RemoveArrestedThief(FoundThief);
+        // 중간 체포는 당사자 둘에게만 보냄. 다른 경찰/도둑의 타이머와 입력은 그대로 둠
+        if (ACatch_ItPlayerController* ThiefPC = Cast<ACatch_ItPlayerController>(FoundThief->GetPlayerController()))
+            ThiefPC->BeginPersonalHidingCapture();
+        const ACIPlayerState* PoliceState = CatchingPolice ? CatchingPolice->GetPlayerState<ACIPlayerState>() : nullptr;
+        if (PoliceState && PoliceState->PlayerRole == ECIPlayerRole::Police)
+            if (ACatch_ItPlayerController* PolicePC = Cast<ACatch_ItPlayerController>(CatchingPolice))
+                PolicePC->BeginPersonalHidingCapture();
 	}
 }
 
@@ -1120,4 +1133,10 @@ void ACIGameModeBase::HandleThiefHealthChanged(int32 NewHealth, int32 MaxHealth)
 			ReportArrest(PS);
 		}
 	}
+}
+
+void ACIGameModeBase::RefreshAfterPersonalCutscene()
+{
+	RefreshAllSpectators();
+	ScheduleSpectateRefresh();
 }

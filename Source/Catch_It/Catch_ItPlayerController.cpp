@@ -1,5 +1,7 @@
 ﻿#include "Catch_ItPlayerController.h"
 #include "UI/CIOpeningPlaybackComponent.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Engine/World.h"
@@ -260,8 +262,20 @@ void ACatch_ItPlayerController::ClientFinishOpening_Implementation()
     if (OpeningPlayback) OpeningPlayback->Finish();
 }
 
-void ACatch_ItPlayerController::ServerReportOpeningReady_Implementation(bool bSuccess)
+void ACatch_ItPlayerController::ServerReportOpeningReady_Implementation(bool bSuccess, bool bPersonal)
 {
+    // 이전 개인 컷신의 늦은 응답이 전체 컷신 준비 완료로 섞이지 않게 구분함
+    if (bPersonal)
+    {
+        if (!bPersonalHidingCapture || bPersonalCaptureReady) return;
+        bPersonalCaptureReady = true;
+        if (!bSuccess) { FinishPersonalHidingCapture(); return; }
+        const AGameStateBase* State = GetWorld()->GetGameState();
+        const double Now = State ? State->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
+        ClientPlayOpening(Now + .2);
+        GetWorldTimerManager().SetTimer(PersonalCaptureTimer, this, &ThisClass::FinishPersonalHidingCapture, 4.2f, false);
+        return;
+    }
     // RPC를 보낸 컨트롤러가 이번 경기 참가자인지는 GameMode에서 확인함
     if (ACIGameModeBase* Mode = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
         Mode->NotifyOpeningReady(this, bSuccess);
@@ -285,4 +299,38 @@ void ACatch_ItPlayerController::ClientPrepareCapture_Implementation(bool bTimeOv
 {
     // 서버가 확정한 종료 사유는 안내 문구를 고르는 데만 씀
     if (OpeningPlayback) OpeningPlayback->PrepareCapture(bTimeOver);
+}
+
+void ACatch_ItPlayerController::BeginPersonalHidingCapture()
+{
+    if (!HasAuthority() || bPersonalHidingCapture) return;
+    bPersonalHidingCapture = true;
+    bPersonalCaptureReady = false;
+    PersonalCapturePawn = GetPawn();
+    if (ACharacter* CutsceneCharacter = Cast<ACharacter>(GetPawn()))
+    {
+        UCharacterMovementComponent* Movement = CutsceneCharacter->GetCharacterMovement();
+        PersonalCaptureMovement = FIntPoint(Movement->MovementMode, Movement->CustomMovementMode);
+        Movement->StopMovementImmediately();
+        Movement->DisableMovement();
+    }
+    GetWorldTimerManager().SetTimer(PersonalCaptureTimer, this, &ThisClass::FinishPersonalHidingCapture, 20.f, false);
+    ClientPreparePersonalHidingCapture();
+}
+
+void ACatch_ItPlayerController::ClientPreparePersonalHidingCapture_Implementation()
+{
+    if (OpeningPlayback) OpeningPlayback->PrepareHidingCapture(true);
+}
+
+void ACatch_ItPlayerController::FinishPersonalHidingCapture()
+{
+    if (!HasAuthority() || !bPersonalHidingCapture) return;
+    bPersonalHidingCapture = false;
+    GetWorldTimerManager().ClearTimer(PersonalCaptureTimer);
+    if (ACharacter* CutsceneCharacter = Cast<ACharacter>(PersonalCapturePawn.Get()); CutsceneCharacter && CutsceneCharacter == GetPawn())
+        CutsceneCharacter->GetCharacterMovement()->SetMovementMode(static_cast<EMovementMode>(PersonalCaptureMovement.X), static_cast<uint8>(PersonalCaptureMovement.Y));
+    PersonalCapturePawn.Reset();
+    ClientFinishOpening();
+    if (ACIGameModeBase* Mode = GetWorld()->GetAuthGameMode<ACIGameModeBase>()) Mode->RefreshAfterPersonalCutscene();
 }

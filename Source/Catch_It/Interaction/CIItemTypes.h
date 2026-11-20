@@ -16,6 +16,17 @@ enum class EItemType : uint8
 	Key
 };
 
+// 삭제된 아이템의 옛 저장값이나 MAX 값은 실제 아이템으로 취급하지 않음
+inline bool IsValidCIItemType(EItemType Item)
+{
+    switch (Item)
+    {
+    case EItemType::None: case EItemType::Taser: case EItemType::Detector:
+    case EItemType::Trap: case EItemType::EnergyDrink: case EItemType::Key: return true;
+    default: return false;
+    }
+}
+
 // 아이템을 얻을 수 있는 역할
 UENUM(BlueprintType)
 enum class EItemOwnerRole : uint8

@@ -42,7 +42,9 @@ public:
 	void ReportEscape(APlayerState* EscapedThief); // 도둑이 탈출했을 때 호출. 한 명이라도 탈출 시 도둑 승
 
 	// 은신 가구에서 잡힌 경우를 일반 공격 체포와 구분함. 전원 체포 시 경찰 승 (FoundInHiding)
-	void ReportHidingArrest(APlayerState* FoundThief);
+	void ReportHidingArrest(APlayerState* FoundThief, APlayerController* CatchingPolice = nullptr);
+	// 개인 컷신 뒤 잡힌 도둑의 관전 시점을 다시 맞춤
+	void RefreshAfterPersonalCutscene();
 
 	UFUNCTION(BlueprintCallable)
 	void ReportKeyCollected(); // 도둑이 열쇠를 주웠을 때 호출

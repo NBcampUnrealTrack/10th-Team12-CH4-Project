@@ -116,9 +116,8 @@ void ACIMatchHUD::OnDetectorDirectionShown(FVector TargetLocation, float Duratio
         TargetLocation.ContainsNaN() || !FMath::IsFinite(Duration) || Duration <= 0.f) return;
     const APawn* PolicePawn = Controller->GetPawn();
     if (!PolicePawn) return;
-    // 거리는 버리고 사용 당시 방향만 기억함. 이후 도둑이 움직여도 따라가지 않음
-    DetectorDirection = (TargetLocation - PolicePawn->GetActorLocation()).GetSafeNormal2D();
-    if (DetectorDirection.IsNearlyZero()) return;
+    // 서버가 알려준 최신 좌표를 기억함. 경찰 자신의 이동은 매 프레임 방향 계산에 반영함
+    DetectorTargetLocation = TargetLocation;
     DetectorPingDuration = Duration;
     DetectorPingStartedAt = GetWorld()->GetTimeSeconds();
 }
@@ -149,6 +148,7 @@ void ACIMatchHUD::DrawDetectorPing()
     if (!PolicePawn) return;
     // 파동의 중심은 경찰 몸을 따라감. 도둑 좌표나 화면 가장자리에는 아무것도 안 그림
     const FVector Origin = PolicePawn->GetActorLocation();
+    const FVector DetectorDirection = (DetectorTargetLocation - Origin).GetSafeNormal2D();
     FVector2D Center, DirectionPoint;
     if (!Controller->ProjectWorldLocationToScreen(Origin, Center, true) ||
         !Controller->ProjectWorldLocationToScreen(Origin + DetectorDirection * 100.f, DirectionPoint, true)) return;
@@ -326,6 +326,7 @@ void ACIMatchHUD::UpdateInventoryBinding()
     Inventory->OnReplaceCancelled.AddUniqueDynamic(this, &ThisClass::OnItemReplaceCancelled);
     Inventory->OnAlreadyHave.AddUniqueDynamic(this, &ThisClass::OnAlreadyHaveItem);
     Inventory->OnDirectionShown.AddUniqueDynamic(this, &ThisClass::OnDetectorDirectionShown);
+    Inventory->OnDetectorLocationUpdated.AddUniqueDynamic(this, &ThisClass::OnDetectorLocationUpdated);
     // 팀원 컴포넌트의 코드는 그대로 두고 로컬 표시용 디버그 설정만 잠시 바꿈
     if (FBoolProperty* Debug = FindFProperty<FBoolProperty>(Inventory->GetClass(), TEXT("bDrawDebugDirections")))
     {
@@ -350,6 +351,7 @@ void ACIMatchHUD::UnbindInventory()
         Inventory->OnReplaceCancelled.RemoveDynamic(this, &ThisClass::OnItemReplaceCancelled);
         Inventory->OnAlreadyHave.RemoveDynamic(this, &ThisClass::OnAlreadyHaveItem);
         Inventory->OnDirectionShown.RemoveDynamic(this, &ThisClass::OnDetectorDirectionShown);
+        Inventory->OnDetectorLocationUpdated.RemoveDynamic(this, &ThisClass::OnDetectorLocationUpdated);
         if (bSavedDetectorDebugSetting)
             if (FBoolProperty* Debug = FindFProperty<FBoolProperty>(Inventory->GetClass(), TEXT("bDrawDebugDirections")))
                 Debug->SetPropertyValue_InContainer(Inventory, bPreviousDetectorDebugDirections);
@@ -844,4 +846,15 @@ bool ACIMatchHUD::ShowEscapePrompt(float Duration, bool bHolding, float Remainin
         Bar->SetFillColorAndOpacity(FLinearColor(.95f, .28f, .38f, 1.f));
     }
     return true;
+}
+
+void ACIMatchHUD::OnDetectorLocationUpdated(FVector TargetLocation, bool bTracking)
+{
+    if (!bTracking)
+    {
+        DetectorPingStartedAt = -1.0;
+        return;
+    }
+    // 갱신이 도착해도 탐지 지속시간이나 파동 애니메이션을 새로 시작하지 않음
+    if (DetectorPingStartedAt >= 0.0 && !TargetLocation.ContainsNaN()) DetectorTargetLocation = TargetLocation;
 }

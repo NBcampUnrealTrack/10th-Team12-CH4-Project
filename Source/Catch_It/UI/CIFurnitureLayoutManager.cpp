@@ -242,6 +242,20 @@ bool ACIFurnitureLayoutManager::GenerateLayout()
         return false;
     }
 
+    // 맵에 정한 보상 개수는 유지하고, 수색가구 전체에 섞어서 배정함
+    // 위치 추첨과 난수 흐름을 분리해서 보상 변경이 통로/가구 배치를 바꾸지 않게 함
+    TArray<EItemType> RewardPool;
+    TArray<int32> RewardOrder;
+    for (const ACIFurnitureSpawnPoint* Point : Points)
+    {
+        if (!Point->FurnitureClass || !Point->FurnitureClass->IsChildOf(ACISearchFurniture::StaticClass())) continue;
+        RewardPool.Add(IsValidCIItemType(Point->SearchReward) ? Point->SearchReward : EItemType::None);
+        RewardOrder.Add(RewardOrder.Num());
+    }
+    FRandomStream RewardRandom(LayoutSeed ^ 0x2A91C47B);
+    CIFurnitureLayout::Shuffle(RewardOrder, RewardRandom);
+    int32 RewardIndex = 0;
+
     for (int32 I = 0; I < Points.Num(); ++I)
     {
         ACIFurnitureSpawnPoint* Point = Points[I];
@@ -262,13 +276,14 @@ bool ACIFurnitureLayoutManager::GenerateLayout()
         Mesh->SetIsReplicated(true);
         Mesh->SetStaticMesh(Point->FurnitureMesh);
         Mesh->CanCharacterStepUpOn = ECB_No;
-        // 보상은 기존 고정 값을 유지함. 이번 작업에서는 아이템 추첨을 하지 않음
+        // 서버가 뽑은 보상을 스폰 전에 넣음. 수색 때 다시 추첨하지 않아서 양쪽 역할이 같은 가구를 공유함
         if (Cast<ACISearchFurniture>(Furniture))
         {
+            const EItemType DrawnReward = RewardPool[RewardOrder[RewardIndex++]];
             if (FEnumProperty* Reward = FindFProperty<FEnumProperty>(Furniture->GetClass(), TEXT("ItemToGive")))
             {
                 Reward->GetUnderlyingProperty()->SetIntPropertyValue(Reward->ContainerPtrToValuePtr<void>(Furniture),
-                    static_cast<int64>(Point->SearchReward));
+                    static_cast<int64>(DrawnReward));
             }
         }
         Furniture->FinishSpawning(Transform, false, nullptr, ESpawnActorScaleMethod::OverrideRootScale);
@@ -278,6 +293,7 @@ bool ACIFurnitureLayoutManager::GenerateLayout()
         Entry.Transform = Transform;
         Layout.Add(Entry);
     }
+    UE_LOG(LogTemp, Display, TEXT("[FurnitureRewards] Shuffled %d rewards on server, seed=%d"), RewardIndex, LayoutSeed);
     LayoutRevision = 1;
     ForceNetUpdate();
     UE_LOG(LogTemp, Display, TEXT("[FurnitureLayout] Generated %d actors, seed=%d signature=%s"),

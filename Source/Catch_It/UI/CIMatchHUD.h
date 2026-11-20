@@ -36,7 +36,9 @@ private:
     UFUNCTION()
     void OnDetectorDirectionShown(FVector TargetLocation, float Duration);
     void DrawDetectorPing();
-    FVector DetectorDirection = FVector::ZeroVector;
+    UFUNCTION()
+    void OnDetectorLocationUpdated(FVector TargetLocation, bool bTracking);
+    FVector DetectorTargetLocation = FVector::ZeroVector;
     double DetectorPingStartedAt = -1.0;
     float DetectorPingDuration = 0.f;
     // 파동 표시가 연결된 동안 기존 테스트용 직선만 끄고, 연결 해제 시 원래 값으로 돌림

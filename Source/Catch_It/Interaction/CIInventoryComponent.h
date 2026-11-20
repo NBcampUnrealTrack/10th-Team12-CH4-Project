@@ -8,6 +8,8 @@
 
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FCIOnDirectionShown, FVector, TargetLocation, float, Duration);
+// 갱신은 시작 이벤트와 분리해서 파동 지속시간이 매번 다시 시작되지 않게 함
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FCIOnDetectorLocationUpdated, FVector, TargetLocation, bool, bTracking);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FCIOnAlreadyHaveItem, EItemType, Item);
 
 // 아이템 획득 시도의 결과
@@ -107,6 +109,8 @@ public:
 	// 표시 대상 한 곳마다 한 번씩 호출
 	UPROPERTY(BlueprintAssignable, Category = "Inventory")
 	FCIOnDirectionShown OnDirectionShown;
+	UPROPERTY(BlueprintAssignable, Category="Inventory|UI")
+	FCIOnDetectorLocationUpdated OnDetectorLocationUpdated;
 
 	// 복제할 변수 등록
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
@@ -176,7 +180,7 @@ protected:
 
 	// 탐지기 (임시 수치)
 	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
-	float DetectorDisplayDuration = 3.f;          // 방향 표시 유지 시간
+	float DetectorDisplayDuration = 2.f;          // 방향 표시 유지 시간
 
 	// 디버그 선으로 방향 표시. UI/이펙트로 교체하면 끔
 	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
@@ -222,7 +226,15 @@ private:
 	bool IsKeyCollectionAllowed() const;
 
 	// 서버 전용. 탐지기 사용
-	void UseDetector();
+    void UseDetector();
+    // 처음 고른 도둑만 기존 지속시간 동안 서버에서 0.1초마다 확인함
+    void UpdateDetectorTracking();
+    void StopDetectorTracking();
+    TWeakObjectPtr<APawn> DetectorTrackedPawn;
+    FTimerHandle DetectorTrackingTimer;
+    double DetectorTrackingEndsAt = 0.0;
+    UFUNCTION(Client, Reliable)
+    void ClientUpdateDetectorLocation(FVector_NetQuantize TargetLocation, bool bTracking);
 
 	// 덫 설치
 	void UseTrap();
