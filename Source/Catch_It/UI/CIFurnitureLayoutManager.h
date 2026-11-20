@@ -116,6 +116,10 @@ public:
     UPROPERTY(EditAnywhere, Category="Furniture", meta=(ClampMin="0", Units="cm"))
     float SearchFurnitureMinSpacing = 300.f;
 
+    // 가구 사이를 통로로 남길 때 필요한 최소 폭임. 벽에 맞붙은 부분은 예외임
+    UPROPERTY(EditAnywhere, Category="Furniture", meta=(ClampMin="90", Units="cm"))
+    float FurniturePassageWidth = 110.f;
+
     // -1이면 매판 다른 시드 사용함. 같은 배치를 재현할 때만 값을 지정함
     UPROPERTY(EditAnywhere, Category="Furniture")
     int32 SeedOverride = -1;
@@ -127,6 +131,8 @@ public:
 private:
     bool GenerateLayout();
     bool GenerateExitLayout();
+    FTransform ResolveWallPlacement(const ACIFurnitureSpawnPoint* Point, const FTransform& Transform,
+        const FCollisionQueryParams& Params, bool& bWallSide) const;
     bool IsSpaceClear(const ACIFurnitureSpawnPoint* Point, const FTransform& Transform,
         const FCollisionQueryParams& Params) const;
     UPROPERTY(Replicated)
