@@ -4,6 +4,7 @@
 #include "Components/Button.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
+#include "State/CIGameStateBase.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "Sound/SoundAttenuation.h"
@@ -12,6 +13,10 @@
 UCIGameAudio::UCIGameAudio()
 {
     // 사용음도 하드 참조로 보관해서 패키징할 때 빠지지 않게 함
+    static ConstructorHelpers::FObjectFinder<USoundBase> Swing(TEXT("/Game/Chanho/UI/Audio/S_BatonSwing.S_BatonSwing"));
+    BatonSwingSound = Swing.Object;
+    static ConstructorHelpers::FObjectFinder<USoundBase> Hit(TEXT("/Game/Chanho/UI/Audio/S_HitCute.S_HitCute"));
+    HitCuteSound = Hit.Object;
     static ConstructorHelpers::FObjectFinder<USoundBase> DrinkUse(TEXT("/Game/Chanho/UI/Audio/S_UseEnergyDrink.S_UseEnergyDrink"));
     DrinkUseSound = DrinkUse.Object;
     static ConstructorHelpers::FObjectFinder<USoundBase> DetectorUse(TEXT("/Game/Chanho/UI/Audio/S_UseDetector.S_UseDetector"));
@@ -196,4 +201,27 @@ void UCIGameAudio::PlayItemUsed(UObject* Context, EItemType Item)
     UCatchMainMenuWidget::ApplySavedAudioSettings(Context);
     UGameplayStatics::PlaySound2D(Context, Sound);
     UE_LOG(LogTemp, Verbose, TEXT("[GameAudio] Item used type=%d"), static_cast<int32>(Item));
+}
+
+void UCIGameAudio::PlayBatonSwingAtLocation(UObject* Context, const FVector& Location)
+{
+    if (!Context || !Context->GetWorld() || Context->GetWorld()->GetNetMode() == NM_DedicatedServer) return;
+    // 경찰 투입 전에는 로컬 공격 연출이 호출돼도 소리는 안 나게 함
+    const ACIGameStateBase* State = Context->GetWorld()->GetGameState<ACIGameStateBase>();
+    if (!State || State->Phase != ECIMatchPhase::Chasing) return;
+    UCatchMainMenuWidget::ApplySavedAudioSettings(Context);
+    const UCIGameAudio* Audio = GetDefault<UCIGameAudio>();
+    // 기존 공격 연출이 소유자 중복을 막아주므로 여기서는 소리만 재생함
+    UGameplayStatics::PlaySoundAtLocation(Context, Audio->BatonSwingSound, Location,
+        FRotator::ZeroRotator, 1.f, 1.f, 0.f, Audio->SearchAttenuation);
+}
+
+void UCIGameAudio::PlayHitAtLocation(UObject* Context, const FVector& Location)
+{
+    if (!Context || !Context->GetWorld() || Context->GetWorld()->GetNetMode() == NM_DedicatedServer) return;
+    UCatchMainMenuWidget::ApplySavedAudioSettings(Context);
+    const UCIGameAudio* Audio = GetDefault<UCIGameAudio>();
+    // 피격 애니메이션과 분리해서 마지막 타격에도 한 번 들리게 함
+    UGameplayStatics::PlaySoundAtLocation(Context, Audio->HitCuteSound, Location,
+        FRotator::ZeroRotator, 1.f, 1.f, 0.f, Audio->SearchAttenuation);
 }

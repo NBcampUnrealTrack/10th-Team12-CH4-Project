@@ -139,6 +139,9 @@ void UCatchMainMenuWidget::NativeConstruct()
         Existing.TrimEndInline();
         if (!Existing.Contains(TEXT("Sneaky Adventure")))
             Credit->SetText(FText::FromString(Existing + TEXT("\n\n메뉴 음악: Sneaky Adventure\nKevin MacLeod (incompetech.com) · CC BY 4.0\nhttps://creativecommons.org/licenses/by/4.0/")));
+        // 피격 음성은 저작자 표시가 필요한 무료 음원이라 게임 안에도 출처를 남김
+        if (!Credit->GetText().ToString().Contains(TEXT("Lemonjolly")))
+            Credit->SetText(FText::FromString(Credit->GetText().ToString() + TEXT("\n\n피격 음성: Hurt3 - Heeh! / Lemonjolly\nCC BY 4.0 · 길이·음높이·음량 조정\nfreesound.org/s/273920/\nhttps://creativecommons.org/licenses/by/4.0/")));
         FSlateFontInfo Font = Credit->GetFont();
         Font.Size = 16;
         Credit->SetFont(Font);

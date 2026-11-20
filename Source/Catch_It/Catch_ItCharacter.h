@@ -403,6 +403,10 @@ protected:
     UFUNCTION(NetMulticast, Reliable)
     void MulticastPlayHitAnimation();
 
+    // 피해 확정 소리는 애니메이션과 따로 보냄. 체력이 0이 되는 타격에도 재생됨
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastPlayDamageSound();
+
     // 실제 피격 Montage 재생은 Character Blueprint에서 처리한다.
     UFUNCTION(BlueprintImplementableEvent, Category = "Animation|Hit")
     void BP_PlayHitAnimation();

@@ -74,3 +74,12 @@ Plays once after the server accepts entry into a hiding furniture actor. Exiting
 - S_UseTaser: original project-generated short gated electric buzz with filtered noise, 115 Hz body and 1800 Hz edge.
 
 Original synthesized sounds may be reused under CC0. Mono 48 kHz / 16-bit WAV sources and the source recordings are retained under SourceArt/Chanho/Audio/. No looping. Sounds play once locally when the owned inventory changes from an item to None; acquisition, replacement and initial binding do not trigger use sounds. If inventory later gains a discard path, replace this consumption observation with a dedicated use event.
+
+
+## Combat sounds (2026-11-20)
+- S_BatonSwing: original generated air whoosh, 0.24s.
+- S_HitCute: A_kn, Cartoon-style male pain and hit vocal sfx (CC0). https://freesound.org/people/A_kn/sounds/711858/ . Second short vocal trimmed, pitch/speed raised 1.45x, faded and normalized. Source retained in SourceArt/Chanho/Audio/Combat_Hurt_Source.mp3.
+
+
+## Active hurt voice replacement (2026-11-20)
+S_HitCute now uses Hurt3 - "Heeh!" by Lemonjolly, https://freesound.org/people/lemonjolly/sounds/273920/ . Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . Changes: mono mix, silence trim, 1.12x pitch/speed, fades and volume normalization. Attribution also shown in main menu credits. Earlier A_kn vocal is no longer used by S_HitCute.
