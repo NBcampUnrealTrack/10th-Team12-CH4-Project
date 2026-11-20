@@ -1,4 +1,5 @@
 ﻿#include "CIHidingFurniture.h"
+#include "Catch_ItCharacter.h"
 #include "UI/CIGameAudio.h"
 #include "State/CIPlayerState.h"
 #include "GameFramework/Character.h"
