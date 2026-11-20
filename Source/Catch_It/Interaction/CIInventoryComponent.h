@@ -257,7 +257,7 @@ protected:
 
 	// 에너지 드링크 효과 (임시 수치)
 	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
-	float EnergyDrinkSpeedMultiplier = 1.5f;
+	float EnergyDrinkSpeedMultiplier = 1.25f;
 
 	UPROPERTY(EditAnywhere, Category = "Inventory|Item")
 	float EnergyDrinkDuration = 5.f;
