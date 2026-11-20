@@ -93,22 +93,71 @@ void ACIHidingFurniture::Interact(AActor* Interactor)
 
 void ACIHidingFurniture::ArrestHider(AActor* Police)
 {
-	UE_LOG(LogTemp, Log, TEXT("[Hiding][Server] %s arrested %s at %s"),
-		*GetNameSafe(Police), *GetNameSafe(HiddenActor), *GetName());
+	// 서버에서만 체포를 처리한다.
+	if (!HasAuthority() || !IsValid(HiddenActor))
+	{
+		return;
+	}
 
-	// 가구를 비우기 전에 잡힌 도둑의 PlayerState를 먼저 저장
+	UE_LOG(
+		LogTemp,
+		Log,
+		TEXT("[Hiding][Server] %s arrested %s at %s"),
+		*GetNameSafe(Police),
+		*GetNameSafe(HiddenActor),
+		*GetName()
+	);
+
+	// 은신을 해제하기 전에 체포된 도둑의 정보를 저장한다.
 	APawn* FoundPawn = Cast<APawn>(HiddenActor);
-	APlayerState* FoundThief = FoundPawn ? FoundPawn->GetPlayerState() : nullptr;
 
-	// 가구 비우기
+	APlayerState* FoundThief =
+		FoundPawn ? FoundPawn->GetPlayerState() : nullptr;
+
+	ACatch_ItCharacter* ThiefCharacter =
+		Cast<ACatch_ItCharacter>(HiddenActor);
+
+
+	// 은신 상태 해제
 	HiddenActor = nullptr;
+
+	// 서버에서도 은신 해제 처리를 실행한다.
 	OnRep_HiddenActor();
 
-	// 추격 중인지 확인과 중복 처리 방지는 GameMode에서 함
-	if (ACIGameModeBase* GM = GetWorld()->GetAuthGameMode<ACIGameModeBase>())
+	// 은신 상태 변경을 클라이언트에 빠르게 전달한다.
+	ForceNetUpdate();
+
+
+	// 체포된 도둑의 체력을 0으로 변경
+	if (IsValid(ThiefCharacter) &&
+		!ThiefCharacter->IsOutOfHealth())
+	{
+		// 남은 체력만큼 피해를 적용하여 탈락시킨다.
+		// 기존 체력 복제, 사망 애니메이션,
+		// 이동 제한 및 충돌 해제 시스템을 재사용한다.
+		ThiefCharacter->ApplyHealthDamage(
+			ThiefCharacter->CurrentHealth
+		);
+
+		UE_LOG(
+			LogTemp,
+			Warning,
+			TEXT("[Hiding] Thief Eliminated - %s"),
+			*GetNameSafe(ThiefCharacter)
+		);
+	}
+	// 기존 GameMode 체포 결과 보고
+	if (ACIGameModeBase* GM =
+		GetWorld()->GetAuthGameMode<ACIGameModeBase>())
 	{
 		const APawn* PolicePawn = Cast<APawn>(Police);
-		GM->ReportHidingArrest(FoundThief, PolicePawn ? Cast<APlayerController>(PolicePawn->GetController()) : nullptr);
+
+		GM->ReportHidingArrest(
+			FoundThief,
+			PolicePawn
+			? Cast<APlayerController>(PolicePawn->GetController())
+			: nullptr
+		);
 	}
 }
 
@@ -136,37 +185,72 @@ void ACIHidingFurniture::ApplyHiddenState(AActor* Who, bool bHide)
 		return;
 	}
 
-	// 숨김과 충돌 설정은 자동으로 모든 머신에 적용되지 않으므로, 서버와 클라이언트가 각자 적용
-	Who->SetActorHiddenInGame(bHide);
-	Who->SetActorEnableCollision(!bHide);
+	// Catch_It 캐릭터인지 확인한다.
+	const ACatch_ItCharacter* CICharacter =
+		Cast<ACatch_ItCharacter>(Who);
 
-	// 숨어 있는 동안 이동 불가.
-	if (const ACharacter* Character = Cast<ACharacter>(Who))
+	// 이미 탈락한 캐릭터인지 확인한다.
+	const bool bEliminated =
+		CICharacter && CICharacter->IsOutOfHealth();
+	
+	// 캐릭터 표시 및 충돌 설정
+	
+
+	// 은신 중에는 숨기고, 은신 해제 시 다시 표시한다.
+	Who->SetActorHiddenInGame(bHide);
+
+	// 은신 중이거나 이미 탈락했다면 충돌을 활성화하지 않는다.
+	Who->SetActorEnableCollision(!bHide && !bEliminated);
+
+	// 이동 상태 설정
+	if (ACharacter* Character = Cast<ACharacter>(Who))
 	{
-		if (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
+		if (UCharacterMovementComponent* Movement =
+			Character->GetCharacterMovement())
 		{
 			if (bHide)
 			{
-				// 충돌이 꺼진 캐릭터가 바닥으로 떨어지지 않도록 중력을 끔
-				if (Movement->GravityScale > 0.f)
+				// 은신 중에는 중력을 제거한다.
+				if (Movement->GravityScale > 0.0f)
 				{
 					SavedGravityScale = Movement->GravityScale;
 				}
+
 				Movement->StopMovementImmediately();
-				Movement->GravityScale = 0.f;
+				Movement->GravityScale = 0.0f;
 				Movement->DisableMovement();
 			}
 			else
 			{
+				// 은신 해제 시 원래 중력으로 복구한다.
 				Movement->GravityScale = SavedGravityScale;
-				Movement->SetMovementMode(MOVE_Walking);
+
+				if (bEliminated)
+				{
+					// 탈락한 캐릭터는 이동을 다시 활성화하지 않는다.
+					Movement->StopMovementImmediately();
+					Movement->DisableMovement();
+				}
+				else
+				{
+					// 살아 있는 캐릭터만 정상 이동으로 복귀한다.
+					Movement->SetMovementMode(MOVE_Walking);
+				}
 			}
 		}
-
-		// 이동 입력 무시
+		// 이동 입력 설정
 		if (AController* Controller = Character->GetController())
 		{
-			Controller->SetIgnoreMoveInput(bHide);
+			if (bHide)
+			{
+				// 은신 중에는 이동 입력을 무시한다.
+				Controller->SetIgnoreMoveInput(true);
+			}
+			else if (!bEliminated)
+			{
+				// 살아 있는 캐릭터만 이동 입력 제한을 해제한다.
+				Controller->SetIgnoreMoveInput(false);
+			}
 		}
 	}
 }
