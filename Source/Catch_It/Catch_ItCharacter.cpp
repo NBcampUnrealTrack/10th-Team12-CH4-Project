@@ -38,6 +38,7 @@
 #include "Movement/CICharacterMovementComponent.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -295,6 +296,34 @@ void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVec
 	const FVector TraceStart = Origin + FVector(0.0f, 0.0f, VisionTraceHeightOffset);
 	VisionMaskInstance->SetScalarParameterValue(TEXT("VisionTraceHeight"), TraceStart.Z);
 
+	// 가구는 앞면이 아닌 반대편 끝부터 가림. 작은 장식 대신 태그가 붙은 박스만 사용함
+	const auto EncodeTrace = [&TraceStart](const FHitResult& Hit, bool bBlocked,
+		const FVector& Ray, float Range)
+	{
+		const UPrimitiveComponent* Component = Hit.GetComponent();
+		if (bBlocked && Component && Component->GetOwner() &&
+			Component->GetOwner()->ActorHasTag(TEXT("VisionFurniture")))
+		{
+			const FBox Box = Component->Bounds.GetBox();
+			float ExitDistance = Range;
+			for (int32 Axis = 0; Axis < 2; ++Axis)
+			{
+				if (!FMath::IsNearlyZero(Ray[Axis]))
+				{
+					const double Edge = Ray[Axis] > 0.0 ? Box.Max[Axis] : Box.Min[Axis];
+					ExitDistance = FMath::Min(ExitDistance,
+						static_cast<float>((Edge - TraceStart[Axis]) / Ray[Axis]));
+				}
+			}
+			// GBA=(0,0,1)은 단위 법선으로 나올 수 없는 가구 전용 표시임. R에는 뒷면 거리 저장함
+			return FLinearColor(FMath::Clamp(ExitDistance / Range, 0.0f, 1.0f), 0.0f, 0.0f, 1.0f);
+		}
+		const float Distance = bBlocked ? FMath::Max(0.0f, Hit.Distance) : Range;
+		const FVector Normal = bBlocked ? Hit.ImpactNormal.GetSafeNormal() : FVector::ZeroVector;
+		return FLinearColor(FMath::Clamp(Distance / Range, 0.0f, 1.0f),
+			Normal.X * 0.5f + 0.5f, Normal.Y * 0.5f + 0.5f, Normal.Z * 0.5f + 0.5f);
+	};
+
 	const FVector Side(-Forward.Y, Forward.X, 0.0f);
 	for (int32 Index = 0; Index < SampleCount; ++Index)
 	{
@@ -306,13 +335,7 @@ void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVec
 		const bool bBlocked = GetWorld()->LineTraceSingleByChannel(
 			Hit, TraceStart, TraceStart + RayDirection * TraceRange, VisionTraceChannel, Params);
 
-		const float VisibleDistance = bBlocked ? FMath::Max(0.0f, Hit.Distance) : TraceRange;
-		const FVector Normal = bBlocked ? Hit.ImpactNormal.GetSafeNormal() : FVector::ZeroVector;
-
-		// R: 최대 범위로 정규화한 거리
-		// GBA: -1~1 법선을 0~1로 변환한 값. 충돌이 없으면 각각 0.5이다.
-		VisionTraceData[Index] = FLinearColor(FMath::Clamp(VisibleDistance / TraceRange, 0.0f, 1.0f),
-			Normal.X * 0.5f + 0.5f, Normal.Y * 0.5f + 0.5f, Normal.Z * 0.5f + 0.5f);
+		VisionTraceData[Index] = EncodeTrace(Hit, bBlocked, RayDirection, TraceRange);
 
 		// 주변 시야는 월드 XY 평면 전체를 검사한다.
 		// 원형으로 이어지는 데이터이므로 360도 끝점은 중복하지 않는다.
@@ -323,11 +346,7 @@ void ACatch_ItCharacter::UpdateVisionOcclusion(const FVector& Origin, const FVec
 		const bool bCircleBlocked = GetWorld()->LineTraceSingleByChannel(
 			CircleHit, TraceStart, TraceStart + CircleDirection * CircleRange, VisionTraceChannel, Params);
 
-		const float CircleDistance = bCircleBlocked ? FMath::Max(0.0f, CircleHit.Distance) : CircleRange;
-		const FVector CircleNormal = bCircleBlocked ? CircleHit.ImpactNormal.GetSafeNormal() : FVector::ZeroVector;
-
-		VisionTraceData[SampleCount + Index] = FLinearColor(FMath::Clamp(CircleDistance / CircleRange, 0.0f, 1.0f),
-			CircleNormal.X * 0.5f + 0.5f, CircleNormal.Y * 0.5f + 0.5f, CircleNormal.Z * 0.5f + 0.5f);
+		VisionTraceData[SampleCount + Index] = EncodeTrace(CircleHit, bCircleBlocked, CircleDirection, CircleRange);
 	}
 
 	// 검사 개수가 변경된 경우에만 렌더 타깃을 다시 생성한다.
