@@ -1,0 +1,925 @@
+# Game English translation.
+# Fill out your copyright notice in the Description page of Project Settings.
+# 
+msgid ""
+msgstr ""
+"Project-Id-Version: Game\n"
+"POT-Creation-Date: 2026-11-25 06:36\n"
+"PO-Revision-Date: 2026-11-25 06:36\n"
+"Language-Team: \n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. Key:	1273171341DEAC8C30357A88C51E85DC
+#. SourceLocation:	/Game/Chanho/UI/HUD/WBP_ThiefHUD.WBP_ThiefHUD_C:GetTeamKeyText [Script Bytecode]
+#: /Game/Chanho/UI/HUD/WBP_ThiefHUD.WBP_ThiefHUD_C:GetTeamKeyText [Script Bytecode]
+msgctxt ",1273171341DEAC8C30357A88C51E85DC"
+msgid "{Collected}/{Required}"
+msgstr "{Collected}/{Required}"
+
+#. Key:	18BE623A4A13028F062E4E80EB663355
+#. SourceLocation:	/Game/Chanho/UI/HUD/WBP_ThiefHUD.WBP_ThiefHUD_C:RefreshTeamKeyDisplay [Script Bytecode]
+#: /Game/Chanho/UI/HUD/WBP_ThiefHUD.WBP_ThiefHUD_C:RefreshTeamKeyDisplay [Script Bytecode]
+msgctxt ",18BE623A4A13028F062E4E80EB663355"
+msgid "{Collected} / {Required}"
+msgstr "{Collected} / {Required}"
+
+#. Key:	5AF286D14EB28901CA37F1BC31F3A4EC
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Back2_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Back2_Label.Text
+msgctxt ",5AF286D14EB28901CA37F1BC31F3A4EC"
+msgid "돌아가기"
+msgstr "Back"
+
+#. Key:	A72B8BAB437E76CECE73A59D85D6BFE2
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Back3_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Back3_Label.Text
+msgctxt ",A72B8BAB437E76CECE73A59D85D6BFE2"
+msgid "돌아가기"
+msgstr "Back"
+
+#. Key:	BAB385AC47CE04B319519E81618249BF
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Back4_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Back4_Label.Text
+msgctxt ",BAB385AC47CE04B319519E81618249BF"
+msgid "돌아가기"
+msgstr "Back"
+
+#. Key:	FA3322C1402ABE59F36E40BF4C5C0FCF
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Back5_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Back5_Label.Text
+msgctxt ",FA3322C1402ABE59F36E40BF4C5C0FCF"
+msgid "돌아가기"
+msgstr "Back"
+
+#. Key:	695F693A48B321DCEE3FAD8C4BEF293D
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Back6_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Back6_Label.Text
+msgctxt ",695F693A48B321DCEE3FAD8C4BEF293D"
+msgid "돌아가기"
+msgstr "Back"
+
+#. Key:	5A9B956C4AAB8A931C10D08A095762C4
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Connection_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Connection_Label.Text
+msgctxt ",5A9B956C4AAB8A931C10D08A095762C4"
+msgid "접속하기"
+msgstr "Connect"
+
+#. Key:	E911EECB4CB374B00727F28F41E12A21
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Credits_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Credits_Label.Text
+msgctxt ",E911EECB4CB374B00727F28F41E12A21"
+msgid "크레딧"
+msgstr "Credits"
+
+#. Key:	200FE1ED454CD831434FE7936BAD69E3
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Options_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Options_Label.Text
+msgctxt ",200FE1ED454CD831434FE7936BAD69E3"
+msgid "옵션"
+msgstr "Options"
+
+#. Key:	FAD23D684CB8EE1C006373BC659EC688
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Play_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Play_Label.Text
+msgctxt ",FAD23D684CB8EE1C006373BC659EC688"
+msgid "게임 시작"
+msgstr "Play"
+
+#. Key:	2AFFFD164272095B64639CBF7B6B7175
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_PreviewSound_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_PreviewSound_Label.Text
+msgctxt ",2AFFFD164272095B64639CBF7B6B7175"
+msgid "테스트 소리"
+msgstr "Test Sound"
+
+#. Key:	23CDFCA64CA86AA36569CF9AEED3A518
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Quit_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Quit_Label.Text
+msgctxt ",23CDFCA64CA86AA36569CF9AEED3A518"
+msgid "게임 종료"
+msgstr "Quit Game"
+
+#. Key:	18D4E6FB49FFCE9BEF31E49BADBAE315
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_QuitConfirmed_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_QuitConfirmed_Label.Text
+msgctxt ",18D4E6FB49FFCE9BEF31E49BADBAE315"
+msgid "종료하기"
+msgstr "Quit"
+
+#. Key:	BA0B27634D606C725FDF8C8E44B9D740
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Rules_Label.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Btn_Rules_Label.Text
+msgctxt ",BA0B27634D606C725FDF8C8E44B9D740"
+msgid "How To Play  ·  게임 규칙"
+msgstr "How to Play"
+
+#. Key:	FCBC3003411C6C5FCF6E0AAE17CAEBEE
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Credits_Assets.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Credits_Assets.Text
+msgctxt ",FCBC3003411C6C5FCF6E0AAE17CAEBEE"
+msgid "개발 도구  Unreal Engine 5.6\n메뉴 배경  OpenAI 이미지 생성 도구로 제작\n테스트 효과음  프로젝트 제작 음원\n추가 사용 에셋과 라이선스는 도입 시 갱신합니다."
+msgstr "Developed with Unreal Engine 5.6\nMenu artwork created with OpenAI image generation tools\nTest sound effects produced for this project"
+
+#. Key:	E537D7EF4FAD8BD83F9DDAA9377A7C95
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Credits_Team.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Credits_Team.Text
+msgctxt ",E537D7EF4FAD8BD83F9DDAA9377A7C95"
+msgid "네트워크    윤홍인\n캐릭터       박성빈\n상호작용    손해주\n게임 규칙   방경욱\nUI / LEVEL  신찬호"
+msgstr "Networking    윤홍인\nCharacter       박성빈\nInteraction    손해주\nGame Rules   방경욱\nUI / LEVEL  신찬호"
+
+#. Key:	102649904ECAE3F0620303B905DF95E1
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Input_ServerIP.HintText
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Input_ServerIP.HintText
+msgctxt ",102649904ECAE3F0620303B905DF95E1"
+msgid "IP를 입력해 주세요."
+msgstr "Enter an IP address."
+
+#. Key:	0ABFA04F4A1EA51AA59981B848F55ED4
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page1_Subtitle.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page1_Subtitle.Text
+msgctxt ",0ABFA04F4A1EA51AA59981B848F55ED4"
+msgid "IP를 입력하여 서버에 접속하세요."
+msgstr "Enter the server IP address to connect."
+
+#. Key:	03C00F2E4B543629DEFDD2957C44B10E
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page1_Title.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page1_Title.Text
+msgctxt ",03C00F2E4B543629DEFDD2957C44B10E"
+msgid "서버 참가하기"
+msgstr "Join Server"
+
+#. Key:	1595CDE048776981D27D64BF62B510B5
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page2_Subtitle.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page2_Subtitle.Text
+msgctxt ",1595CDE048776981D27D64BF62B510B5"
+msgid "정전된 보석 박물관에서 펼쳐지는 1:1 추격전"
+msgstr "A 1v1 chase in a darkened gem museum"
+
+#. Key:	4DFFBC5B415AFAAC13BA94A894043326
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page2_Title.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page2_Title.Text
+msgctxt ",4DFFBC5B415AFAAC13BA94A894043326"
+msgid "How To Play"
+msgstr "How to Play"
+
+#. Key:	7666FF5D461AC330DFE58085B999EBDB
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page3_Subtitle.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page3_Subtitle.Text
+msgctxt ",7666FF5D461AC330DFE58085B999EBDB"
+msgid "사운드"
+msgstr "Audio"
+
+#. Key:	1B11318A4514F8A793C4F9A27A432AE1
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page3_Title.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page3_Title.Text
+msgctxt ",1B11318A4514F8A793C4F9A27A432AE1"
+msgid "옵션"
+msgstr "Options"
+
+#. Key:	C21C294048B4F71E6E34D7B8842CA368
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page4_Subtitle.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page4_Subtitle.Text
+msgctxt ",C21C294048B4F71E6E34D7B8842CA368"
+msgid "Catch It!  /  Team 12"
+msgstr "Catch It!  /  Team 12"
+
+#. Key:	9C57959047031D85B8A0B1B41C60A48F
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page4_Title.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page4_Title.Text
+msgctxt ",9C57959047031D85B8A0B1B41C60A48F"
+msgid "크레딧"
+msgstr "Credits"
+
+#. Key:	F0E1769345AEF904B313A1B4BCB73648
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page5_Subtitle.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page5_Subtitle.Text
+msgctxt ",F0E1769345AEF904B313A1B4BCB73648"
+msgid "Catch It!을 종료할까요?"
+msgstr "Quit Catch It!?"
+
+#. Key:	FB1695A24192C739F685FAAB484E1BB6
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page5_Title.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Page5_Title.Text
+msgctxt ",FB1695A24192C739F685FAAB484E1BB6"
+msgid "게임 종료"
+msgstr "Quit Game"
+
+#. Key:	2B372D6E480567173B71FF9E75DB1CCA
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Quit_Message.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Quit_Message.Text
+msgctxt ",2B372D6E480567173B71FF9E75DB1CCA"
+msgid "다음 추격전에서 다시 만나요."
+msgstr "See you in the next chase!"
+
+#. Key:	514FD26C4A87655FDC77DAA46B5760AA
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Rules_Cop.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Rules_Cop.Text
+msgctxt ",514FD26C4A87655FDC77DAA46B5760AA"
+msgid "손전등으로 도둑의 흔적을 추적하세요.\n은신처를 확인하고, 제한 시간 안에 도둑을 체포하면 승리합니다."
+msgstr "Track down the thief with your flashlight.\nCheck hiding spots and catch the thief before time runs out."
+
+#. Key:	C57589B74CF7B81C1108C5A1686814D5
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Rules_CopTitle.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Rules_CopTitle.Text
+msgctxt ",C57589B74CF7B81C1108C5A1686814D5"
+msgid "경찰  /  찾아내고 체포하세요"
+msgstr "POLICE  /  Find and arrest the thief"
+
+#. Key:	DB1A4F6C4420B0632FC487AE5D326BC8
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Rules_Thief.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Rules_Thief.Text
+msgctxt ",DB1A4F6C4420B0632FC487AE5D326BC8"
+msgid "가구를 수색해 열쇠와 도주 아이템을 모으세요.\n경찰의 시야를 피해 탈출문을 열고 빠져나가면 승리합니다."
+msgstr "Search furniture for keys and escape items.\nStay out of sight, unlock an exit, and escape to win."
+
+#. Key:	DBF56FF64A3D166FEE0061B04000CCF6
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Rules_ThiefTitle.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Rules_ThiefTitle.Text
+msgctxt ",DBF56FF64A3D166FEE0061B04000CCF6"
+msgid "도둑  /  열쇠를 찾고 탈출하세요"
+msgstr "THIEF  /  Find keys and escape"
+
+#. Key:	F7E450444E06AA1824B05B88E561CCBA
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Rules_Time.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Rules_Time.Text
+msgctxt ",F7E450444E06AA1824B05B88E561CCBA"
+msgid "준비 30초  ·  마지막 5초 정전  ·  본게임 3분\n시간이 끝나면 경찰 승리"
+msgstr "30-second head start  ·  Blackout in the last 5 seconds  ·  3-minute chase\nPolice win when time runs out"
+
+#. Key:	06F600544550AADB69BBA9A0DE781111
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_AudioSaved.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_AudioSaved.Text
+msgctxt ",06F600544550AADB69BBA9A0DE781111"
+msgid "변경한 설정은 자동으로 저장됩니다."
+msgstr "Your changes are saved automatically."
+
+#. Key:	9E8D21C24C9C1C48CE3EE58D159E2D3F
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_Footer.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_Footer.Text
+msgctxt ",9E8D21C24C9C1C48CE3EE58D159E2D3F"
+msgid "Catch It!  /  Team 12"
+msgstr "Catch It!  /  Team 12"
+
+#. Key:	3B15991C441796B0BF12E79E7B0C58C8
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_Genre.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_Genre.Text
+msgctxt ",3B15991C441796B0BF12E79E7B0C58C8"
+msgid "너의 목표물을 잡아라!"
+msgstr "Catch your target!"
+
+#. Key:	EDEB98B94741E79248C4B592CF5CF79E
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_MasterLabel.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_MasterLabel.Text
+msgctxt ",EDEB98B94741E79248C4B592CF5CF79E"
+msgid "전체 음량"
+msgstr "Master Volume"
+
+#. Key:	C02A4DAA46288897D549B685984278A5
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_MuteLabel.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_MuteLabel.Text
+msgctxt ",C02A4DAA46288897D549B685984278A5"
+msgid "음소거"
+msgstr "Mute"
+
+#. Key:	814790574A8B9BF86199C1AF773DA1EF
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_ServerIP.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_ServerIP.Text
+msgctxt ",814790574A8B9BF86199C1AF773DA1EF"
+msgid "서버 IP"
+msgstr "Server IP"
+
+#. Key:	FE4D13974A453FB1AD87708592F9E6BF
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_Subtitle.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_Subtitle.Text
+msgctxt ",FE4D13974A453FB1AD87708592F9E6BF"
+msgid "금 은 보 화   또 는   용 의 자 ?"
+msgstr "TREASURE OR SUSPECT?"
+
+#. Key:	12B133834E9D1BDE61B86CB45E18F922
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_Title.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_Title.Text
+msgctxt ",12B133834E9D1BDE61B86CB45E18F922"
+msgid "Catch It!"
+msgstr "Catch It!"
+
+#. Key:	22452C0140109D8E9D65F787E72882CA
+#. SourceLocation:	/Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_Volume.Text
+#: /Game/Chanho/UI/WBP_MainMenu.WBP_MainMenu_C:WidgetTree.Text_Volume.Text
+msgctxt ",22452C0140109D8E9D65F787E72882CA"
+msgid "80%"
+msgstr "80%"
+
+#. Key:	ABF189304A91ABAB13B8869DD68D2F17
+#. SourceLocation:	/Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.ConnectionStatus.Text
+#: /Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.ConnectionStatus.Text
+msgctxt ",ABF189304A91ABAB13B8869DD68D2F17"
+msgid "플레이어 정보를 불러오는 중..."
+msgstr "Loading player information..."
+
+#. Key:	1EA85CC74779B1B8DB9D1CA7D848D8CD
+#. SourceLocation:	/Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.LobbySubtitle.Text
+#: /Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.LobbySubtitle.Text
+msgctxt ",1EA85CC74779B1B8DB9D1CA7D848D8CD"
+msgid "역할을 선택하고 동료를 기다리세요"
+msgstr "Choose a role and wait for other players"
+
+#. Key:	AB284CB8498437EA9737709B991D8B95
+#. SourceLocation:	/Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.LobbyTitle.Text
+#: /Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.LobbyTitle.Text
+msgctxt ",AB284CB8498437EA9737709B991D8B95"
+msgid "대기방"
+msgstr "Lobby"
+
+#. Key:	422EBB524654464297D5DB9D95F2AF06
+#. SourceLocation:	/Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.PlayerCount.Text
+#: /Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.PlayerCount.Text
+msgctxt ",422EBB524654464297D5DB9D95F2AF06"
+msgid "접속 대기"
+msgstr "Waiting to connect"
+
+#. Key:	C31F52484F402A6B0135FAA87EA229B5
+#. SourceLocation:	/Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.PoliceButtonLabel.Text
+#: /Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.PoliceButtonLabel.Text
+msgctxt ",C31F52484F402A6B0135FAA87EA229B5"
+msgid "경찰 선택"
+msgstr "Choose Police"
+
+#. Key:	14BDFF7F4C69F5C08A8039BC0AA8D477
+#. SourceLocation:	/Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.PoliceTitle.Text
+#: /Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.PoliceTitle.Text
+msgctxt ",14BDFF7F4C69F5C08A8039BC0AA8D477"
+msgid "경찰"
+msgstr "Police"
+
+#. Key:	0B2653CB4E7264C1129811AF71D069A0
+#. SourceLocation:	/Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.RoleTitle.Text
+#: /Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.RoleTitle.Text
+msgctxt ",0B2653CB4E7264C1129811AF71D069A0"
+msgid "역할 선택"
+msgstr "Choose Your Role"
+
+#. Key:	A893B0D14FF7D7442437FBBE4E43C081
+#. SourceLocation:	/Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.RosterHint.Text
+#: /Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.RosterHint.Text
+msgctxt ",A893B0D14FF7D7442437FBBE4E43C081"
+msgid "내 플레이어는 항상 맨 위에 표시됩니다"
+msgstr "Your player is always shown at the top"
+
+#. Key:	93BD64324EECB154DF88548A41480843
+#. SourceLocation:	/Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.RosterTitle.Text
+#: /Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.RosterTitle.Text
+msgctxt ",93BD64324EECB154DF88548A41480843"
+msgid "접속한 플레이어"
+msgstr "Players"
+
+#. Key:	C0658E184297E7C3CA8A658E1A21D11C
+#. SourceLocation:	/Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.ThiefButtonLabel.Text
+#: /Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.ThiefButtonLabel.Text
+msgctxt ",C0658E184297E7C3CA8A658E1A21D11C"
+msgid "도둑 선택"
+msgstr "Choose Thief"
+
+#. Key:	46D3E48A41DFF7448DD50DA74380E919
+#. SourceLocation:	/Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.ThiefTitle.Text
+#: /Game/YunHongIn/UI/WBP_Lobby.WBP_Lobby_C:WidgetTree.ThiefTitle.Text
+msgctxt ",46D3E48A41DFF7448DD50DA74380E919"
+msgid "도둑"
+msgstr "Thief"
+
+#. Key:	You
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyPlayerRowWidget.cpp(129)
+#: Source/Catch_It/UI/CatchLobbyPlayerRowWidget.cpp(129)
+msgctxt "CILobby,You"
+msgid "나"
+msgstr "You"
+
+#. Key:	Police
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyPlayerRowWidget.cpp(149)
+#: Source/Catch_It/UI/CatchLobbyPlayerRowWidget.cpp(149)
+msgctxt "CILobby,Police"
+msgid "경찰"
+msgstr "Police"
+
+#. Key:	Thief
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyPlayerRowWidget.cpp(150)
+#: Source/Catch_It/UI/CatchLobbyPlayerRowWidget.cpp(150)
+msgctxt "CILobby,Thief"
+msgid "도둑"
+msgstr "Thief"
+
+#. Key:	Unselected
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyPlayerRowWidget.cpp(151)
+#: Source/Catch_It/UI/CatchLobbyPlayerRowWidget.cpp(151)
+msgctxt "CILobby,Unselected"
+msgid "미선택"
+msgstr "Not selected"
+
+#. Key:	NotReady
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyWidget.cpp(187)
+#: Source/Catch_It/UI/CatchLobbyWidget.cpp(187)
+msgctxt "CILobby,NotReady"
+msgid "Ready"
+msgstr "Ready"
+
+#. Key:	Ready
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyWidget.cpp(187)
+#: Source/Catch_It/UI/CatchLobbyWidget.cpp(187)
+msgctxt "CILobby,Ready"
+msgid "준비 완료"
+msgstr "Ready"
+
+#. Key:	Loading
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyWidget.cpp(193)
+#: Source/Catch_It/UI/CatchLobbyWidget.cpp(193)
+msgctxt "CILobby,Loading"
+msgid "플레이어 정보를 불러오는 중..."
+msgstr "Loading player information..."
+
+#. Key:	Connected
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyWidget.cpp(194)
+#: Source/Catch_It/UI/CatchLobbyWidget.cpp(194)
+msgctxt "CILobby,Connected"
+msgid "서버 연결됨"
+msgstr "Connected to server"
+
+#. Key:	Preview
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyWidget.cpp(194)
+#: Source/Catch_It/UI/CatchLobbyWidget.cpp(194)
+msgctxt "CILobby,Preview"
+msgid "로컬 대기방 미리보기"
+msgstr "Local lobby preview"
+
+#. Key:	PlayerCount
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyWidget.cpp(269)
+#: Source/Catch_It/UI/CatchLobbyWidget.cpp(269)
+msgctxt "CILobby,PlayerCount"
+msgid "{0}명 접속"
+msgstr "Players: {0}"
+
+#. Key:	ChoosePolice
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyWidget.cpp(280)
+#: Source/Catch_It/UI/CatchLobbyWidget.cpp(280)
+msgctxt "CILobby,ChoosePolice"
+msgid "경찰 선택"
+msgstr "Choose Police"
+
+#. Key:	Selected
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyWidget.cpp(280)
+#: Source/Catch_It/UI/CatchLobbyWidget.cpp(280)
+msgctxt "CILobby,Selected"
+msgid "선택됨"
+msgstr "Selected"
+
+#. Key:	ChooseThief
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyWidget.cpp(286)
+#: Source/Catch_It/UI/CatchLobbyWidget.cpp(286)
+msgctxt "CILobby,ChooseThief"
+msgid "도둑 선택"
+msgstr "Choose Thief"
+
+#. Key:	LeaveLobby
+#. SourceLocation:	Source/Catch_It/UI/CatchLobbyWidget.cpp(65)
+#: Source/Catch_It/UI/CatchLobbyWidget.cpp(65)
+msgctxt "CILobby,LeaveLobby"
+msgid "로비 나가기"
+msgstr "Leave Lobby"
+
+#. Key:	AssetCredits
+#. SourceLocation:	Source/Catch_It/UI/CatchMainMenuWidget.cpp(140)
+#: Source/Catch_It/UI/CatchMainMenuWidget.cpp(140)
+msgctxt "CIMainMenu,AssetCredits"
+msgid "{0}\n\n메뉴 음악: Sneaky Adventure\nKevin MacLeod (incompetech.com) · CC BY 4.0\nhttps://creativecommons.org/licenses/by/4.0/\n\n피격 음성: Hurt3 - Heeh! / Lemonjolly\nCC BY 4.0 · 길이·음높이·음량 조정\nfreesound.org/s/273920/\nhttps://creativecommons.org/licenses/by/4.0/"
+msgstr "{0}\n\nMenu music: Sneaky Adventure\nKevin MacLeod (incompetech.com) · CC BY 4.0\nhttps://creativecommons.org/licenses/by/4.0/\n\nHurt voice: Hurt3 - Heeh! / Lemonjolly\nCC BY 4.0 · Edited length, pitch, and volume\nfreesound.org/s/273920/\nhttps://creativecommons.org/licenses/by/4.0/"
+
+#. Key:	InvalidIP
+#. SourceLocation:	Source/Catch_It/UI/CatchMainMenuWidget.cpp(289)
+#: Source/Catch_It/UI/CatchMainMenuWidget.cpp(289)
+msgctxt "CIMainMenu,InvalidIP"
+msgid "서버 IP를 다시 입력해 주세요."
+msgstr "Please check the server IP address."
+
+#. Key:	Connecting
+#. SourceLocation:	Source/Catch_It/UI/CatchMainMenuWidget.cpp(299)
+#: Source/Catch_It/UI/CatchMainMenuWidget.cpp(299)
+msgctxt "CIMainMenu,Connecting"
+msgid "입력하신 IP로 접속을 시도 합니다."
+msgstr "Connecting to the server..."
+
+#. Key:	PIE
+#. SourceLocation:	Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(116)
+#: Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(116)
+msgctxt "CIDisplaySettings,PIE"
+msgid "화면 설정 적용은 독립 실행(Standalone Game)이나 패키징한 게임에서 확인해 주세요."
+msgstr "Test display settings in Standalone Game or a packaged build."
+
+#. Key:	Desktop
+#. SourceLocation:	Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(135)
+#: Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(135)
+msgctxt "CIDisplaySettings,Desktop"
+msgid "테두리 없는 창은 바탕화면 해상도를 사용합니다."
+msgstr "Borderless mode uses your desktop resolution."
+
+#. Key:	Countdown
+#. SourceLocation:	Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(216)
+#: Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(216)
+msgctxt "CIDisplaySettings,Countdown"
+msgid "변경한 화면을 유지할까요? {0}초 뒤 이전 설정으로 돌아갑니다."
+msgstr "Keep these display settings? Reverting in {0} seconds."
+
+#. Key:	Saved
+#. SourceLocation:	Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(230)
+#: Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(230)
+msgctxt "CIDisplaySettings,Saved"
+msgid "화면 설정을 저장했습니다."
+msgstr "Display settings saved."
+
+#. Key:	Mode
+#. SourceLocation:	Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(58)
+#: Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(58)
+msgctxt "CIDisplaySettings,Mode"
+msgid "화면 모드"
+msgstr "Display Mode"
+
+#. Key:	Fullscreen
+#. SourceLocation:	Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(60)
+#: Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(60)
+msgctxt "CIDisplaySettings,Fullscreen"
+msgid "전체 화면"
+msgstr "Fullscreen"
+
+#. Key:	Borderless
+#. SourceLocation:	Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(61)
+#: Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(61)
+msgctxt "CIDisplaySettings,Borderless"
+msgid "테두리 없는 창"
+msgstr "Borderless"
+
+#. Key:	Windowed
+#. SourceLocation:	Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(62)
+#: Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(62)
+msgctxt "CIDisplaySettings,Windowed"
+msgid "창 모드"
+msgstr "Windowed"
+
+#. Key:	Resolution
+#. SourceLocation:	Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(65)
+#: Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(65)
+msgctxt "CIDisplaySettings,Resolution"
+msgid "해상도 · 화면 비율"
+msgstr "Resolution / Aspect Ratio"
+
+#. Key:	Apply
+#. SourceLocation:	Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(83)
+#: Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(83)
+msgctxt "CIDisplaySettings,Apply"
+msgid "화면 설정 적용"
+msgstr "Apply Display Settings"
+
+#. Key:	Confirm
+#. SourceLocation:	Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(84)
+#: Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(84)
+msgctxt "CIDisplaySettings,Confirm"
+msgid "이 설정 유지"
+msgstr "Keep Changes"
+
+#. Key:	Revert
+#. SourceLocation:	Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(85)
+#: Source/Catch_It/UI/CIDisplaySettingsWidget.cpp(85)
+msgctxt "CIDisplaySettings,Revert"
+msgid "이전 설정으로"
+msgstr "Revert"
+
+#. Key:	TimeRemaining
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(223)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(223)
+msgctxt "CIMatchHUD,TimeRemaining"
+msgid "남은 시간"
+msgstr "Time Left"
+
+#. Key:	FoundThiefInHiding
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(274)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(274)
+msgctxt "CIMatch,FoundThiefInHiding"
+msgid "숨어 있던 도둑을 발견했습니다."
+msgstr "You found a hidden thief."
+
+#. Key:	FoundInHiding
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(275)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(275)
+msgctxt "CIMatch,FoundInHiding"
+msgid "은신 중 경찰에게 발견됐습니다."
+msgstr "The police found you while hiding."
+
+#. Key:	Arrested
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(276)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(276)
+msgctxt "CIMatch,Arrested"
+msgid "도둑이 체포됐습니다."
+msgstr "The thief was arrested."
+
+#. Key:	Escaped
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(277)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(277)
+msgctxt "CIMatch,Escaped"
+msgid "도둑이 탈출했습니다."
+msgstr "The thief escaped."
+
+#. Key:	TimeOver
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(278)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(278)
+msgctxt "CIMatch,TimeOver"
+msgid "제한 시간이 끝났습니다."
+msgstr "Time is up."
+
+#. Key:	Disconnected
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(279)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(279)
+msgctxt "CIMatch,Disconnected"
+msgid "플레이어가 연결을 종료했습니다."
+msgstr "A player disconnected."
+
+#. Key:	OpponentForfeit
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(281)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(281)
+msgctxt "CIMatch,OpponentForfeit"
+msgid "상대 플레이어가 포기했습니다."
+msgstr "Your opponent forfeited."
+
+#. Key:	SelfForfeit
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(282)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(282)
+msgctxt "CIMatch,SelfForfeit"
+msgid "게임을 포기했습니다."
+msgstr "You forfeited the match."
+
+#. Key:	UseItem
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(389)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(389)
+msgctxt "CIMatchHUD,UseItem"
+msgid "Ctrl · 사용"
+msgstr "Ctrl · Use"
+
+#. Key:	KeyFound
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(437)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(437)
+msgctxt "CIInventoryUI,KeyFound"
+msgid "열쇠를 찾았습니다."
+msgstr "You found a key!"
+
+#. Key:	Taser
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(44)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(44)
+msgctxt "CIInventoryUI,Taser"
+msgid "테이저건"
+msgstr "Taser"
+
+#. Key:	Detector
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(45)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(45)
+msgctxt "CIInventoryUI,Detector"
+msgid "탐지기"
+msgstr "Detector"
+
+#. Key:	Trap
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(46)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(46)
+msgctxt "CIInventoryUI,Trap"
+msgid "덫"
+msgstr "Trap"
+
+#. Key:	Drink
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(47)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(47)
+msgctxt "CIInventoryUI,Drink"
+msgid "에너지 드링크"
+msgstr "Energy Drink"
+
+#. Key:	AlreadyHave
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(480)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(480)
+msgctxt "CIInventoryUI,AlreadyHave"
+msgid "이미 {0}을(를) 가지고 있습니다."
+msgstr "You already have {0}."
+
+#. Key:	AlreadySearched
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(485)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(485)
+msgctxt "CIInventoryUI,AlreadySearched"
+msgid "이미 수색한 가구입니다."
+msgstr "This furniture has already been searched."
+
+#. Key:	Key
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(50)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(50)
+msgctxt "CIInventoryUI,Key"
+msgid "열쇠"
+msgstr "Key"
+
+#. Key:	Empty
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(51)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(51)
+msgctxt "CIInventoryUI,Empty"
+msgid "비어 있음"
+msgstr "Empty"
+
+#. Key:	ReplaceWithRo
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(517)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(517)
+msgctxt "CIInventoryUI,ReplaceWithRo"
+msgid "{0}로 교체"
+msgstr "Swap for {0}"
+
+#. Key:	ReplaceWithEuro
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(518)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(518)
+msgctxt "CIInventoryUI,ReplaceWithEuro"
+msgid "{0}으로 교체"
+msgstr "Swap for {0}"
+
+#. Key:	VaultAction
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(576)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(576)
+msgctxt "CIMatchHUD,VaultAction"
+msgid "벽 넘기"
+msgstr "Vault"
+
+#. Key:	LeaveHiding
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(644)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(644)
+msgctxt "CIMatchHUD,LeaveHiding"
+msgid "나오기"
+msgstr "Leave"
+
+#. Key:	CheckHiding
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(645)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(645)
+msgctxt "CIMatchHUD,CheckHiding"
+msgid "확인"
+msgstr "Check"
+
+#. Key:	EnterHiding
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(646)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(646)
+msgctxt "CIMatchHUD,EnterHiding"
+msgid "은신"
+msgstr "Hide"
+
+#. Key:	SearchFurniture
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(650)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(650)
+msgctxt "CIMatchHUD,SearchFurniture"
+msgid "수색"
+msgstr "Search"
+
+#. Key:	ContextAction
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(697)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(697)
+msgctxt "CIMatchHUD,ContextAction"
+msgid "[{0}] {1}"
+msgstr "[{0}] {1}"
+
+#. Key:	EscapeDoor
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(820)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(820)
+msgctxt "CIMatchHUD,EscapeDoor"
+msgid "탈출"
+msgstr "Escape"
+
+#. Key:	EscapeHoldHint
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(837)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(837)
+msgctxt "CIMatchHUD,EscapeHoldHint"
+msgid "{0}초간 눌러주세요!"
+msgstr "Hold for {0} seconds!"
+
+#. Key:	EscapeHoldRemaining
+#. SourceLocation:	Source/Catch_It/UI/CIMatchHUD.cpp(843)
+#: Source/Catch_It/UI/CIMatchHUD.cpp(843)
+msgctxt "CIMatchHUD,EscapeHoldRemaining"
+msgid "{0}  ·  {1}초 남음"
+msgstr "{0}  ·  {1}s remaining"
+
+#. Key:	Forfeit
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(100)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(100)
+msgctxt "CIMatchMenu,Forfeit"
+msgid "게임 포기하기"
+msgstr "Forfeit Match"
+
+#. Key:	SettingsTitle
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(113)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(113)
+msgctxt "CIMatchMenu,SettingsTitle"
+msgid "설정"
+msgstr "Settings"
+
+#. Key:	VolumeLabel
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(113)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(113)
+msgctxt "CIMatchMenu,VolumeLabel"
+msgid "전체 음량"
+msgstr "Master Volume"
+
+#. Key:	Mute
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(127)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(127)
+msgctxt "CIMatchMenu,Mute"
+msgid "음소거"
+msgstr "Mute"
+
+#. Key:	Language
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(134)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(134)
+msgctxt "CIMatchMenu,Language"
+msgid "언어"
+msgstr "Language"
+
+#. Key:	Back
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(147)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(147)
+msgctxt "CIMatchMenu,Back"
+msgid "돌아가기"
+msgstr "Back"
+
+#. Key:	ForfeitDetail
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(188)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(188)
+msgctxt "CIMatchMenu,ForfeitDetail"
+msgid "포기하면 상대 플레이어가 승리합니다."
+msgstr "Your opponent will win if you forfeit."
+
+#. Key:	ForfeitTitle
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(188)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(188)
+msgctxt "CIMatchMenu,ForfeitTitle"
+msgid "게임을 포기할까요?"
+msgstr "Forfeit the match?"
+
+#. Key:	Confirm
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(189)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(189)
+msgctxt "CIMatchMenu,Confirm"
+msgid "포기하기"
+msgstr "Forfeit"
+
+#. Key:	Cancel
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(190)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(190)
+msgctxt "CIMatchMenu,Cancel"
+msgid "취소"
+msgstr "Cancel"
+
+#. Key:	Defeat
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(207)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(207)
+msgctxt "CIMatchMenu,Defeat"
+msgid "패배"
+msgstr "Defeat"
+
+#. Key:	Victory
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(207)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(207)
+msgctxt "CIMatchMenu,Victory"
+msgid "승리"
+msgstr "Victory"
+
+#. Key:	Leave
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(208)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(208)
+msgctxt "CIMatchMenu,Leave"
+msgid "메인 메뉴로 나가기"
+msgstr "Return to Main Menu"
+
+#. Key:	MatchLive
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(97)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(97)
+msgctxt "CIMatchMenu,MatchLive"
+msgid "메뉴가 열려 있는 동안에도 경기는 계속됩니다."
+msgstr "The match continues while this menu is open."
+
+#. Key:	MenuTitle
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(97)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(97)
+msgctxt "CIMatchMenu,MenuTitle"
+msgid "경기 메뉴"
+msgstr "Match Menu"
+
+#. Key:	Resume
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(98)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(98)
+msgctxt "CIMatchMenu,Resume"
+msgid "계속하기"
+msgstr "Resume"
+
+#. Key:	Settings
+#. SourceLocation:	Source/Catch_It/UI/CIMatchMenuWidget.cpp(99)
+#: Source/Catch_It/UI/CIMatchMenuWidget.cpp(99)
+msgctxt "CIMatchMenu,Settings"
+msgid "설정"
+msgstr "Settings"
+

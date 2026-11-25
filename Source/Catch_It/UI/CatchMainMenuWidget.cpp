@@ -136,15 +136,8 @@ void UCatchMainMenuWidget::NativeConstruct()
     // 무료 BGM의 곡명/작곡가/출처/라이선스를 기존 크레딧에 덧붙임
     if (UTextBlock* Credit = Cast<UTextBlock>(GetWidgetFromName(TEXT("Credits_Assets"))))
     {
-        FString Existing = Credit->GetText().ToString();
-        // 실제 출처를 넣었으니 임시 안내 문장은 빼고 돌아가기 버튼 공간을 남김
-        Existing.ReplaceInline(TEXT("추가 사용 에셋과 라이선스는 도입 시 갱신합니다."), TEXT(""));
-        Existing.TrimEndInline();
-        if (!Existing.Contains(TEXT("Sneaky Adventure")))
-            Credit->SetText(FText::FromString(Existing + TEXT("\n\n메뉴 음악: Sneaky Adventure\nKevin MacLeod (incompetech.com) · CC BY 4.0\nhttps://creativecommons.org/licenses/by/4.0/")));
-        // 피격 음성은 저작자 표시가 필요한 무료 음원이라 게임 안에도 출처를 남김
-        if (!Credit->GetText().ToString().Contains(TEXT("Lemonjolly")))
-            Credit->SetText(FText::FromString(Credit->GetText().ToString() + TEXT("\n\n피격 음성: Hurt3 - Heeh! / Lemonjolly\nCC BY 4.0 · 길이·음높이·음량 조정\nfreesound.org/s/273920/\nhttps://creativecommons.org/licenses/by/4.0/")));
+        // FText 이력을 유지해야 설정에서 언어를 바꿔도 크레딧이 바로 갱신됨
+        Credit->SetText(FText::Format(NSLOCTEXT("CIMainMenu", "AssetCredits", "{0}\n\n메뉴 음악: Sneaky Adventure\nKevin MacLeod (incompetech.com) · CC BY 4.0\nhttps://creativecommons.org/licenses/by/4.0/\n\n피격 음성: Hurt3 - Heeh! / Lemonjolly\nCC BY 4.0 · 길이·음높이·음량 조정\nfreesound.org/s/273920/\nhttps://creativecommons.org/licenses/by/4.0/"), Credit->GetText()));
         FSlateFontInfo Font = Credit->GetFont();
         Font.Size = 16;
         Credit->SetFont(Font);
@@ -293,9 +286,7 @@ void UCatchMainMenuWidget::Connection()
     if (ServerAddress.IsEmpty())
     {
         SetSessionStatus(
-            FText::FromString(
-                TEXT("서버 IP를 다시 입력해 주세요.")
-            )
+            NSLOCTEXT("CIMainMenu", "InvalidIP", "서버 IP를 다시 입력해 주세요.")
         );
 
         return;
@@ -305,9 +296,7 @@ void UCatchMainMenuWidget::Connection()
     if (OnServerConnectionRequested.IsBound())
     {
         SetSessionStatus(
-            FText::FromString(
-                TEXT("입력하신 IP로 접속을 시도 합니다.")
-            )
+            NSLOCTEXT("CIMainMenu", "Connecting", "입력하신 IP로 접속을 시도 합니다.")
         );
 
         // PlayerController에게 입력한 IP주소를 전달

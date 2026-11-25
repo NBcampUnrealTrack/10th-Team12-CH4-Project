@@ -126,6 +126,7 @@ void UCatchLobbyPlayerRowWidget::SetPlayerInfo(APlayerState* State, bool bSelf)
     NameText->SetToolTipText(FText::FromString(Name));
 
     // 본인이면 "나" 표시를 보여주고, 다른 플레이어이면 숨기면서 해당 공간도 제거.
+    SelfText->SetText(NSLOCTEXT("CILobby", "You", "나"));
     SelfText->SetVisibility(bSelf ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 
     // 접속한 플레이어의 Ready 상태를 bool 자료형으로 저장.
@@ -145,12 +146,9 @@ void UCatchLobbyPlayerRowWidget::SetPlayerInfo(APlayerState* State, bool bSelf)
     const ECIPlayerRole PlayerRole = PlayerState ? PlayerState->PreferredRole : ECIPlayerRole::None;
 
     // 선택한 역할에 따라 경찰, 도둑, 미선택 중 하나를 표시.
-    RoleText->SetText(FText::FromString(
-            PlayerRole == ECIPlayerRole::Police ? TEXT("경찰") :
-            PlayerRole == ECIPlayerRole::Thief ? TEXT("도둑") :
-            TEXT("미선택")
-        )
-    );
+    RoleText->SetText(PlayerRole == ECIPlayerRole::Police ? NSLOCTEXT("CILobby", "Police", "경찰") :
+        PlayerRole == ECIPlayerRole::Thief ? NSLOCTEXT("CILobby", "Thief", "도둑") :
+        NSLOCTEXT("CILobby", "Unselected", "미선택"));
 
     // 역할 글자 색상을 경찰은 청록색, 도둑은 금색, 미선택은 회색으로 설정.
     RoleText->SetColorAndOpacity(FSlateColor(

@@ -61,6 +61,8 @@ void UCatchLobbyWidget::NativeConstruct()
         LeaveLobbyButton->OnClicked.AddUniqueDynamic(this, &ThisClass::OnClickLeaveLobby);
     }
 
+    if (UTextBlock* LeaveLabel = Cast<UTextBlock>(GetWidgetFromName(TEXT("LeaveLobbyButtonLabel"))))
+        LeaveLabel->SetText(NSLOCTEXT("CILobby", "LeaveLobby", "로비 나가기"));
     LastRoster.Empty();
 
 	// 대기방 UI를 새로고침하여 초기 상태를 설정.
@@ -182,15 +184,14 @@ void UCatchLobbyWidget::RefreshLobby()
     if (ReadyButtonLabel)
     {
 		// 플레이어가 준비 버튼을 눌렀을 경우, Ready 버튼의 문자를 "준비 완료"로 변경.
-        ReadyButtonLabel->SetText(FText::FromString(
-            bPlayerInfoReady && CIPlayerState->bLobbyReady ? TEXT("준비 완료") : TEXT("Ready")));
+        ReadyButtonLabel->SetText(bPlayerInfoReady && CIPlayerState->bLobbyReady ? NSLOCTEXT("CILobby", "Ready", "준비 완료") : NSLOCTEXT("CILobby", "NotReady", "Ready"));
     }
 
     if (StatusText)
     {
 		// 서버 연결 상태를 표시하는 텍스트 블록에 현재 상태를 업데이트.
-        StatusText->SetText(FText::FromString(!bPlayerInfoReady ? TEXT("플레이어 정보를 불러오는 중...") :
-            GetWorld()->GetNetMode() == NM_Standalone ? TEXT("로컬 대기방 미리보기") : TEXT("서버 연결됨")));
+        StatusText->SetText(!bPlayerInfoReady ? NSLOCTEXT("CILobby", "Loading", "플레이어 정보를 불러오는 중...") :
+            GetWorld()->GetNetMode() == NM_Standalone ? NSLOCTEXT("CILobby", "Preview", "로컬 대기방 미리보기") : NSLOCTEXT("CILobby", "Connected", "서버 연결됨"));
     }
 
 	// 플레이어 컨트롤러, CIPlayerState, GameState가 유효하지 않으면 함수를 종료.
@@ -265,7 +266,7 @@ void UCatchLobbyWidget::RefreshLobby()
     if (PlayerCount)
     {
 		// Lobby UI의 PlayerCount 텍스트 블록에 현재 접속한 플레이어 수를 표시.
-        PlayerCount->SetText(FText::FromString(FString::Printf(TEXT("%d명 접속"), Players.Num())));
+        PlayerCount->SetText(FText::Format(NSLOCTEXT("CILobby", "PlayerCount", "{0}명 접속"), FText::AsNumber(Players.Num())));
     }
 
     // 플레이어 역할이 경찰일 경우 true 저장.
@@ -276,13 +277,13 @@ void UCatchLobbyWidget::RefreshLobby()
     if (PoliceButtonLabel)
     {
 		// bPolice를 확인해서 경찰 역할 선택 버튼 라벨을 업데이트.
-        PoliceButtonLabel->SetText(FText::FromString(bPolice ? TEXT("선택됨") : TEXT("경찰 선택")));
+        PoliceButtonLabel->SetText(bPolice ? NSLOCTEXT("CILobby", "Selected", "선택됨") : NSLOCTEXT("CILobby", "ChoosePolice", "경찰 선택"));
     }
 
     if (ThiefButtonLabel)
     {
 		// bThief를 확인해서 도둑 역할 선택 버튼 라벨을 업데이트.
-        ThiefButtonLabel->SetText(FText::FromString(bThief ? TEXT("선택됨") : TEXT("도둑 선택")));
+        ThiefButtonLabel->SetText(bThief ? NSLOCTEXT("CILobby", "Selected", "선택됨") : NSLOCTEXT("CILobby", "ChooseThief", "도둑 선택"));
     }
 
     if (PoliceCard)

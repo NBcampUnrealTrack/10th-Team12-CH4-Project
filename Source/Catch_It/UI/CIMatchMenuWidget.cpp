@@ -2,6 +2,8 @@
 
 #include "UI/CIMatchMenuWidget.h"
 #include "UI/CIGameAudio.h"
+#include "UI/CILanguageSubsystem.h"
+#include "Components/ComboBoxString.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Catch_ItPlayerController.h"
@@ -14,6 +16,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/GameInstance.h"
+#include "TimerManager.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Misc/ConfigCacheIni.h"
@@ -126,11 +129,31 @@ void UCIMatchMenuWidget::ShowSettings()
     Mute->SetIsChecked(bMuted);
     Mute->OnCheckStateChanged.AddDynamic(this, &ThisClass::SaveMute);
     Panel->AddChildToVerticalBox(Mute)->SetPadding(FMargin(0, 8));
+    // 언어 이름은 어느 언어에서든 찾을 수 있도록 각 언어의 원래 표기를 사용함
+    UTextBlock* LanguageLabel = WidgetTree->ConstructWidget<UTextBlock>();
+    LanguageLabel->SetText(LOCTEXT("Language", "언어"));
+    Panel->AddChildToVerticalBox(LanguageLabel)->SetPadding(FMargin(0, 10, 0, 4));
+    UComboBoxString* Languages = WidgetTree->ConstructWidget<UComboBoxString>();
+    Languages->AddOption(TEXT("English"));
+    Languages->AddOption(TEXT("한국어"));
+    if (UCILanguageSubsystem* Language = GetGameInstance()->GetSubsystem<UCILanguageSubsystem>())
+        Languages->SetSelectedIndex(Language->GetLanguage() == TEXT("ko") ? 1 : 0);
+    Languages->OnSelectionChanged.AddDynamic(this, &ThisClass::LanguageChanged);
+    Panel->AddChildToVerticalBox(Languages);
+
     UCIDisplaySettingsWidget* DisplaySettings = CreateWidget<UCIDisplaySettingsWidget>(
         GetOwningPlayer(), UCIDisplaySettingsWidget::StaticClass());
     Panel->AddChildToVerticalBox(DisplaySettings);
     AddButton(LOCTEXT("Back", "돌아가기"))->OnClicked.AddDynamic(this, &ThisClass::ShowMenuFromButton);
     SetKeyboardFocus();
+}
+
+void UCIMatchMenuWidget::LanguageChanged(FString Selection, ESelectInfo::Type SelectionType)
+{
+    UCILanguageSubsystem* Language = GetGameInstance()->GetSubsystem<UCILanguageSubsystem>();
+    if (!Language || !Language->SetLanguage(Selection == TEXT("한국어") ? TEXT("ko") : TEXT("en"))) return;
+    // 콤보박스 이벤트가 끝난 뒤 설정창을 다시 만듦. 문자열로 된 화면 모드 목록도 같이 갱신됨
+    GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]() { ShowSettings(); }));
 }
 
 void UCIMatchMenuWidget::ShowMenuFromButton()

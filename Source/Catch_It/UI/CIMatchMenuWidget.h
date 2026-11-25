@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 
 #include "Blueprint/UserWidget.h"
 #include "CIMatchMenuWidget.generated.h"
@@ -44,6 +44,9 @@ private:
     void SaveVolume(float Value);
     UFUNCTION()
     void SaveMute(bool bMuted);
+    UFUNCTION()
+    void LanguageChanged(FString Selection, ESelectInfo::Type SelectionType);
+
 
     UPROPERTY(Transient)
     TObjectPtr<UVerticalBox> Panel;

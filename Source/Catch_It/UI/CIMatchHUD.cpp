@@ -218,6 +218,9 @@ void ACIMatchHUD::Tick(float DeltaSeconds)
             // 디자이너에서 붙인 이름으로 역할/시간 위젯 찾음
             RoleSwitcher = Cast<UWidgetSwitcher>(HUDWidget->GetWidgetFromName(TEXT("RoleSwitcher")));
             RemainingTimeText = Cast<UTextBlock>(HUDWidget->GetWidgetFromName(TEXT("Txt_RemainingTime")));
+            // 기존 HUD 에셋의 고정 문구도 번역 가능한 FText로 연결함
+            if (UTextBlock* Caption = Cast<UTextBlock>(HUDWidget->GetWidgetFromName(TEXT("Txt_TimerCaption"))))
+                Caption->SetText(NSLOCTEXT("CIMatchHUD", "TimeRemaining", "남은 시간"));
             HUDWidget->AddToPlayerScreen();
         }
     }
@@ -382,6 +385,8 @@ void ACIMatchHUD::RefreshInventoryView()
         UUserWidget* RoleHUD = Cast<UUserWidget>(RoleSwitcher->GetChildAt(Index));
         if (!RoleHUD) continue;
         const bool bPolice = Index == 0;
+        SetText(RoleHUD, TEXT("Txt_RoleCaption"), bPolice ? NSLOCTEXT("CILobby", "Police", "경찰") : NSLOCTEXT("CILobby", "Thief", "도둑"));
+        SetText(RoleHUD, bPolice ? TEXT("Txt_EquipmentCaption") : TEXT("Txt_InventoryCaption"), NSLOCTEXT("CIMatchHUD", "UseItem", "Ctrl · 사용"));
         SetText(RoleHUD, bPolice ? TEXT("Txt_TaserLabel") : TEXT("Txt_EnergyDrinkLabel"), CIInventoryHUD::ItemName(Item));
         SetText(RoleHUD, bPolice ? TEXT("Txt_TaserCount") : TEXT("Txt_EnergyDrinkCount"),
             Item == EItemType::None ? FText::GetEmpty() : FText::FromString(TEXT("x1")));
